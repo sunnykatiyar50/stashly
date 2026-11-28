@@ -79,18 +79,35 @@
 
     // ---- the list of followed stashes ----
 
+    // Each load is numbered, so an answer that comes back after a newer one was asked for is thrown away
+    var listSeq = 0;
+    var listRequest = null;
+
     function loadList() {
-        return api('/api/me/stashes').then(function (res) {
+        var mine = ++listSeq;
+        listRequest = api('/api/me/stashes').then(function (res) {
+            if (mine !== listSeq) return null;
             if (res.status === 401) return sessionEnded();
             if (!res.ok) return null;
             renderList(res.body.stashes);
             $('refreshInfo').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '. Refreshes by itself while this page is open.';
             return null;
-        }).catch(function () { /* the next refresh tries again */ });
+        }).catch(function () { /* the next refresh tries again */ }).then(function () {
+            if (mine === listSeq) listRequest = null;
+        });
+        return listRequest;
+    }
+
+    // The timer and coming back to the tab: one request is enough when one is already on its way (coming back fires both
+    // focus and visibilitychange). A change made on this page (pin, unfollow) asks again with loadList().
+    function refreshList() {
+        return listRequest || loadList();
     }
 
     // The stashes you own, then the ones you follow: two lists (each hidden when empty), pinned first in each
     function renderList(stashes) {
+        // The rows are built again, so the button that had the keyboard focus gets it back in its new row
+        var focused = focusedControl();
         // By what you can do: the ones you own come first, then the ones you can edit, the read-only ones, and last the ones
         // whose password or link changed
         fillGroup('owned', stashes.filter(function (stash) { return stash.owned; }));
@@ -98,6 +115,26 @@
         fillGroup('view', stashes.filter(function (stash) { return !stash.owned && !stash.needsPassword && stash.role === 'view'; }));
         fillGroup('locked', stashes.filter(function (stash) { return !stash.owned && stash.needsPassword; }));
         $('followEmpty').classList.toggle('hidden', stashes.length > 0);
+        if (focused) restoreFocus(focused);
+    }
+
+    // Which row and which of its controls has the focus, if it is in the list: { slug, action }
+    function focusedControl() {
+        var el = document.activeElement;
+        var row = el && el.closest ? el.closest('.stash-row') : null;
+        if (!row || !el.dataset.action) return null;
+        return { slug: row.dataset.slug, action: el.dataset.action };
+    }
+
+    function restoreFocus(focused) {
+        var rows = document.querySelectorAll('.stash-row');
+        for (var i = 0; i < rows.length; i++) {
+            if (rows[i].dataset.slug !== focused.slug) continue;
+            var control = rows[i].querySelector('[data-action="' + focused.action + '"]');
+            // The same control, or (when it is gone, say Pin became Enter password) the row's first one
+            (control || rows[i].querySelector('[data-action]') || rows[i]).focus();
+            return;
+        }
     }
 
     function fillGroup(name, stashes) {
@@ -115,6 +152,7 @@
     // One compact row: the name with its tags, a line of facts, and the buttons
     function buildRow(stash) {
         var li = make('li', 'stash-row card' + (stash.needsPassword ? ' stale' : ''));
+        li.dataset.slug = stash.slug;
 
         // A stash with a label (your Clipboard stash) is shown by it: its own name is only a random key
         var shown = stash.label || stash.slug;
@@ -153,14 +191,17 @@
         if (stash.needsPassword) {
             var again = make('button', 'primary small', 'Enter password');
             again.type = 'button';
+            again.dataset.action = 'password';
             again.addEventListener('click', function () { openRefollow(stash); });
             actions.appendChild(again);
         } else {
             var open = make('a', 'button-link primary-link small', 'Open');
             open.href = '/s/' + encodeURIComponent(stash.slug);
+            open.dataset.action = 'open';
             actions.appendChild(open);
             var pin = make('button', 'ghost small icon-action pin-button' + (stash.pinned ? ' pinned' : ''));
             pin.type = 'button';
+            pin.dataset.action = 'pin';
             pin.innerHTML = PIN_ICON;
             pin.setAttribute('aria-pressed', String(Boolean(stash.pinned)));
             pin.setAttribute('aria-label', (stash.pinned ? 'Unpin ' : 'Pin ') + shown);
@@ -171,6 +212,7 @@
             if (stash.owned) {
                 var settings = make('a', 'button-link ghost small icon-action');
                 settings.href = '/s/' + encodeURIComponent(stash.slug) + '#options';
+                settings.dataset.action = 'settings';
                 settings.innerHTML = GEAR_ICON;
                 settings.setAttribute('aria-label', 'Settings for ' + shown);
                 settings.title = 'Settings: name, expiry, tags, owner...';
@@ -181,6 +223,7 @@
         if (!stash.owned) {
             var unfollow = make('button', 'ghost small danger-ghost', 'Unfollow');
             unfollow.type = 'button';
+            unfollow.dataset.action = 'unfollow';
             unfollow.setAttribute('aria-label', 'Unfollow ' + stash.slug);
             unfollow.addEventListener('click', function () { unfollowStash(stash); });
             actions.appendChild(unfollow);
@@ -196,7 +239,7 @@
             loadList();
             if (window.StashlyAccountNav) window.StashlyAccountNav.refreshPins();
             return null;
-        });
+        }).catch(function () { toast('Could not reach the server.', true); });
     }
 
     function unfollowStash(stash) {
@@ -205,7 +248,7 @@
             if (res.ok) { toast('Stopped following "' + stash.slug + '". The stash itself is untouched.'); loadList(); if (window.StashlyAccountNav) window.StashlyAccountNav.refreshPins(); }
             else toast('Could not unfollow.', true);
             return null;
-        });
+        }).catch(function () { toast('Could not reach the server.', true); });
     }
 
     // Following again after the password (or the link) changed
@@ -311,7 +354,7 @@
     function startRefresh() {
         stopRefresh();
         if (document.hidden) return;
-        refreshTimer = setInterval(loadList, REFRESH_MS);
+        refreshTimer = setInterval(refreshList, REFRESH_MS);
     }
 
     function stopRefresh() {
@@ -322,9 +365,9 @@
     document.addEventListener('visibilitychange', function () {
         if (!me) return;
         if (document.hidden) stopRefresh();
-        else { loadList(); startRefresh(); }
+        else { refreshList(); startRefresh(); }
     });
-    window.addEventListener('focus', function () { if (me && !document.hidden) loadList(); });
+    window.addEventListener('focus', function () { if (me && !document.hidden) refreshList(); });
 
     // ---- start ----
 

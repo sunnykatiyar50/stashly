@@ -88,8 +88,11 @@
             if (res.status === 401) return expired();
             if (!res.ok) return toast('Could not load the stashes.', true);
             renderOverview(res.body, Boolean(search));
-        });
+        }).catch(offline);
     }
+
+    // A request that never reached the server (offline, or the server is down)
+    function offline() { toast('Could not reach the server.', true); }
 
     function renderOverview(data, searched) {
         var t = data.totals;
@@ -191,7 +194,7 @@
                 toast((res.body && res.body.error) || 'Could not extend.', true);
                 if (res.status === 409) loadStashes();
             }
-        });
+        }).catch(offline);
     }
 
     // ---- set or change a stash's password ----
@@ -302,7 +305,7 @@
             if (res.status === 401) return expired();
             if (res.ok || res.status === 404) { toast('Deleted "' + stash.slug + '"'); loadStashes(); }
             else toast((res.body && res.body.error) || 'Could not delete.', true);
-        });
+        }).catch(offline);
     }
 
     $('searchButton').addEventListener('click', loadStashes);
@@ -323,7 +326,7 @@
             if (userStatus(res)) return;
             if (!res.ok) return toast('Could not load the users.', true);
             renderUsers(res.body.users);
-        });
+        }).catch(offline);
     }
 
     function chip(text, className) {
@@ -509,7 +512,7 @@
             if (userStatus(res)) return;
             if (res.ok) { toast(message); loadUsers(); }
             else toast((res.body && res.body.error) || 'Could not change the user.', true);
-        });
+        }).catch(offline);
     }
 
     function signOutUser(user) {
@@ -517,7 +520,7 @@
             if (userStatus(res)) return;
             if (res.ok) toast(user.username + ' was signed out everywhere.');
             else toast((res.body && res.body.error) || 'Could not sign the user out.', true);
-        });
+        }).catch(offline);
     }
 
     function deleteUser(user) {
@@ -527,7 +530,7 @@
             if (userStatus(res)) return;
             if (res.ok || res.status === 404) { toast('Deleted ' + user.username); loadUsers(); }
             else toast((res.body && res.body.error) || 'Could not delete the user.', true);
-        });
+        }).catch(offline);
     }
 
     var userPasswordDialog = $('userPasswordDialog');

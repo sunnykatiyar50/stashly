@@ -5,7 +5,7 @@ const { pipeline } = require('stream');
 const { once } = require('events');
 const { detectFile, detectThumb, cleanFileName, extensionProblem } = require('../../utils/fileType');
 const { parseTitle } = require('../../utils/title');
-const { listZip } = require('../../utils/zip');
+const { listZipFile } = require('../../utils/zip');
 const { ZipWriter } = require('../../utils/zipWriter');
 const { planExport } = require('../../utils/stashExport');
 const { fileTypesOf } = require('./shared');
@@ -485,14 +485,21 @@ class FileController extends StashPart {
         }
     };
 
-    // The names inside a zip file, for the preview. Nothing is unpacked.
+    // The names inside a zip file, for the preview. Nothing is unpacked, and only the end of the file and its list of
+    // entries are read, not the whole file.
     listArchive = async (req, res) => {
         const row = this.fileRow(req);
         if (!row) return res.status(404).json({ error: 'File not found.' });
         if (row.file_type !== 'application/zip') return res.status(400).json({ error: 'Only zip files can be listed.' });
-        if (!this.model.files.exists(row.id)) return res.status(404).json({ error: 'File not found.' });
-        const content = await this.model.files.readAll(row.id);
-        const listing = listZip(content);
+        const size = this.model.files.size(row.id);
+        if (size === null) return res.status(404).json({ error: 'File not found.' });
+        let listing;
+        try {
+            listing = await listZipFile((start, length) => this.model.files.readRange(row.id, start, length), size);
+        } catch {
+            // The file went away between the check and the read (deleted at that moment)
+            return res.status(404).json({ error: 'File not found.' });
+        }
         if (listing.error) return res.status(422).json({ error: listing.error });
         res.json(listing);
     };

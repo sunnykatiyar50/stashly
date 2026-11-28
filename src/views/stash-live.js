@@ -157,19 +157,31 @@
                 load(true);
             }
         };
-        es.addEventListener('item-added', function (event) {
-            var item = JSON.parse(event.data);
+        // A change to the clips is applied to the list on screen now and, while a load is on its way, kept to be applied
+        // again to the list that load brings (its answer may predate the change). Each run reads the event afresh.
+        function itemChange(apply) {
+            return function (event) {
+                var data = parse(event);
+                if (!data) return;
+                apply(data, true);
+                if (state.pending) state.pending.push(function () { apply(parse(event), false); });
+            };
+        }
+        function parse(event) {
+            try { return JSON.parse(event.data); } catch (e) { return null; }
+        }
+        es.addEventListener('item-added', itemChange(function (item, first) {
             var known = state.items.some(function (existing) { return existing.id === item.id; });
             var origin = item.origin;
             delete item.origin;
             onItemAdded(item);
-            // From another device (not this page's own add): the opt-in extras
-            if (!known && origin !== tabId) onIncoming(item);
-        });
-        es.addEventListener('item-updated', function (event) { onItemUpdated(JSON.parse(event.data)); });
-        es.addEventListener('items-reordered', function (event) { applyOrders(JSON.parse(event.data).orders); });
-        es.addEventListener('presence', function (event) { showPresence(JSON.parse(event.data).count); });
-        es.addEventListener('item-deleted', function (event) { onItemDeleted(JSON.parse(event.data).id); });
+            // From another device (not this page's own add): the opt-in extras, once
+            if (first && !known && origin !== tabId) onIncoming(item);
+        }));
+        es.addEventListener('item-updated', itemChange(function (item) { onItemUpdated(item); }));
+        es.addEventListener('items-reordered', itemChange(function (data) { applyOrders(data.orders); }));
+        es.addEventListener('presence', function (event) { var data = parse(event); if (data) showPresence(data.count); });
+        es.addEventListener('item-deleted', itemChange(function (data) { onItemDeleted(data.id); }));
         es.addEventListener('stash-extended', function (event) {
             if (!state.stash) return;
             state.stash.expiresAt = JSON.parse(event.data).expiresAt;

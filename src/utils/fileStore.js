@@ -250,8 +250,16 @@ class FileStore {
         return fs.createReadStream(this.pathOf(id), range ? { start: range.start, end: range.end } : undefined);
     }
 
-    readAll(id) {
-        return fs.promises.readFile(this.pathOf(id));
+    // `length` bytes of the file from position `start` (fewer when the file ends first)
+    async readRange(id, start, length) {
+        const handle = await fs.promises.open(this.pathOf(id), 'r');
+        try {
+            const bytes = Buffer.alloc(length);
+            const { bytesRead } = await handle.read(bytes, 0, length, start);
+            return bytes.subarray(0, bytesRead);
+        } finally {
+            await handle.close();
+        }
     }
 
     // ---- removing ----

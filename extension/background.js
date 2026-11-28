@@ -19,22 +19,33 @@ async function buildMenu() {
     }
 }
 
-// A short mark on the toolbar button: OK, or "!" with the reason in the button's tooltip
+// Builds run one after another: two quick changes to the recent list would otherwise interleave (both clear the menu,
+// then both add the same ids, and the second add fails)
+let menuBuild = Promise.resolve();
+function rebuildMenu() {
+    menuBuild = menuBuild.then(buildMenu).catch(err => console.error('Stashly: could not build the menu:', err));
+    return menuBuild;
+}
+
+// A short mark on the toolbar button: OK, or "!" with the reason in the button's tooltip. It is cleared by a timer, but
+// the browser may stop this background script before the timer fires, so when it is cleared is saved too and checked
+// whenever the script starts again (and by the popup when it opens).
 async function flash(ok, message) {
+    const ms = ok ? 2500 : 8000;
+    await ext.storage.local.set({ badgeClearAt: Date.now() + ms });
     await ext.action.setBadgeBackgroundColor({ color: ok ? '#16a34a' : '#dc2626' });
     await ext.action.setBadgeText({ text: ok ? 'OK' : '!' });
     await ext.action.setTitle({ title: message });
-    setTimeout(() => {
-        ext.action.setBadgeText({ text: '' });
-        ext.action.setTitle({ title: 'Stashly' });
-    }, ok ? 2500 : 8000);
+    setTimeout(clearBadgeIfDue, ms + 50);
 }
 
-ext.runtime.onInstalled.addListener(buildMenu);
-ext.runtime.onStartup.addListener(buildMenu);
+ext.runtime.onInstalled.addListener(rebuildMenu);
+ext.runtime.onStartup.addListener(rebuildMenu);
 ext.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.recent) buildMenu();
+    if (area === 'local' && changes.recent) rebuildMenu();
 });
+// Started again after being stopped: a mark that outlived its time goes now
+clearBadgeIfDue().catch(() => { /* tried again next time */ });
 
 async function sendFromMenu(info) {
     const id = String(info.menuItemId);
