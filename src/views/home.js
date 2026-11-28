@@ -42,19 +42,7 @@
         status.classList.toggle('error', Boolean(isError));
     }
 
-    function api(path, options) {
-        options = options || {};
-        return fetch(path, {
-            method: options.method || 'GET',
-            credentials: 'same-origin',
-            headers: options.body ? { 'Content-Type': 'application/json' } : {},
-            body: options.body ? JSON.stringify(options.body) : undefined,
-        }).then(function (res) {
-            return res.json().catch(function () { return null; }).then(function (body) {
-                return { ok: res.ok, status: res.status, body: body };
-            });
-        });
-    }
+    var api = window.StashlyUtil.api;
 
     function validateName(value) {
         var slug = value.trim().toLowerCase();

@@ -84,10 +84,13 @@ test('the settings are shown to whoever manages the stash, and the tag manager t
     assert.match(js, /var manage = Boolean\(full && state\.stash && state\.stash\.canManage\);/);
     assert.match(js, /\['keep', 'danger', 'rename', 'content', 'filetypes', 'tags'\]\.forEach/);
     assert.match(js, /\$\('optSelectClips'\)\.addEventListener\('click'/);
-    assert.match(js, /api\(base \+ '\/tags\/rename', \{ method: 'POST', body: \{ from: entry\.name, to: to \} \}\)/);
-    assert.match(js, /api\(base \+ '\/tags\/' \+ encodeURIComponent\(entry\.name\), \{ method: 'DELETE' \}\)/);
+    // The tag manager is its own part of the page
+    const tags = src('stash-tags-manage.js');
+    assert.match(js, /P\.renderTagManager\(\);/);
+    assert.match(tags, /api\(base \+ '\/tags\/rename', \{ method: 'POST', body: \{ from: entry\.name, to: to \} \}\)/);
+    assert.match(tags, /api\(base \+ '\/tags\/' \+ encodeURIComponent\(entry\.name\), \{ method: 'DELETE' \}\)/);
     // Another page's change reads the list again, unless this page made it
-    assert.match(js, /Date\.now\(\) - lastOwnTagChange < 1500/);
+    assert.match(tags, /Date\.now\(\) - lastOwnTagChange < 1500/);
     assert.match(src('stash-live.js'), /es\.addEventListener\('tags-changed'/);
     // One group at a time, keyboard arrows between them, and a group with nothing for this visitor is hidden (the side list too when one is left)
     assert.match(js, /function selectGroup\(key, focus\)/);

@@ -1,4 +1,4 @@
-// The stash page, part 2 of 9: the list of clips on the left: rows, dragging them into a new order, the counts,
+// The stash page, part 2 of 11: the list of clips on the left: rows, dragging them into a new order, the counts,
 // and the resizable panes.
 (function () {
     'use strict';

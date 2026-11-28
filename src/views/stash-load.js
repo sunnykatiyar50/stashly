@@ -1,4 +1,4 @@
-// The stash page, part 5 of 9: loading the stash, the header, locked and gone states, and search and dates.
+// The stash page, part 5 of 11: loading the stash, the header, locked and gone states, and search and dates.
 (function () {
     'use strict';
 

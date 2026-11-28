@@ -1,4 +1,5 @@
-// The stash page, part 7 of 9: Options (tabs, rename, delete, password, sessions, keep the last N) and logging out.
+// The stash page, part 7 of 11: Options (tabs, rename, delete, password, sessions, keep the last N) and logging out.
+// The tag manager (stash-tags-manage.js) and Share with people (stash-people.js) are parts of Options with files of their own.
 (function () {
     'use strict';
 
@@ -16,6 +17,8 @@
     var role = P.role;
     var stashContent = P.stashContent;
     var untilText = P.untilText;
+    var openDialog = P.openDialog;
+    var closeOnBackdrop = P.closeOnBackdrop;
 
     // Functions that live in the other parts of the page. Called through P when used, so the order the
     // scripts load in does not matter.
@@ -80,7 +83,7 @@
             note.textContent = 'Never is not offered: this server does not allow stashes that never expire. An admin can turn it on in Admin > Settings > Stashes.';
             list.appendChild(note);
         }
-        if (typeof extendDialog.showModal === 'function') extendDialog.showModal(); else extendDialog.setAttribute('open', '');
+        openDialog(extendDialog);
         var first = list.querySelector('button');
         if (first) first.focus();
     }
@@ -115,7 +118,7 @@
     }
 
     $('extendCancel').addEventListener('click', function () { extendDialog.close(); });
-    extendDialog.addEventListener('click', function (event) { if (event.target === event.currentTarget) event.currentTarget.close(); });
+    closeOnBackdrop(extendDialog);
     $('extendButton').addEventListener('click', openExtend);
     // Opened on top of Options, which stays under it: Cancel, Escape or Back come back to Options, and after extending the
     // Expires row there already shows the new time
@@ -419,13 +422,13 @@
         // Sharing with named people: the owner's, and not for the Clipboard stash
         var canShare = Boolean(manage && state.stash.owned && !(state.stash && state.stash.clipboard));
         document.querySelector('[data-option="people"]').classList.toggle('hidden', !canShare);
-        if (canShare) loadPeople();
+        if (canShare) P.loadPeople();
         // So can the Private switch: it only means something for a stash that has an owner
         document.querySelector('[data-option="private"]').classList.toggle('hidden', !(manage && state.stash.owned));
         $('privateToggle').checked = Boolean(state.stash.private);
         closeOwnerForm();
         paintMoveRow(manage);
-        renderTagManager();
+        P.renderTagManager();
         Array.prototype.forEach.call(document.querySelectorAll('input[name="stashContent"]'), function (input) {
             input.checked = input.value === stashContent();
         });
@@ -537,113 +540,6 @@
         });
     });
 
-    // ---- Options > Organize > Tags: every tag with its count, to rename or delete across the whole stash ----
-
-    function tagError(message) { $('tagManagerError').textContent = message || ''; }
-
-    // Applies a rename or a delete to what this page knows: the tag list, the strip above the list, the tags being filtered by
-    function appliedTags(body, from, to) {
-        state.tagList = body.tags || [];
-        var filters = state.filters.tags || [];
-        if (filters.indexOf(from) !== -1) {
-            state.filters = { search: state.filters.search, startDate: state.filters.startDate, endDate: state.filters.endDate, tags: filters.filter(function (name) { return name !== from; }).concat(to && filters.indexOf(to) === -1 ? [to] : []) };
-        }
-        if (P.renderTagBar) P.renderTagBar();
-        renderTagManager();
-        // The rows show the new names: read the list again (other pages are told by the server)
-        lastOwnTagChange = Date.now();
-        load(true);
-    }
-
-    var lastOwnTagChange = 0;
-
-    // Another page changed the tags: read the list again, unless this page just did
-    function onTagsChanged() {
-        if (Date.now() - lastOwnTagChange < 1500) return;
-        load(true);
-    }
-
-    function tagRow(entry) {
-        var row = make('div', 'tag-manage-row');
-        var chip = make('span', 'tag-chip static');
-        chip.appendChild(make('span', null, entry.name));
-        row.appendChild(chip);
-        row.appendChild(make('span', 'muted tag-manage-count', entry.count + (entry.count === 1 ? ' clip' : ' clips')));
-        var actions = make('span', 'tag-manage-actions');
-        var rename = make('button', 'ghost small', 'Rename');
-        rename.type = 'button';
-        rename.setAttribute('aria-label', 'Rename the tag ' + entry.name);
-        var remove = make('button', 'danger-ghost small', 'Delete');
-        remove.type = 'button';
-        remove.setAttribute('aria-label', 'Delete the tag ' + entry.name);
-        actions.appendChild(rename);
-        actions.appendChild(remove);
-        row.appendChild(actions);
-
-        rename.addEventListener('click', function () {
-            tagError('');
-            row.textContent = '';
-            var form = make('form', 'tag-rename-form');
-            form.noValidate = true;
-            var input = make('input', 'mono');
-            input.type = 'text';
-            input.maxLength = 24;
-            input.value = entry.name;
-            input.autocomplete = 'off';
-            input.setAttribute('aria-label', 'New name for the tag ' + entry.name);
-            var save = make('button', 'primary small', 'Save');
-            save.type = 'submit';
-            var cancel = make('button', 'ghost small', 'Cancel');
-            cancel.type = 'button';
-            form.appendChild(input);
-            form.appendChild(save);
-            form.appendChild(cancel);
-            row.appendChild(form);
-            input.focus();
-            input.select();
-            cancel.addEventListener('click', renderTagManager);
-            form.addEventListener('submit', function (event) {
-                event.preventDefault();
-                var to = P.cleanTag(input.value);
-                if (!to) { tagError('A tag can only have letters, numbers, - and _ (up to 24 characters).'); input.focus(); return; }
-                if (to === entry.name) { renderTagManager(); return; }
-                save.disabled = true;
-                api(base + '/tags/rename', { method: 'POST', body: { from: entry.name, to: to } }).then(function (res) {
-                    if (res.ok) {
-                        appliedTags(res.body, entry.name, to);
-                        toast('Renamed ' + entry.name + ' to ' + to + ' on ' + res.body.changed + (res.body.changed === 1 ? ' clip' : ' clips'));
-                    } else if (res.status === 401) { $('optionsDialog').close(); locked(); }
-                    else { save.disabled = false; tagError((res.body && res.body.error) || 'Could not rename the tag.'); }
-                }).catch(function () { save.disabled = false; tagError('Could not reach the server.'); });
-            });
-        });
-
-        remove.addEventListener('click', function () {
-            tagError('');
-            if (!window.confirm('Remove the tag "' + entry.name + '" from ' + entry.count + (entry.count === 1 ? ' clip' : ' clips') + '? The clips stay.')) return;
-            remove.disabled = true;
-            api(base + '/tags/' + encodeURIComponent(entry.name), { method: 'DELETE' }).then(function (res) {
-                if (res.ok) {
-                    appliedTags(res.body, entry.name, null);
-                    toast('Removed the tag ' + entry.name + ' from ' + res.body.changed + (res.body.changed === 1 ? ' clip' : ' clips'));
-                } else if (res.status === 401) { $('optionsDialog').close(); locked(); }
-                else { remove.disabled = false; tagError((res.body && res.body.error) || 'Could not remove the tag.'); }
-            }).catch(function () { remove.disabled = false; tagError('Could not reach the server.'); });
-        });
-        return row;
-    }
-
-    function renderTagManager() {
-        var box = $('tagManager');
-        box.textContent = '';
-        var list = state.tagList || [];
-        if (!list.length) {
-            box.appendChild(make('span', 'muted', 'No tags yet. Open a clip and add one on its Tags line.'));
-            return;
-        }
-        list.forEach(function (entry) { box.appendChild(tagRow(entry)); });
-    }
-
     // ---- Options > Organize > Move or copy clips ----
 
     // Offered to whoever manages the stash and is signed in (a clip can only go to a stash you own, and that needs an account)
@@ -685,169 +581,6 @@
             input.checked = input.value === value;
         });
     }
-
-    // Sharing with named people (the owner only). The people are listed with what each can do, and the box suggests
-    // usernames as the owner types.
-    var peopleMax = 20;
-    var suggestTimer = null;
-    var suggestSeq = 0;
-
-    function peopleError(message) { $('peopleError').textContent = message || ''; }
-
-    function paintPeople(members) {
-        var list = $('peopleList');
-        list.textContent = '';
-        members.forEach(function (member) {
-            var li = make('li', 'people-row');
-            var who = make('span', 'people-name');
-            who.appendChild(make('strong', null, member.displayName || member.username));
-            if (member.displayName) who.appendChild(make('span', 'muted mono', ' @' + member.username));
-            if (member.disabled) who.appendChild(make('span', 'chip warn', 'Disabled'));
-            li.appendChild(who);
-            var role = document.createElement('select');
-            role.setAttribute('aria-label', 'What ' + member.username + ' can do');
-            [['full', 'Can edit'], ['view', 'Read only']].forEach(function (pair) {
-                var option = make('option', null, pair[1]);
-                option.value = pair[0];
-                if (pair[0] === member.role) option.selected = true;
-                role.appendChild(option);
-            });
-            role.addEventListener('change', function () {
-                var wanted = role.value;
-                // One change at a time, so an earlier answer cannot land after a later one
-                role.disabled = true;
-                api(base + '/members', { method: 'PUT', body: { username: member.username, role: wanted } }).then(function (res) {
-                    role.disabled = false;
-                    if (res.ok) {
-                        // What a later failed change goes back to
-                        member.role = wanted;
-                        toast(member.username + ': ' + (wanted === 'full' ? 'can edit' : 'read only'));
-                    } else {
-                        role.value = member.role;
-                        peopleError((res.body && res.body.error) || 'Could not change that.');
-                    }
-                }).catch(function () {
-                    role.disabled = false;
-                    role.value = member.role;
-                    peopleError('Could not reach the server.');
-                });
-            });
-            li.appendChild(role);
-            var remove = make('button', 'danger-ghost small', 'Remove');
-            remove.type = 'button';
-            remove.setAttribute('aria-label', 'Remove ' + member.username);
-            remove.addEventListener('click', function () {
-                remove.disabled = true;
-                api(base + '/members/' + encodeURIComponent(member.username), { method: 'DELETE' }).then(function (res) {
-                    if (res.ok || res.status === 404) { toast(member.username + ' no longer has access'); loadPeople(); }
-                    else { remove.disabled = false; peopleError((res.body && res.body.error) || 'Could not remove them.'); }
-                }).catch(function () { remove.disabled = false; peopleError('Could not reach the server.'); });
-            });
-            li.appendChild(remove);
-            list.appendChild(li);
-        });
-        $('peopleCount').textContent = members.length ? members.length + ' of ' + peopleMax + ' people' : 'Not shared with anyone yet.';
-    }
-
-    function loadPeople() {
-        peopleError('');
-        api(base + '/members').then(function (res) {
-            if (!res.ok || !res.body) { peopleError((res.body && res.body.error) || 'Could not load the list.'); return; }
-            peopleMax = res.body.max || 20;
-            paintPeople(res.body.members);
-        }).catch(function () { peopleError('Could not reach the server.'); });
-    }
-
-    function clearSuggest() {
-        $('peopleSuggest').textContent = '';
-        $('peopleSuggest').classList.add('hidden');
-        $('peopleInput').setAttribute('aria-expanded', 'false');
-        $('peopleInput').removeAttribute('aria-activedescendant');
-    }
-
-    $('peopleInput').addEventListener('blur', function () { setTimeout(clearSuggest, 100); });
-    // Arrow keys move through the suggestions, Enter picks the marked one (or adds what is typed), Esc closes the list
-    function marked() { return $('peopleSuggest').querySelector('li.active'); }
-
-    function mark(next) {
-        var items = $('peopleSuggest').querySelectorAll('li');
-        if (!items.length) return;
-        var current = marked();
-        var index = current ? Array.prototype.indexOf.call(items, current) : -1;
-        if (current) current.classList.remove('active');
-        index = (index + next + items.length) % items.length;
-        items[index].classList.add('active');
-        $('peopleInput').setAttribute('aria-activedescendant', items[index].id);
-    }
-
-    function pick(option) {
-        $('peopleInput').value = option.dataset.username;
-        $('peopleInput').removeAttribute('aria-activedescendant');
-        clearSuggest();
-    }
-
-    $('peopleInput').addEventListener('keydown', function (event) {
-        var open = !$('peopleSuggest').classList.contains('hidden');
-        if (event.key === 'Escape') { if (open) { event.stopPropagation(); event.preventDefault(); } clearSuggest(); }
-        else if (open && event.key === 'ArrowDown') { event.preventDefault(); mark(1); }
-        else if (open && event.key === 'ArrowUp') { event.preventDefault(); mark(-1); }
-        else if (open && event.key === 'Enter' && marked()) { event.preventDefault(); pick(marked()); }
-    });
-
-    $('peopleInput').addEventListener('input', function () {
-        peopleError('');
-        var typed = $('peopleInput').value.trim();
-        clearTimeout(suggestTimer);
-        // Too short to suggest: also drop any answer still on its way, so it cannot reopen the list
-        if (typed.length < 2) { suggestSeq++; clearSuggest(); return; }
-        var mine = ++suggestSeq;
-        suggestTimer = setTimeout(function () {
-            api('/api/me/users/suggest?q=' + encodeURIComponent(typed)).then(function (res) {
-                // An answer for something typed before the latest letter is thrown away
-                if (mine !== suggestSeq || !res.ok || !res.body) return;
-                var box = $('peopleSuggest');
-                box.textContent = '';
-                $('peopleInput').removeAttribute('aria-activedescendant');
-                res.body.users.forEach(function (user) {
-                    var option = make('li', null);
-                    option.setAttribute('role', 'option');
-                    option.id = 'peopleOption' + box.children.length;
-                    option.dataset.username = user.username;
-                    option.appendChild(make('strong', null, user.username));
-                    if (user.displayName) option.appendChild(make('span', 'muted', user.displayName));
-                    // mousedown, so it lands before the box loses focus
-                    option.addEventListener('mousedown', function (event) {
-                        event.preventDefault();
-                        pick(option);
-                    });
-                    box.appendChild(option);
-                });
-                box.classList.toggle('hidden', !res.body.users.length);
-                $('peopleInput').setAttribute('aria-expanded', res.body.users.length ? 'true' : 'false');
-            }).catch(function () { /* no suggestions: the person can still type the whole name */ });
-        }, 200);
-    });
-
-    $('peopleForm').addEventListener('submit', function (event) {
-        event.preventDefault();
-        var username = $('peopleInput').value.trim();
-        if (!username) { peopleError('Enter the username of the person.'); return; }
-        $('peopleAdd').disabled = true;
-        api(base + '/members', { method: 'PUT', body: { username: username, role: $('peopleRole').value } }).then(function (res) {
-            $('peopleAdd').disabled = false;
-            if (res.ok) {
-                $('peopleInput').value = '';
-                clearSuggest();
-                toast(res.body.member.username + ' can now open this stash');
-                loadPeople();
-            } else if (res.status === 401) {
-                $('optionsDialog').close();
-                locked();
-            } else {
-                peopleError((res.body && res.body.error) || 'Could not share the stash.');
-            }
-        }).catch(function () { $('peopleAdd').disabled = false; peopleError('Could not reach the server.'); });
-    });
 
     // Private: only the owner opens the stash
     $('privateToggle').addEventListener('change', function () {
@@ -926,7 +659,7 @@
     // Opens Options, on one group when the caller names it ('signin' is the Access group) and it has something for this visitor
     function openOptions(group) {
         renderOptions();
-        if (typeof optionsDialog.showModal === 'function') optionsDialog.showModal(); else optionsDialog.setAttribute('open', '');
+        openDialog(optionsDialog);
         var key = group === 'signin' ? 'access' : group;
         if (key && !navItems.some(function (item) { return item.dataset.group === key && item.classList.contains('hidden'); })) selectGroup(key, false);
     }
@@ -955,7 +688,7 @@
 
     $('optionsClose').addEventListener('click', function () { optionsDialog.close(); });
 
-    optionsDialog.addEventListener('click', function (event) { if (event.target === event.currentTarget) event.currentTarget.close(); });
+    closeOnBackdrop(optionsDialog);
 
     $('autoCopyInput').addEventListener('change', function (event) {
         state.autoCopy = event.target.checked;
@@ -1046,7 +779,5 @@
     P.renderOptions = renderOptions;
     P.updateOptionSections = updateOptionSections;
     P.selectOptionGroup = selectGroup;
-    P.renderTagManager = renderTagManager;
-    P.onTagsChanged = onTagsChanged;
     P.restoreContentChoice = restoreContentChoice;
 })();

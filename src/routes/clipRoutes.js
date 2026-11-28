@@ -2,7 +2,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 
 // The public side of a link to one clip: /api/clips/<token>. There is no stash, password or cookie here: the token is
-// the whole of the access, and it opens one clip and nothing else (see the clip-share methods of the controller).
+// the whole of the access, and it opens one clip and nothing else (see controllers/stash/clipShareController.js).
 function createClipRoutes({ controller, config }) {
     const router = express.Router();
     const c = controller;
@@ -26,8 +26,8 @@ function createClipRoutes({ controller, config }) {
         message: { error: 'Too many links that do not work. Slow down.' },
     });
 
-    router.get('/:token', readLimiter, missLimiter, c.viewClip);
-    router.get('/:token/file', readLimiter, missLimiter, c.clipFile);
+    router.get('/:token', readLimiter, missLimiter, c.clips.viewClip);
+    router.get('/:token/file', readLimiter, missLimiter, c.clips.clipFile);
     return router;
 }
 

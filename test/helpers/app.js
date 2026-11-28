@@ -14,9 +14,27 @@ process.on('exit', () => {
     for (const dir of fileDirs) fs.rmSync(dir, { recursive: true, force: true });
 });
 function newFileStore() {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stashly-files-'));
+    return new FileStore(tempDir('stashly-files-'));
+}
+
+// A new empty folder, removed when the test run ends
+function tempDir(prefix = 'stashly-') {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
     fileDirs.push(dir);
-    return new FileStore(dir);
+    return dir;
+}
+
+// The path of a database file as an early release made it (before the versioned migrations): only the stashes and
+// items tables, and items without a title unless `itemTitle` is set. `setup(db)` may add rows before it is closed.
+function oldDatabase({ itemTitle = false, setup } = {}) {
+    const { DatabaseSync } = require('node:sqlite');
+    const file = path.join(tempDir(), 'old.sqlite');
+    const old = new DatabaseSync(file);
+    old.exec('CREATE TABLE stashes (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, password_hash TEXT, password_salt TEXT, ttl_ms INTEGER, created_at TEXT NOT NULL, expires_at TEXT)');
+    old.exec(`CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, stash_id INTEGER NOT NULL REFERENCES stashes(id) ON DELETE CASCADE, kind TEXT NOT NULL, text TEXT, file_name TEXT, file_type TEXT, file_size INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL${itemTitle ? ', title TEXT' : ''})`);
+    if (setup) setup(old);
+    old.close();
+    return file;
 }
 
 // An app on an in-memory database with a clock the test can move
@@ -43,7 +61,23 @@ function makeApp(overrides = {}, { db = connect(':memory:'), fileStore = newFile
     return { app, db, model, events, controller, settings, clock, config, fileStore, metrics, audit, users, userController, mailer };
 }
 
-const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]);
+// Creates a stash (body adds password, ttl...) and returns its API address
+async function createStash(ctx, slug, body = {}) {
+    const request = require('supertest');
+    await request(ctx.app).post('/api/stashes').send({ slug, ...body }).expect(201);
+    return `/api/stashes/${slug}`;
+}
+
+// An app with the admin area on (ADMIN_PASSWORD = password) and an agent signed in as the admin: { ...ctx, admin }
+async function signedInAdmin(password, overrides = {}, options) {
+    const request = require('supertest');
+    const ctx = makeApp({ adminPassword: password, ...overrides }, options);
+    const admin = request.agent(ctx.app);
+    await admin.post('/api/admin/login').send({ password }).expect(200);
+    return { ...ctx, admin };
+}
+
+const PNG =Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]);
 const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(32, 65)]);
 
-module.exports = { makeApp, newFileStore, PNG, PDF };
+module.exports = { makeApp, newFileStore, tempDir, oldDatabase, createStash, signedInAdmin, PNG, PDF };

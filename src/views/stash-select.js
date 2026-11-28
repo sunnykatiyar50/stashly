@@ -12,6 +12,8 @@
     var api = P.api;
     var toast = P.toast;
     var findItem = P.findItem;
+    var openDialog = P.openDialog;
+    var closeOnBackdrop = P.closeOnBackdrop;
 
     // Functions that live in the other parts of the page, called through P when used so the load order does not matter
     function renderItems() { return P.renderItems.apply(null, arguments); }
@@ -239,7 +241,7 @@
         select.textContent = '';
         select.disabled = true;
         $('moveSave').disabled = true;
-        if (typeof moveDialog.showModal === 'function') moveDialog.showModal(); else moveDialog.setAttribute('open', '');
+        openDialog(moveDialog);
         // The stashes that are yours, other than this one
         api('/api/me/stashes').then(function (res) {
             if (!res.ok || !res.body) { $('moveError').textContent = 'Could not load your stashes.'; return; }
@@ -258,7 +260,7 @@
     }
 
     $('moveCancel').addEventListener('click', function () { moveDialog.close(); });
-    moveDialog.addEventListener('click', function (event) { if (event.target === event.currentTarget) event.currentTarget.close(); });
+    closeOnBackdrop(moveDialog);
     $('bulkMove').addEventListener('click', openMove);
     $('moveForm').addEventListener('submit', function (event) {
         event.preventDefault();

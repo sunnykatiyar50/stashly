@@ -3,15 +3,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
-const { makeApp } = require('./helpers/app');
+const { makeApp, createStash } = require('./helpers/app');
 
 const PASSWORD = 'correct horse battery';
 const BINARY = Buffer.from([1, 0, 2, 0, 255, 254]);
 
-async function stash(ctx, slug, body = {}) {
-    await request(ctx.app).post('/api/stashes').send({ slug, ...body }).expect(201);
-    return `/api/stashes/${slug}`;
-}
+const stash = (ctx, slug, body = {}) => createStash(ctx, slug, body);
 const upload = (ctx, base, name, body = BINARY) =>
     request(ctx.app).post(`${base}/files`).set('X-File-Name', name).set('Content-Type', 'application/octet-stream').send(body);
 

@@ -5,6 +5,8 @@
 (function () {
     'use strict';
 
+    var formatSize = window.StashlyUtil.formatSize;
+
     // Files bigger than this go up in pieces; smaller ones use the single request
     var CHUNKED_ABOVE = 8 * 1024 * 1024;
     // The size of a piece (the server may ask for smaller ones)
@@ -27,12 +29,6 @@
         var pad = function (n) { return String(n).padStart(2, '0'); };
         var stamp = d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
         return 'pasted-' + stamp + (ext || '.png');
-    }
-
-    function formatSize(bytes) {
-        if (bytes < 1024) return bytes + ' B';
-        if (bytes < 1048576) return (bytes / 1024).toFixed(bytes < 10240 ? 1 : 0) + ' KB';
-        return (bytes / 1048576).toFixed(1) + ' MB';
     }
 
     // The id of an unfinished upload is kept for this tab (sessionStorage) under the file's name, size and date, so

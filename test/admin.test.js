@@ -1,17 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
-const { makeApp, PNG } = require('./helpers/app');
+const { makeApp, PNG, signedInAdmin } = require('./helpers/app');
 
 const PASSWORD = 'admin-pass-123';
 
 // An app with admin on, and an agent already signed in
-async function adminApp(overrides = {}) {
-    const ctx = makeApp({ adminPassword: PASSWORD, ...overrides });
-    const admin = request.agent(ctx.app);
-    await admin.post('/api/admin/login').send({ password: PASSWORD }).expect(200);
-    return { ...ctx, admin };
-}
+const adminApp = (overrides = {}, options) => signedInAdmin(PASSWORD, overrides, options);
 
 test('admin is off unless ADMIN_PASSWORD is set', async () => {
     const ctx = makeApp();

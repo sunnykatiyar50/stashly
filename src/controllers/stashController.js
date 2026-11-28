@@ -1,21 +1,20 @@
 const { generateSlug, parseSlug } = require('../utils/slug');
 const { hashPassword, verifyPassword, MAX_PASSWORD } = require('../utils/password');
 const { signToken, verifyToken, parseCookies, generateLinkToken, hashLinkToken, linkTokenMatches } = require('../utils/token');
-const { detectFile, detectThumb, cleanFileName, extensionProblem } = require('../utils/fileType');
-const crypto = require('crypto');
 const { dateRange } = require('../utils/time');
 const { parseTitle, deriveTitle } = require('../utils/title');
 const { parseTag, parseTags, tagsOf, splitSearch, MAX_TAGS } = require('../utils/tags');
-const { listZip } = require('../utils/zip');
 const { emailReady } = require('../utils/mailer');
 const { UnlockLockout } = require('../utils/lockout');
-const { pipeline } = require('stream');
 const { once } = require('events');
-const { ZipWriter } = require('../utils/zipWriter');
-const { planExport } = require('../utils/stashExport');
 const { noopAudit } = require('../utils/auditLog');
 const { noopMetrics } = require('../utils/metrics');
 const { grantRole, normalizeUsername } = require('../models/userModel');
+const { ClipShareController } = require('./stash/clipShareController');
+const { TagController } = require('./stash/tagController');
+const { MemberController } = require('./stash/memberController');
+const { FileController } = require('./stash/fileController');
+const { MAX_BULK, CONTENT_KINDS, contentOf, FILE_MODES, fileTypesOf } = require('./stash/shared');
 
 // Three cookies per stash: full access (the password), or one of the two share links. The names cannot collide,
 // because the prefixes differ before the stash name starts.
@@ -27,11 +26,6 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 // The most clips one reorder may move (a stash holds at most a few thousand; a page shows them all)
 const MAX_REORDER = 5000;
-// How long a link to one clip may last, as the page offers it, and what it gets when none is asked for (null never expires)
-const SHARE_TTLS = { '1h': HOUR, '1d': DAY, '7d': 7 * DAY, '30d': 30 * DAY, never: null };
-const DEFAULT_SHARE_TTL = '7d';
-// The most clips one bulk delete, restore, pin or unpin may name
-const MAX_BULK = 500;
 // The most items one listing can be asked for with `limit` (the extension asks for a few; without a limit, all come)
 const MAX_LIST_LIMIT = 200;
 // A listing asked for with `preview` carries only this many characters of each note (the rest comes from
@@ -60,39 +54,9 @@ function parseOffset(value) {
     return { value: n };
 }
 
-// A drop-box link may attach a thumbnail only to an image it has just uploaded: while the image has none, and for this
-// long after the item was made. Full access may attach or replace a thumbnail at any time.
-const THUMB_DROP_WINDOW_MS = 5 * 60 * 1000;
 const RESERVED_MESSAGE = 'That name belonged to a stash that was deleted, expired or renamed recently, so it is reserved for now. Pick another.';
 
-// "bytes=START-END", "bytes=START-" or "bytes=-SUFFIX" for one range. Returns { start, end }, 'invalid', or null when
-// there is no range to honour (no header, or several ranges, which are served whole).
-function parseRange(header, size) {
-    if (typeof header !== 'string') return null;
-    const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
-    if (!match || (match[1] === '' && match[2] === '')) return header.startsWith('bytes=') && header.includes(',') ? null : 'invalid';
-    let start;
-    let end;
-    if (match[1] === '') {
-        const suffix = Number(match[2]);
-        if (suffix === 0) return 'invalid';
-        start = Math.max(0, size - suffix);
-        end = size - 1;
-    } else {
-        start = Number(match[1]);
-        end = match[2] === '' ? size - 1 : Math.min(Number(match[2]), size - 1);
-    }
-    if (start >= size || start > end) return 'invalid';
-    return { start, end };
-}
-
-// What a stash takes: notes and files, notes only, or files only (older rows have no value: everything)
-const CONTENT_KINDS = ['all', 'notes', 'files'];
-const contentOf = stash => (CONTENT_KINDS.includes(stash.content) ? stash.content : 'all');
-// Which files a stash takes: its own choice, or the safe list when it has made none
 const MAX_DISPLAY_NAME = 60;
-const FILE_MODES = ['safe', 'no-programs', 'any'];
-const fileTypesOf = stash => (FILE_MODES.includes(stash.file_types) ? stash.file_types : 'safe');
 
 class StashController {
     // audit(event, { req, stash, actor, detail }) writes the audit log and metrics counts what is worth counting; both
@@ -111,11 +75,21 @@ class StashController {
         this.secret = secret;
         this.now = now;
         this.lockout = new UnlockLockout({ config, now });
+        // The rest of the stash routes, each a controller of its own that reads this one's helpers (see stash/part.js)
+        this.clips = new ClipShareController(this);
+        this.tags = new TagController(this);
+        this.members = new MemberController(this);
+        this.files = new FileController(this);
     }
 
     // Wrong-password counts per stash name (read by the tests)
     get failures() {
         return this.lockout.global;
+    }
+
+    // Resumable uploads being written right now (read by the tests)
+    get uploadLocks() {
+        return this.files.uploadLocks;
     }
 
     // ---- presentation ----
@@ -940,199 +914,6 @@ class StashController {
         res.json(item);
     };
 
-    // ---- a link to one clip ----
-    // The owner (full access) makes a link that opens just this note or file, at /c/<token>, with no other access to the
-    // stash: the public routes below look the clip up by the token's hash and nothing else. Only the hash is stored, so the
-    // link can be shown once and never again. A clip has at most one link; making another replaces it.
-
-    // The clip a share request is about (live, in this stash), or null
-    shareTarget(req) {
-        const id = Number(req.params.id);
-        return Number.isInteger(id) ? this.model.getLiveItem(req.stash.id, id, this.now()) : null;
-    }
-
-    shareState(share) {
-        return share ? { shared: true, createdAt: share.created_at, expiresAt: share.expires_at, views: share.views, lastViewedAt: share.last_viewed_at } : { shared: false };
-    }
-
-    // Does the clip have a link, and until when (never the link itself)
-    getClipShare = (req, res) => {
-        const row = this.shareTarget(req);
-        if (!row) return res.status(404).json({ error: 'Item not found.' });
-        res.json(this.shareState(this.model.getItemShare(req.stash.id, row.id, this.now())));
-    };
-
-    createClipShare = (req, res) => {
-        const stash = req.stash;
-        const row = this.shareTarget(req);
-        if (!row) return res.status(404).json({ error: 'Item not found.' });
-        if (row.kind === 'note' && row.burn) {
-            return res.status(400).json({ error: 'A burn-after-reading note cannot be shared by link: opening the link would use it up.' });
-        }
-        const key = (req.body && req.body.expires) || DEFAULT_SHARE_TTL;
-        if (!Object.hasOwn(SHARE_TTLS, key)) return res.status(400).json({ error: 'Pick how long the link lasts.', field: 'expires' });
-        const now = this.now();
-        // The link never outlives the clip itself (a note's own expiry); the stash going takes it along anyway
-        let until = SHARE_TTLS[key] === null ? null : new Date(now.getTime() + SHARE_TTLS[key]);
-        if (row.expires_at && (!until || new Date(row.expires_at) < until)) until = new Date(row.expires_at);
-        const token = generateLinkToken();
-        const share = this.model.createItemShare(stash.id, row.id, hashLinkToken(token), now, until);
-        this.audit('item.share_created', { req, stash, detail: { expires: key } });
-        // The token is shown once. Unlike a stash's read-only link it sits in the path, so the link works anywhere a link
-        // does (chat apps, a browser's address bar, curl); the access log records only the route pattern, never the path.
-        res.status(201).json({ ...this.shareState(share), token, path: `/c/${token}` });
-    };
-
-    revokeClipShare = (req, res) => {
-        const row = this.shareTarget(req);
-        if (!row) return res.status(404).json({ error: 'Item not found.' });
-        const removed = this.model.deleteItemShare(req.stash.id, row.id);
-        if (removed) this.audit('item.share_revoked', { req, stash: req.stash, detail: {} });
-        res.json({ ok: true });
-    };
-
-    // The clip behind a link, or null. The same answer for a link that never existed, one that was cancelled and one
-    // that ran out, so a link says nothing about why it does not work.
-    sharedClip(req) {
-        const token = String(req.params.token || '');
-        if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
-        return this.model.findSharedItem(hashLinkToken(token), this.now());
-    }
-
-    // GET /api/clips/:token: the clip itself and nothing about the stash around it (not its name, not its other items)
-    viewClip = (req, res) => {
-        const row = this.sharedClip(req);
-        if (!row) return res.status(404).json({ error: 'This link does not exist or has expired.' });
-        this.model.recordShareView(row.share_id, this.now());
-        const isFile = row.kind === 'file';
-        res.set({ 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' });
-        res.json({
-            kind: row.kind,
-            title: isFile ? row.title || row.file_name : row.title || deriveTitle(row.text),
-            text: isFile ? null : row.text,
-            fileName: isFile ? row.file_name : null,
-            fileType: isFile ? row.file_type : null,
-            fileSize: isFile ? row.file_size : null,
-            isImage: isFile && row.file_type.startsWith('image/'),
-            fileUrl: isFile ? `/api/clips/${req.params.token}/file` : null,
-            createdAt: row.created_at,
-            expiresAt: row.share_expires_at || null,
-        });
-    };
-
-    // GET /api/clips/:token/file: the bytes, when the clip is a file
-    clipFile = (req, res) => {
-        const row = this.sharedClip(req);
-        res.set('X-Robots-Tag', 'noindex, nofollow');
-        if (!row || row.kind !== 'file') return res.status(404).json({ error: 'This link does not exist or has expired.' });
-        this.serveFile(req, res, row);
-    };
-
-    // A clip's tags: { tags: [...] } replaces them (an empty list clears them). Like pinning, tagging is not an edit.
-    setTags = (req, res) => {
-        const stash = req.stash;
-        const id = Number(req.params.id);
-        const tags = parseTags(req.body && req.body.tags);
-        if (tags.error) return res.status(400).json({ error: tags.error, field: 'tags' });
-        const row = Number.isInteger(id) ? this.model.getLiveItem(stash.id, id, this.now()) : null;
-        const updated = row ? this.model.setTags(stash.id, id, tags.value) : null;
-        if (!updated) return res.status(404).json({ error: 'Item not found.' });
-        const item = this.presentItem(stash.slug, updated);
-        this.events.publish(stash.slug, 'item-updated', item);
-        res.json(item);
-    };
-
-    // ---- tags across the stash (Options > Organize) ----
-
-    tagList(stash) {
-        return this.model.tagCounts(stash.id, this.now()).map(entry => ({ name: entry.tag, count: entry.count }));
-    }
-
-    // { from, to }: renames a tag on every clip that has it. A clip that already has the new name just loses the old one.
-    renameTag = (req, res) => {
-        const stash = req.stash;
-        const from = parseTag(req.body && req.body.from);
-        const to = parseTag(req.body && req.body.to);
-        if (from.error) return res.status(400).json({ error: from.error, field: 'from' });
-        if (to.error) return res.status(400).json({ error: to.error, field: 'to' });
-        if (from.value === to.value) return res.status(400).json({ error: 'That is already its name.', field: 'to' });
-        const changed = this.model.renameTag(stash.id, from.value, to.value);
-        if (!changed) return res.status(404).json({ error: 'No clip has that tag.', field: 'from' });
-        this.events.publish(stash.slug, 'tags-changed', {});
-        this.audit('stash.tags_changed', { req, stash, detail: { action: 'rename', clips: changed } });
-        res.json({ changed, tags: this.tagList(stash) });
-    };
-
-    // Removes a tag from every clip that has it (the clips stay)
-    deleteTag = (req, res) => {
-        const stash = req.stash;
-        const tag = parseTag(req.params.name);
-        if (tag.error) return res.status(400).json({ error: tag.error });
-        const changed = this.model.deleteTag(stash.id, tag.value);
-        if (!changed) return res.status(404).json({ error: 'No clip has that tag.' });
-        this.events.publish(stash.slug, 'tags-changed', {});
-        this.audit('stash.tags_changed', { req, stash, detail: { action: 'delete', clips: changed } });
-        res.json({ changed, tags: this.tagList(stash) });
-    };
-
-    // ---- moving and copying clips to another stash of yours ----
-    // { ids, to, copy? }. The person must be signed in and own the target stash (a guest cannot prove they own another one).
-    // Move keeps each clip's id (a file keeps its bytes), copy makes new items. Clips that cannot go (gone, a burn note being
-    // copied, a kind the target does not take) are listed under skipped; if the target would pass a limit nothing is moved.
-    moveClips = (req, res) => {
-        const stash = req.stash;
-        const body = req.body || {};
-        if (!req.user) return res.status(403).json({ error: 'Sign in to move clips to a stash of yours.' });
-        const ids = body.ids;
-        if (!Array.isArray(ids) || !ids.length || ids.length > MAX_BULK || !ids.every(id => Number.isInteger(id) && id > 0)) {
-            return res.status(400).json({ error: `Send between 1 and ${MAX_BULK} clip ids.` });
-        }
-        const copy = body.copy === true;
-        const now = this.now();
-        const target = typeof body.to === 'string' ? this.model.findBySlug(body.to.trim().toLowerCase()) : null;
-        if (!target || (target.expires_at && target.expires_at <= now.toISOString())) return res.status(404).json({ error: 'There is no such stash (it may have expired).', field: 'to' });
-        if (target.id === stash.id) return res.status(400).json({ error: 'Pick a different stash.', field: 'to' });
-        if (!this.ownedBy(req.user, target)) return res.status(403).json({ error: 'You can only move clips to a stash you own.', field: 'to' });
-
-        const takes = contentOf(target);
-        const rows = [];
-        const skipped = [];
-        for (const id of Array.from(new Set(ids))) {
-            const row = this.model.getLiveItem(stash.id, id, now);
-            if (!row) skipped.push({ id, reason: 'gone' });
-            else if (copy && row.burn) skipped.push({ id, reason: 'burn' });
-            else if ((row.kind === 'file' && takes === 'notes') || (row.kind === 'note' && takes === 'files')) skipped.push({ id, reason: 'kind' });
-            else rows.push(row);
-        }
-        if (!rows.length) return res.json({ moved: [], copied: [], skipped, target: target.slug });
-        // The place they have now, top first, is the place they keep
-        rows.sort((a, b) => (b.sort_order - a.sort_order) || (b.id - a.id));
-
-        const usage = this.model.usage(target.id);
-        const files = rows.filter(row => row.kind === 'file');
-        const bytes = files.reduce((sum, row) => sum + row.file_size, 0);
-        const c = this.config;
-        if (usage.items + rows.length > c.maxItemsPerStash) return res.status(413).json({ error: `${target.slug} would pass its ${c.maxItemsPerStash} items. Nothing was moved.` });
-        if (usage.files + files.length > c.maxFilesPerStash) return res.status(413).json({ error: `${target.slug} can hold ${c.maxFilesPerStash} files. Nothing was moved.` });
-        if (usage.bytes + bytes > c.maxStashBytes) return res.status(413).json({ error: `${target.slug} would pass its ${Math.round(c.maxStashBytes / 1048576)} MB limit. Nothing was moved.` });
-        if (copy && this.model.totalBytes() + bytes > c.maxTotalBytes) return res.status(507).json({ error: 'The server is out of file space. Nothing was copied.' });
-
-        const order = rows.map(row => row.id);
-        if (copy) {
-            const made = this.model.copyItems(stash.id, target.id, order);
-            made.forEach(row => this.events.publish(target.slug, 'item-added', this.presentItem(target.slug, row)));
-            this.audit('items.copied', { req, stash, detail: { count: made.length } });
-            return res.json({ moved: [], copied: made.map(row => row.id), skipped, target: target.slug });
-        }
-        this.model.moveItems(stash.id, target.id, order);
-        for (const row of rows) {
-            this.events.publish(stash.slug, 'item-deleted', { id: row.id });
-            this.events.publish(target.slug, 'item-added', this.presentItem(target.slug, this.model.getItem(target.id, row.id)));
-        }
-        this.audit('items.moved', { req, stash, detail: { count: rows.length } });
-        res.json({ moved: order, copied: [], skipped, target: target.slug });
-    };
-
     // Puts clips in a new order. The body lists ids top to bottom; only those clips move, among their own places.
     reorder = (req, res) => {
         const stash = req.stash;
@@ -1173,60 +954,7 @@ class StashController {
         res.json({ label: name || null });
     };
 
-    // ---- sharing with named people ----
-
-    // The owner may share a stash with at most this many people
-    static MAX_MEMBERS = 20;
-
-    // Answers with the reason and returns false unless the caller is the owner of a stash that can be shared
-    mayShare(req, res) {
-        if (!this.isOwner(req)) {
-            res.status(403).json({ error: req.stash.owner_id ? 'Only the owner of this stash can share it with people.' : 'Only a stash made while signed in can be shared with people. This one has no owner.' });
-            return false;
-        }
-        if (this.model.isClipboardStash(req.stash.id)) {
-            res.status(403).json({ error: 'Your Clipboard stash is only for you.' });
-            return false;
-        }
-        return true;
-    }
-
-    presentMember(row) {
-        return { username: row.username, displayName: row.display_name || null, role: row.role, addedAt: row.added_at, disabled: Boolean(row.disabled) };
-    }
-
-    listMembers = (req, res) => {
-        if (!this.mayShare(req, res)) return;
-        res.json({ members: this.users.listMembers(req.stash.id).map(row => this.presentMember(row)), max: StashController.MAX_MEMBERS });
-    };
-
-    // Shares the stash with an account by its exact username, or changes the role of someone it is already shared with
-    setMember = (req, res) => {
-        if (!this.mayShare(req, res)) return;
-        const body = req.body || {};
-        const username = normalizeUsername(body.username);
-        if (!username) return res.status(400).json({ error: 'Enter the username of the person.', field: 'username' });
-        if (body.role !== 'full' && body.role !== 'view') return res.status(400).json({ error: 'Pick "Can edit" or "Read only".', field: 'role' });
-        const person = this.users.findByUsername(username);
-        // The same answer for no such account and a disabled one
-        if (!person || person.disabled) return res.status(404).json({ error: 'There is no active account with that username.', field: 'username' });
-        if (person.id === req.user.id) return res.status(400).json({ error: 'You own this stash already.', field: 'username' });
-        const had = this.users.getMemberRole(person.id, req.stash.id);
-        if (!had && this.users.countMembers(req.stash.id) >= StashController.MAX_MEMBERS) {
-            return res.status(409).json({ error: `A stash can be shared with at most ${StashController.MAX_MEMBERS} people. Remove someone first.` });
-        }
-        this.users.addMember(req.stash.id, person.id, body.role, this.now());
-        this.audit('stash.shared', { req, stash: req.stash, detail: { user: person.id, role: body.role, changed: Boolean(had) } });
-        res.status(had ? 200 : 201).json({ member: this.presentMember({ ...person, user_id: person.id, role: body.role, added_at: this.now().toISOString() }) });
-    };
-
-    removeMember = (req, res) => {
-        if (!this.mayShare(req, res)) return;
-        const person = this.users.findByUsername(normalizeUsername(req.params.username));
-        if (!person || !this.users.removeMember(req.stash.id, person.id)) return res.status(404).json({ error: 'The stash is not shared with that person.' });
-        this.audit('stash.unshared', { req, stash: req.stash, detail: { user: person.id } });
-        res.json({ ok: true });
-    };
+    // ---- private stashes ----
 
     // Only the owner, signed in, can make a stash private or open it up again
     setPrivate = (req, res) => {
@@ -1273,34 +1001,6 @@ class StashController {
         res.json({ keepLast: keep, removed: removed.length });
     };
 
-    // Receives the upload's body into the file store as it arrives (never held in memory), and leaves it on req.upload.
-    // Runs after the checks that can refuse an upload without reading it (role, content kind, Content-Length).
-    receiveFile = async (req, res, next) => {
-        try {
-            req.upload = await this.model.files.receive(req, this.config.maxFileBytes);
-        } catch (err) {
-            if (err.code === 'TOO_LARGE') {
-                // The rest of the body is not read: close the connection once this answer is sent
-                res.set('Connection', 'close');
-                return res.status(413).json({ error: `A file can be at most ${Math.round(this.config.maxFileBytes / 1048576)} MB.` });
-            }
-            // The client went away part way: there is nobody to answer, but make sure nothing is left hanging
-            if (!res.headersSent && !res.destroyed) return res.status(400).json({ error: 'The upload was interrupted.' });
-            return;
-        }
-        next();
-    };
-
-    addFile = (req, res) => {
-        const upload = req.upload;
-        try {
-            this.storeUpload(req, res, upload);
-        } finally {
-            // Does nothing once the upload has been moved into the file store
-            this.model.files.discard(upload.tmp);
-        }
-    };
-
     // The first stash limit that adding an item (a file of `size` bytes, or a note) would break, as { status, error }, or
     // null when it fits. Used for uploads and for bringing a deleted item back, which must obey the same limits.
     limitProblem(stash, { file, size = 0 }) {
@@ -1317,439 +1017,6 @@ class StashController {
         if (this.model.totalBytes() + size > c.maxTotalBytes) return { status: 507, error: 'The server is out of file space. Try again later.' };
         return null;
     }
-
-    // The rules about what a file is called and may be, shared by the single-request upload and the start of a resumable
-    // one so they cannot drift apart. With `head` (the first bytes) the type is detected from the content; without it
-    // (a resumable upload that has not sent anything yet) only the extension can be judged, and the content is checked
-    // when the upload completes. Returns { fileName, mime, title } or { status, error, field? }.
-    fileMeta({ stash, rawName, rawTitle, head = null, nameError }) {
-        const fileName = cleanFileName(rawName);
-        if (!fileName) return { status: 400, error: nameError };
-
-        const mode = fileTypesOf(stash);
-        let mime = null;
-        if (head) {
-            // File types are recognised from the first bytes, which is all that was kept in memory
-            const detected = detectFile(fileName, head, mode);
-            if (detected.error) return { status: 415, error: detected.error };
-            mime = detected.mime;
-        } else {
-            const refused = extensionProblem(fileName, mode);
-            if (refused) return { status: 415, error: refused };
-        }
-
-        const title = parseTitle(rawTitle);
-        if (title.error) return { status: 400, error: title.error, field: 'title' };
-        return { fileName, mime, title: title.value };
-    }
-
-    storeUpload(req, res, { tmp, size, head }) {
-        const stash = req.stash;
-        if (!size) return res.status(400).json({ error: 'The file is empty.' });
-
-        let rawName = req.get('x-file-name') || '';
-        try {
-            rawName = decodeURIComponent(rawName);
-        } catch {
-            // keep the raw header value
-        }
-        // An optional title, in the X-Title header (URI-encoded, like the name)
-        let rawTitle = req.get('x-title');
-        if (rawTitle !== undefined) {
-            try {
-                rawTitle = decodeURIComponent(rawTitle);
-            } catch {
-                // keep the raw header value
-            }
-        }
-        const meta = this.fileMeta({ stash: req.stash, rawName, rawTitle, head, nameError: 'The file needs a name (X-File-Name header).' });
-        if (meta.error) return res.status(meta.status).json({ error: meta.error, ...(meta.field ? { field: meta.field } : {}) });
-
-        const problem = this.limitProblem(stash, { file: true, size });
-        if (problem) return res.status(problem.status).json({ error: problem.error });
-
-        this.commitFile(req, res, { fileName: meta.fileName, mime: meta.mime, title: meta.title, tmp, size });
-    }
-
-    // Makes the finished upload an item and does everything that follows a new file: the counters, the live event, "keep
-    // the last N". The same for a single request and a completed resumable upload (uploadId: the upload that ends here).
-    commitFile(req, res, { fileName, mime, title, tmp, size, uploadId = null }) {
-        const stash = req.stash;
-        const row = this.model.addFile(stash.id, { fileName, fileType: mime, tmp, size, title, uploadId }, this.now());
-        this.metrics.inc('stashly_uploads_total');
-        this.metrics.inc('stashly_uploaded_bytes_total', [], size);
-        const item = this.presentItem(stash.slug, row);
-        this.events.publish(stash.slug, 'item-added', this.withOrigin(item, req));
-        this.trim(stash);
-        res.status(201).json(item);
-    }
-
-    // ---- resumable (chunked) uploads ----
-    // A big file survives a bad connection: it is started with POST .../uploads (all the checks that need no bytes run
-    // then), sent in pieces with PATCH (each at the offset the server expects), and made an item with .../complete.
-    // The bytes wait in a partial file in the file store's tmp/; the database row only records who started it.
-
-    // The upload ids that have a piece (or the end) being handled right now: a second request for the same upload is
-    // refused (409) instead of interleaving with it
-    uploadLocks = new Set();
-
-    // Finds the upload in the URL for this stash. An id of another stash is as good as unknown, and a drop-box visitor
-    // only reaches uploads started with a drop-box link (so a link cannot poke at uploads of full access).
-    uploadOf = (req, res, next) => {
-        const id = String(req.params.id || '');
-        const row = /^[A-Za-z0-9_-]{16,64}$/.test(id) ? this.model.getUpload(req.stash.id, id) : null;
-        if (!row || (req.role === 'drop' && row.role !== 'drop')) return res.status(404).json({ error: 'That upload does not exist (any more).' });
-        req.openUpload = row;
-        next();
-    };
-
-    // How far an upload really got: the partial file is the truth (the database only copies it). While a piece is being
-    // written the last whole piece counts, never the middle of one. Null when the file is gone (the upload is dropped).
-    uploadOffset(row) {
-        if (this.uploadLocks.has(row.id)) return row.received;
-        const size = this.model.files.partSize(row.id);
-        if (size === null || size > row.size) {
-            this.model.dropUploads([row.id]);
-            return null;
-        }
-        if (size !== row.received) this.model.setUploadProgress(row.id, size, new Date(row.last_activity));
-        return size;
-    }
-
-    describeUpload(row, offset) {
-        return { id: row.id, offset, size: row.size, chunkSize: this.config.maxChunkBytes };
-    }
-
-    createUpload = (req, res) => {
-        const stash = req.stash;
-        const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
-        if (typeof body.name !== 'string') return res.status(400).json({ error: 'Send the file name as "name".', field: 'name' });
-        const size = body.size;
-        if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) {
-            return res.status(400).json({ error: 'Send the file size in bytes as "size".', field: 'size' });
-        }
-        if (!size) return res.status(400).json({ error: 'The file is empty.', field: 'size' });
-        if (body.title !== undefined && body.title !== null && typeof body.title !== 'string') {
-            return res.status(400).json({ error: 'The title must be text.', field: 'title' });
-        }
-
-        const meta = this.fileMeta({ stash: req.stash, rawName: body.name, rawTitle: body.title, nameError: 'The file needs a name.' });
-        if (meta.error) return res.status(meta.status).json({ error: meta.error, ...(meta.field ? { field: meta.field } : {}) });
-        if (size > this.config.maxFileBytes) {
-            return res.status(413).json({ error: `A file can be at most ${Math.round(this.config.maxFileBytes / 1048576)} MB.`, field: 'size' });
-        }
-        // The same limits as a single upload (items, files, stash space, server space), checked against the declared size
-        const problem = this.limitProblem(stash, { file: true, size });
-        if (problem) return res.status(problem.status).json({ error: problem.error });
-        // Many open uploads must not be able to fill the disk together: what they declared counts against the server's space
-        if (this.model.totalBytes() + this.model.reservedBytes() + size > this.config.maxTotalBytes) {
-            return res.status(507).json({ error: 'The server is out of file space. Try again later.' });
-        }
-        if (this.model.countUploads(stash.id) >= this.config.maxOpenUploads) {
-            return res.status(429).json({ error: `This stash already has ${this.config.maxOpenUploads} unfinished uploads. Finish or cancel one first.` });
-        }
-        if (this.model.countUploads() >= this.config.maxOpenUploadsServer) {
-            return res.status(429).json({ error: 'The server has too many unfinished uploads right now. Try again later.' });
-        }
-
-        const id = crypto.randomBytes(24).toString('base64url');
-        const row = this.model.createUpload({ id, stashId: stash.id, role: req.role, name: meta.fileName, title: meta.title, size }, this.now());
-        res.status(201)
-            .set('Location', `/api/stashes/${stash.slug}/uploads/${id}`)
-            .set('Upload-Offset', '0')
-            .json(this.describeUpload(row, 0));
-    };
-
-    // Where the upload stands: the point a client resumes from (also the Upload-Offset header, which HEAD sends alone)
-    getUpload = (req, res) => {
-        const row = req.openUpload;
-        const offset = this.uploadOffset(row);
-        if (offset === null) return res.status(404).json({ error: 'That upload does not exist (any more).' });
-        res.set({ 'Upload-Offset': String(offset), 'Upload-Length': String(row.size) });
-        res.json(this.describeUpload(row, offset));
-    };
-
-    // Refuses a piece from its Content-Length before any of the body is read
-    checkChunkSize = (req, res, next) => {
-        const length = Number(req.headers['content-length']);
-        if (Number.isFinite(length) && length > this.config.maxChunkBytes) {
-            res.set('Connection', 'close');
-            return res.status(413).json({ error: `A piece can be at most ${Math.round(this.config.maxChunkBytes / 1024)} KB.` });
-        }
-        next();
-    };
-
-    // One piece. It is received into its own tmp file (never more than one piece is held, and never in memory) and is
-    // appended to the partial file only when it arrived whole, so a piece cut off half way changes nothing: the offset
-    // stays at the last whole piece and the client sends that piece again.
-    patchUpload = async (req, res) => {
-        const row = req.openUpload;
-        if (this.uploadLocks.has(row.id)) {
-            return res.status(409).json({ error: 'Another piece of this upload is still being received.', busy: true, offset: row.received });
-        }
-        this.uploadLocks.add(row.id);
-        let piece = null;
-        try {
-            const offset = this.uploadOffset(row);
-            if (offset === null) return res.status(404).json({ error: 'That upload does not exist (any more).' });
-            const given = req.get('upload-offset');
-            if (given === undefined || !/^\d{1,16}$/.test(given)) {
-                return res.status(400).json({ error: 'Send the Upload-Offset header: the offset this piece starts at.', offset });
-            }
-            if (Number(given) !== offset) {
-                return res.status(409).set('Upload-Offset', String(offset)).json({ error: 'That is not where this upload stands. Continue at the offset given.', offset });
-            }
-            const room = row.size - offset;
-            const limit = Math.min(this.config.maxChunkBytes, room);
-            const length = Number(req.headers['content-length']);
-            if (room <= 0 || (Number.isFinite(length) && length > room)) {
-                res.set('Connection', 'close');
-                return res.status(413).json({ error: 'This piece goes past the size the upload declared.', offset });
-            }
-            if (Number.isFinite(length) && length === 0) return res.status(400).json({ error: 'The piece is empty.', offset });
-
-            try {
-                piece = await this.model.files.receive(req, limit);
-            } catch (err) {
-                if (err.code === 'TOO_LARGE') {
-                    res.set('Connection', 'close');
-                    const error = room < this.config.maxChunkBytes ? 'This piece goes past the size the upload declared.' : `A piece can be at most ${Math.round(this.config.maxChunkBytes / 1024)} KB.`;
-                    return res.status(413).json({ error, offset });
-                }
-                // The client went away part way: nothing was kept, and there is nobody to answer
-                if (!res.headersSent && !res.destroyed) return res.status(400).json({ error: 'The piece was interrupted. Ask for the offset and send it again.', offset });
-                return;
-            }
-            if (!piece.size) return res.status(400).json({ error: 'The piece is empty.', offset });
-
-            let size;
-            try {
-                size = await this.model.files.appendPart(row.id, piece.tmp, offset);
-            } catch {
-                return res.status(500).json({ error: 'Could not store the piece. Try again.', offset });
-            }
-            this.model.setUploadProgress(row.id, size, this.now());
-            res.set('Upload-Offset', String(size)).json(this.describeUpload(row, size));
-        } finally {
-            if (piece) this.model.files.discard(piece.tmp);
-            this.uploadLocks.delete(row.id);
-        }
-    };
-
-    // The end: only when every byte is there. The type is judged from the first bytes, the limits are checked once more
-    // (the stash may have filled up since), and then it becomes an item exactly like a single-request upload.
-    completeUpload = (req, res) => {
-        const stash = req.stash;
-        const row = req.openUpload;
-        if (this.uploadLocks.has(row.id)) {
-            return res.status(409).json({ error: 'A piece of this upload is still being received.', busy: true, offset: row.received });
-        }
-        this.uploadLocks.add(row.id);
-        try {
-            const offset = this.uploadOffset(row);
-            if (offset === null) return res.status(404).json({ error: 'That upload does not exist (any more).' });
-            if (offset !== row.size) {
-                return res.status(409).set('Upload-Offset', String(offset)).json({ error: 'The upload is not complete yet.', offset, size: row.size });
-            }
-            const meta = this.fileMeta({ stash: req.stash, rawName: row.name, rawTitle: row.title, head: this.model.files.readPartHead(row.id), nameError: 'The file needs a name.' });
-            if (meta.error) {
-                // The bytes will never be acceptable: nothing to keep
-                this.model.dropUploads([row.id]);
-                return res.status(meta.status).json({ error: meta.error });
-            }
-            // Over a limit now: the upload is kept, so it can be completed once there is room
-            const problem = this.limitProblem(stash, { file: true, size: row.size });
-            if (problem) return res.status(problem.status).json({ error: problem.error });
-            this.commitFile(req, res, {
-                fileName: meta.fileName, mime: meta.mime, title: meta.title, tmp: this.model.files.partPath(row.id), size: row.size, uploadId: row.id,
-            });
-        } finally {
-            this.uploadLocks.delete(row.id);
-        }
-    };
-
-    // Cancels an upload and removes what it received
-    abortUpload = (req, res) => {
-        const row = req.openUpload;
-        if (this.uploadLocks.has(row.id)) {
-            return res.status(409).json({ error: 'A piece of this upload is still being received. Try again in a moment.', busy: true });
-        }
-        this.model.dropUploads([row.id]);
-        res.status(204).end();
-    };
-
-    // Reads one file of this stash, or null
-    fileRow(req) {
-        const id = Number(req.params.id);
-        const row = Number.isInteger(id) ? this.model.getItem(req.stash.id, id) : null;
-        return row && row.kind === 'file' ? row : null;
-    }
-
-    getFile = (req, res) => this.serveFile(req, res, this.fileRow(req));
-
-    // Sends a file item's bytes (or a 404 when there is no such file). Shared by the stash route and a clip's own link.
-    serveFile(req, res, row) {
-        // The size on disk is what is served; a row whose file has gone missing is the same as no file
-        const length = row ? this.model.files.size(row.id) : null;
-        if (length === null) return res.status(404).json({ error: 'File not found.' });
-
-        const type = row.file_type;
-        const download = req.query.download === '1';
-        // Images show in the page. A PDF opens in its own tab on request (?view=1), because the browser's PDF
-        // viewer does not run under the sandbox policy every other file gets.
-        const viewPdf = req.query.view === '1' && type === 'application/pdf';
-        const inline = (type.startsWith('image/') && !download) || viewPdf;
-        const encoded = encodeURIComponent(row.file_name).replace(/['()]/g, escape);
-        res.set({
-            'Content-Type': type,
-            'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encoded}`,
-            'X-Content-Type-Options': 'nosniff',
-            'Content-Security-Policy': viewPdf ? "default-src 'none'" : "default-src 'none'; sandbox",
-            'Cache-Control': 'private, no-store',
-            'Accept-Ranges': 'bytes',
-        });
-
-        // Audio and video players ask for byte ranges so they can seek
-        const range = parseRange(req.headers.range, length);
-        if (range === 'invalid') {
-            res.set('Content-Range', `bytes */${length}`);
-            return res.status(416).end();
-        }
-        if (range) {
-            res.status(206).set({
-                'Content-Range': `bytes ${range.start}-${range.end}/${length}`,
-                'Content-Length': String(range.end - range.start + 1),
-            });
-        } else {
-            res.set('Content-Length', String(length));
-        }
-        // Streamed from disk: a big file never sits in memory, and the server stays free for other requests
-        pipeline(this.model.files.stream(row.id, range || null), res, () => {
-            // A client that goes away part way ends the stream; nothing more to do
-        });
-    }
-
-    // ---- thumbnails ----
-    // The server has no image library, so the page makes the thumbnail in the browser (a canvas) and sends it here.
-    // The server only checks what arrives: it must be small and must really be a JPEG, PNG or WebP.
-
-    // Run before the body is read, so a request that is not allowed is refused without receiving it. Full access may
-    // attach or replace a thumbnail on any image. A drop-box link has to be able to attach the thumbnail of what it
-    // just uploaded (it cannot read anything back), so it may do so only while the image has none and is under
-    // THUMB_DROP_WINDOW_MS old: it cannot overwrite or tamper with thumbnails of images it did not just add.
-    thumbTarget = (req, res, next) => {
-        const row = this.fileRow(req);
-        if (!row) return res.status(404).json({ error: 'File not found.' });
-        if (!row.file_type.startsWith('image/')) return res.status(400).json({ error: 'Only images have thumbnails.' });
-        if (req.role !== 'full') {
-            const age = this.now().getTime() - new Date(row.created_at).getTime();
-            if (row.has_thumb || age > THUMB_DROP_WINDOW_MS) {
-                return res.status(403).json({ error: 'This image already has a thumbnail, or was added too long ago for this link to give it one.', role: req.role });
-            }
-        }
-        req.fileRow = row;
-        next();
-    };
-
-    putThumb = (req, res) => {
-        const stash = req.stash;
-        const bytes = req.body;
-        if (!Buffer.isBuffer(bytes) || !bytes.length) return res.status(400).json({ error: 'Send the thumbnail image as the request body.' });
-        // express.raw has already stopped anything over the limit (413); this is the same rule for a body that slipped by
-        if (bytes.length > this.config.maxThumbBytes) {
-            return res.status(413).json({ error: `A thumbnail can be at most ${Math.round(this.config.maxThumbBytes / 1024)} KB.` });
-        }
-        // Judged by content, never by the name or the Content-Type the sender gives: an SVG called .jpg is refused
-        if (!detectThumb(bytes)) return res.status(415).json({ error: 'A thumbnail must be a JPEG, PNG or WebP image.' });
-        const row = this.model.setThumb(stash.id, req.fileRow.id, bytes);
-        if (!row) return res.status(404).json({ error: 'File not found.' });
-        const item = this.presentItem(stash.slug, row);
-        // Other open pages swap the file icon (or the full image) in their list for the new thumbnail
-        this.events.publish(stash.slug, 'item-updated', item);
-        res.json(item);
-    };
-
-    getThumb = async (req, res) => {
-        const row = this.fileRow(req);
-        if (!row || !row.has_thumb) return res.status(404).json({ error: 'No thumbnail.' });
-        let bytes = null;
-        try {
-            bytes = await this.model.files.readThumb(row.id);
-        } catch {
-            // the file has gone from the disk
-        }
-        // The type comes from the bytes (they were checked when stored); anything else is treated as no thumbnail
-        const type = detectThumb(bytes);
-        if (!type) return res.status(404).json({ error: 'No thumbnail.' });
-        res.set({
-            'Content-Type': type,
-            'Content-Disposition': `inline; filename="thumb-${row.id}"`,
-            'X-Content-Type-Options': 'nosniff',
-            'Content-Security-Policy': "default-src 'none'; sandbox",
-            'Cache-Control': 'private, no-store',
-        });
-        res.send(bytes);
-    };
-
-    // The whole stash as one zip: stash.json, a text file per note and every file as it was uploaded. Burn-after-reading
-    // notes are left out (reading one would use it up). The zip is written entry by entry straight to the response, and
-    // each file streams from disk, so even a large stash never sits in memory. Full and read-only access may export;
-    // a drop-box link cannot read, so it cannot export either.
-    exportZip = async (req, res) => {
-        const stash = req.stash;
-        const now = this.now();
-        const rows = this.model.listItems(stash.id, { now });
-        const plan = planExport({ stash, rows, fileSize: id => this.model.files.size(id), now });
-        // Checked before a byte is sent, so the answer can still be a clean error instead of a broken download
-        if (!plan.fits) {
-            return res.status(413).json({ error: 'This stash is too large to export as one zip (the limit is 4 GB or 65535 entries).' });
-        }
-        this.metrics.inc('stashly_exports_total');
-        this.audit('stash.exported', { req, stash });
-        res.set({
-            'Content-Type': 'application/zip',
-            'Content-Disposition': `attachment; filename="${stash.slug}.zip"`,
-            'X-Content-Type-Options': 'nosniff',
-            'Cache-Control': 'private, no-store',
-        });
-        const zip = new ZipWriter(res, { now });
-        try {
-            for (const entry of plan.entries) {
-                if (entry.kind === 'file') {
-                    // Opened first: a file that has vanished since the listing is skipped, not left as a broken entry
-                    const source = this.model.files.stream(entry.id);
-                    try {
-                        await once(source, 'open', { signal: zip.signal });
-                    } catch (err) {
-                        source.destroy();
-                        if (zip.signal.aborted) throw err;
-                        continue;
-                    }
-                    await zip.addStream(entry.name, source, { method: entry.method });
-                } else {
-                    await zip.addBuffer(entry.name, entry.kind === 'note' ? entry.text : entry.data, { method: entry.method });
-                }
-            }
-            await zip.finish();
-        } catch {
-            // Part of the zip has already gone out, so there is no way to send an error: cut the connection, which
-            // the client sees as a failed download rather than a complete-looking but short zip. Any open file was
-            // closed when its stream was destroyed.
-            res.destroy();
-        }
-    };
-
-    // The names inside a zip file, for the preview. Nothing is unpacked.
-    listArchive = async (req, res) => {
-        const row = this.fileRow(req);
-        if (!row) return res.status(404).json({ error: 'File not found.' });
-        if (row.file_type !== 'application/zip') return res.status(400).json({ error: 'Only zip files can be listed.' });
-        if (!this.model.files.exists(row.id)) return res.status(404).json({ error: 'File not found.' });
-        const content = await this.model.files.readAll(row.id);
-        const listing = listZip(content);
-        if (listing.error) return res.status(422).json({ error: listing.error });
-        res.json(listing);
-    };
 
     latest = (req, res) => {
         // Reading a burn note deletes it, so only full access gets burn notes here
@@ -2023,7 +1290,7 @@ class StashController {
         this.model.purgeTrash(new Date(this.now().getTime() - this.config.undoSeconds * 1000));
         // Resumable uploads that got no new piece for UPLOAD_IDLE_HOURS are given up (one with a piece arriving is left)
         const idle = this.model.idleUploads(new Date(this.now().getTime() - this.config.uploadIdleHours * HOUR));
-        this.model.dropUploads(idle.filter(id => !this.uploadLocks.has(id)));
+        this.model.dropUploads(idle.filter(id => !this.files.uploadLocks.has(id)));
         // Names reserved long enough are free again
         if (this.config.reserveOldNamesDays) this.model.purgeRetired(new Date(this.now().getTime() - this.config.reserveOldNamesDays * DAY));
         // Forget wrong-password counts whose window has passed

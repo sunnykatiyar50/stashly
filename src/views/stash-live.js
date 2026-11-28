@@ -1,4 +1,4 @@
-// The stash page, part 6 of 9: live updates (Server-Sent Events) and what to do with items from other devices.
+// The stash page, part 6 of 11: live updates (Server-Sent Events) and what to do with items from other devices.
 (function () {
     'use strict';
 

@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const request = require('supertest');
-const { makeApp, newFileStore, PNG } = require('./helpers/app');
+const { makeApp, newFileStore, PNG, createStash } = require('./helpers/app');
 const { connect, SCHEMA_VERSION } = require('../src/database/sqlite');
 const { StashModel } = require('../src/models/stashModel');
 
@@ -17,10 +17,7 @@ async function until(check) {
 }
 const tmpFiles = ctx => (fs.existsSync(ctx.fileStore.tmpDir) ? fs.readdirSync(ctx.fileStore.tmpDir) : []);
 
-async function stash(ctx, slug = 'disk-stash') {
-    await request(ctx.app).post('/api/stashes').send({ slug }).expect(201);
-    return `/api/stashes/${slug}`;
-}
+const stash = (ctx, slug = 'disk-stash', body = {}) => createStash(ctx, slug, body);
 
 const upload = (ctx, base, name, body) =>
     request(ctx.app).post(`${base}/files`).set('X-File-Name', name).set('Content-Type', 'application/octet-stream').send(body);

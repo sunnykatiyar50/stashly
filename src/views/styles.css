@@ -146,7 +146,6 @@ button:focus-visible, .button-link:focus-visible, a:focus-visible { outline: 3px
 .link-button:hover { text-decoration: underline; }
 
 .hidden { display: none !important; }
-.spacer { flex: 1; }
 .muted { color: var(--muted); }
 .offscreen { position: fixed; left: -9999px; top: 0; }
 
@@ -296,14 +295,6 @@ body.sidebar-collapsed .theme-switch .label { display: none; }
 @media (max-width: 900px) { .how-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .home-extras { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) { .how-steps { grid-template-columns: minmax(0, 1fr); } }
-/* "Open an existing stash" stands out from the rest of the home page: accent border, larger controls */
-.open-card { padding: 18px 20px; border: 1px solid var(--blue); border-left-width: 4px; box-shadow: 0 4px 14px var(--shadow); }
-.open-card-title { display: flex; align-items: center; gap: 12px; }
-.open-card-title h3 { font-size: 17px; margin-bottom: 2px; }
-.open-card-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--blue-soft); color: var(--blue); }
-.open-card-icon svg { width: 20px; height: 20px; }
-.open-card input { padding: 9px 12px; font-size: 15px; }
-.open-card button { padding: 9px 18px; font-size: 14px; }
 .form-card { max-width: 640px; display: flex; flex-direction: column; gap: 14px; }
 /* The home page: two cards, one intent each — open a stash by name or link, or create one */
 .home-pair { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 14px; }
@@ -608,14 +599,8 @@ audio.detail-media { max-height: none; }
 .settings-control .field-hint, .settings-control .field-error { flex-basis: 100%; }
 
 /* ===== Accounts: the account page, the users table and the follow button ===== */
-.follow-card { max-width: 760px; }
 .follow-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
-.follow-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 16px; }
-.follow-item.stale { border-style: dashed; }
-.follow-main { min-width: 0; flex: 1 1 280px; display: flex; flex-direction: column; gap: 4px; }
-.follow-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .follow-name { font-weight: 600; overflow-wrap: anywhere; }
-.follow-sub { font-size: 12.5px; }
 .chip.new-chip { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
 .chip.role-view { background: var(--warning-bg); color: var(--warning-text); }
 .chip.role-admin { background: var(--blue-soft); color: var(--blue); }
@@ -724,11 +709,14 @@ body.pins-new .drawer-button::after { content: ''; position: absolute; top: 5px;
 .clip { border: 1px solid transparent; border-radius: 6px; cursor: pointer; color: inherit; font: inherit; }
 .clip:focus-visible { outline: 3px solid var(--blue-soft); outline-offset: 1px; }
 .clip-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-.clip-copy { padding: 2px 5px; border-color: transparent; opacity: 0; }
-.clip-copy svg { width: 14px; height: 14px; }
-.clip:hover .clip-copy, .clip:focus-within .clip-copy, .clip.selected .clip-copy, .clip-copy:focus-visible { opacity: 1; }
-/* No hover on a touch screen: keep the button visible */
-@media (hover: none) { .clip-copy { opacity: 1; } }
+/* Always shown (phones have no hover), dimmed until the row or the button is hovered or focused */
+.clip-copy { padding: 3px; line-height: 0; border-color: transparent; }
+.clip-copy svg { width: 12px; height: 12px; }
+.clip .clip-copy { opacity: 0.7; }
+.clip:hover .clip-copy, .clip:focus-within .clip-copy { opacity: 1; }
+.clip.selected .clip-copy { opacity: 0.7; }
+.clip .clip-copy:hover, .clip .clip-copy:focus-visible, .clip-pin.on { opacity: 1; }
+@media (hover: none) { .clip .clip-copy, .clip.selected .clip-copy { opacity: 0.85; } }
 
 /* ===== Share links and role-limited pages ===== */
 .share-dialog { width: min(460px, calc(100vw - 32px)); }
@@ -752,7 +740,6 @@ body.pins-new .drawer-button::after { content: ''; position: absolute; top: 5px;
 .tok-keyword { color: light-dark(#7c3aed, #c4a1ff); font-weight: 600; }
 .tok-key { color: light-dark(#1d4ed8, #8ab4ff); }
 .tok-variable { color: light-dark(#be185d, #f0a0c8); }
-.detail-format { font-size: 11.5px; padding: 1px 8px; }
 .edit-form { display: flex; flex-direction: column; gap: 8px; }
 .edit-form input, .edit-form textarea { width: 100%; }
 .edit-form textarea { min-height: 220px; font-family: var(--mono); font-size: 13px; line-height: 1.5; }
@@ -900,18 +887,10 @@ body:not(.stash-open) .in-topbar { display: none; }
 .clip-flag-icon.clip-flag-pinned { color: var(--blue); }
 .clip-flag-icon.clip-flag-pinned svg { fill: currentColor; }
 .clip-quick { gap: 6px; }
-.clip-copy { padding: 3px; line-height: 0; }
-.clip-copy svg { width: 12px; height: 12px; }
-.clip.selected .clip-copy { opacity: 0; }
-.clip:hover .clip-copy, .clip:focus-within .clip-copy, .clip-copy:focus-visible { opacity: 1; }
-@media (hover: none) { .clip-copy, .clip.selected .clip-copy { opacity: 0; } .clip:focus-within .clip-copy { opacity: 1; } }
 
 /* ===== Clip rows: every property is an icon, and pin and copy are always shown (phones have no hover) ===== */
 .clip-flag-icon { align-items: center; gap: 3px; font-size: 11px; font-variant-numeric: tabular-nums; }
 .clip-flag-icon.clip-flag-burn { color: var(--warning-text); }
-.clip .clip-copy, .clip.selected .clip-copy { opacity: 0.7; }
-.clip .clip-copy:hover, .clip .clip-copy:focus-visible, .clip-pin.on { opacity: 1; }
-@media (hover: none) { .clip .clip-copy, .clip.selected .clip-copy { opacity: 0.85; } }
 
 /* ===== Options: the groups (General, Organize, Access, This device, Danger zone) down the side, one at a time =====
    On a phone the groups are tabs across the top instead, as on the admin Settings page. */

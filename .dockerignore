@@ -7,3 +7,10 @@ test
 *.sqlite-shm
 extension
 files
+# Not used by the image (it copies only package*.json, src/ and docker-entrypoint.sh): kept out of the build context
+.claude
+.github
+dist
+docs
+scripts
+bin

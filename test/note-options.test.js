@@ -1,12 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
-const { makeApp } = require('./helpers/app');
+const { makeApp, oldDatabase, createStash } = require('./helpers/app');
 
-async function stash(ctx, slug = 'opts', body = {}) {
-    await request(ctx.app).post('/api/stashes').send({ slug, ...body }).expect(201);
-    return `/api/stashes/${slug}`;
-}
+const stash = (ctx, slug = 'opts', body = {}) => createStash(ctx, slug, body);
 
 const minutes = n => n * 60 * 1000;
 
@@ -170,16 +167,7 @@ test('options can be set with headers on a plain-text note', async () => {
 
 test('an old database gets the new columns', () => {
     const { connect } = require('../src/database/sqlite');
-    const { DatabaseSync } = require('node:sqlite');
-    const os = require('os');
-    const path = require('path');
-    const fs = require('fs');
-    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'stashly-')), 'old.sqlite');
-    const old = new DatabaseSync(file);
-    old.exec(`CREATE TABLE stashes (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, password_hash TEXT, password_salt TEXT, ttl_ms INTEGER, created_at TEXT NOT NULL, expires_at TEXT)`);
-    old.exec(`CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, stash_id INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT, file_name TEXT, file_type TEXT, file_size INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, title TEXT)`);
-    old.close();
-    const db = connect(file);
+    const db = connect(oldDatabase({ itemTitle: true }));
     const names = db.prepare('PRAGMA table_info(items)').all().map(c => c.name);
     for (const column of ['expires_at', 'burn', 'secret']) assert.ok(names.includes(column), column);
     db.close();

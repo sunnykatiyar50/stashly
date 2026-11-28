@@ -1,12 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
-const { makeApp } = require('./helpers/app');
+const { makeApp, oldDatabase, createStash } = require('./helpers/app');
 
-async function stash(ctx, slug = 'notes') {
-    await request(ctx.app).post('/api/stashes').send({ slug }).expect(201);
-    return `/api/stashes/${slug}`;
-}
+const stash = (ctx, slug = 'notes', body = {}) => createStash(ctx, slug, body);
 
 test('notes are added and listed newest first', async () => {
     const ctx = makeApp();
@@ -190,20 +187,14 @@ test('search also matches titles', async () => {
 });
 
 test('a database from before titles gets the column, and its notes show their first words', async () => {
-    const { DatabaseSync } = require('node:sqlite');
     const { connect } = require('../src/database/sqlite');
     const { StashModel } = require('../src/models/stashModel');
-    const os = require('node:os');
-    const path = require('node:path');
-    const fs = require('node:fs');
-    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'stashly-')), 'old.sqlite');
-
-    const old = new DatabaseSync(file);
-    old.exec(`CREATE TABLE stashes (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, password_hash TEXT, password_salt TEXT, ttl_ms INTEGER, created_at TEXT NOT NULL, expires_at TEXT)`);
-    old.exec(`CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, stash_id INTEGER NOT NULL REFERENCES stashes(id) ON DELETE CASCADE, kind TEXT NOT NULL, text TEXT, file_name TEXT, file_type TEXT, file_size INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`);
-    old.exec(`INSERT INTO stashes (slug, created_at) VALUES ('legacy', '2026-01-01T00:00:00Z')`);
-    old.exec(`INSERT INTO items (stash_id, kind, text, created_at) VALUES (1, 'note', 'an older note without any title', '2026-01-01T00:00:00Z')`);
-    old.close();
+    const file = oldDatabase({
+        setup: old => {
+            old.exec(`INSERT INTO stashes (slug, created_at) VALUES ('legacy', '2026-01-01T00:00:00Z')`);
+            old.exec(`INSERT INTO items (stash_id, kind, text, created_at) VALUES (1, 'note', 'an older note without any title', '2026-01-01T00:00:00Z')`);
+        },
+    });
 
     const db = connect(file);
     const model = new StashModel(db);

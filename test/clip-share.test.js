@@ -2,16 +2,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
-const { makeApp, PNG } = require('./helpers/app');
+const { makeApp, PNG, createStash } = require('./helpers/app');
 
 const PASSWORD = 'correct horse battery';
 const HOUR = 60 * 60 * 1000;
 const advance = (ctx, ms) => { ctx.clock.time = new Date(ctx.clock.time.getTime() + ms); };
 
-async function stash(ctx, slug = 'clip-share-stash', body = {}) {
-    await request(ctx.app).post('/api/stashes').send({ slug, ...body }).expect(201);
-    return `/api/stashes/${slug}`;
-}
+const stash = (ctx, slug = 'clip-share-stash', body = {}) => createStash(ctx, slug, body);
 const addNote = (agent, base, text, extra = {}) => agent.post(`${base}/notes`).send({ text, ...extra }).expect(201);
 const addFile = (agent, base, name = 'pic.png') =>
     agent.post(`${base}/files`).set('X-File-Name', name).set('Content-Type', 'application/octet-stream').send(PNG).expect(201);
