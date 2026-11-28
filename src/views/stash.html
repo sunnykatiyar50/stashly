@@ -421,6 +421,24 @@
             </section>
             <section class="opt-section hidden" id="optSection-access" data-section="access" role="tabpanel" aria-labelledby="optNav-access">
                 <h3 id="optHead-access" class="offscreen">Access</h3>
+            <div class="share-row hidden" data-option="people">
+                <strong>Share with people</strong>
+                <span class="muted" data-more="They open this stash signed in, with no password, and keep their access when the password changes. Even a private stash opens for them. Only you can change its settings, share it further or delete it. Up to 20 people.">Give accounts access without the password.</span>
+                <form id="peopleForm" class="inline-form people-form" novalidate>
+                    <span class="suggest-wrap">
+                        <input type="text" id="peopleInput" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Start typing a username" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-label="Username of the person to share with" aria-controls="peopleSuggest" />
+                        <ul id="peopleSuggest" class="suggest-list hidden" role="listbox" aria-label="Matching usernames"></ul>
+                    </span>
+                    <select id="peopleRole" aria-label="What they can do">
+                        <option value="full">Can edit</option>
+                        <option value="view">Read only</option>
+                    </select>
+                    <button type="submit" id="peopleAdd" class="primary small">Add</button>
+                </form>
+                <small class="field-error" id="peopleError" role="alert"></small>
+                <small class="muted" id="peopleCount"></small>
+                <ul id="peopleList" class="people-list" aria-label="People with access"></ul>
+            </div>
             <div class="share-row hidden" data-option="private">
                 <strong>Private</strong>
                 <label class="opt"><input type="checkbox" id="privateToggle" /> Only I can open this stash</label>
@@ -493,6 +511,39 @@
         </div>
     </dialog>
     <!-- Move or copy the ticked clips to another stash of yours (stash-select.js) -->
+    <dialog id="privateDialog" class="qr-dialog share-dialog" aria-labelledby="privateTitle">
+        <div class="qr-body share-body">
+            <h2 id="privateTitle">Make this stash private?</h2>
+            <p class="muted">Only you will be able to open it. This is what changes:</p>
+            <ul class="consequences">
+                <li>The password, and the read-only and drop-box links, stop working.</li>
+                <li>Everyone who follows it loses it from their list.</li>
+                <li>People you shared it with by name can still open it.</li>
+                <li>It looks like it does not exist to anyone else.</li>
+                <li>Links to single clips keep working.</li>
+            </ul>
+            <p class="muted">Everything comes back when you turn Private off.</p>
+            <div class="qr-actions">
+                <button type="button" id="privateNo" class="ghost">Cancel</button>
+                <button type="button" id="privateYes" class="primary">Make private</button>
+            </div>
+        </div>
+    </dialog>
+    <dialog id="publicDialog" class="qr-dialog share-dialog" aria-labelledby="publicTitle">
+        <div class="qr-body share-body">
+            <h2 id="publicTitle">Turn off Private?</h2>
+            <p class="muted">Anyone who has access can open this stash again. This is what changes:</p>
+            <ul class="consequences">
+                <li>The password, and the read-only and drop-box links, work again.</li>
+                <li>People following it get it back in their list.</li>
+                <li>Anyone who has the link or the password can open it.</li>
+            </ul>
+            <div class="qr-actions">
+                <button type="button" id="publicNo" class="ghost">Keep it private</button>
+                <button type="button" id="publicYes" class="primary">Turn off Private</button>
+            </div>
+        </div>
+    </dialog>
     <dialog id="moveDialog" class="qr-dialog share-dialog" aria-labelledby="moveTitle">
         <form id="moveForm" class="qr-body share-body" novalidate>
             <h2 id="moveTitle">Move clips</h2>

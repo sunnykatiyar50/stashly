@@ -284,6 +284,22 @@ const MIGRATIONS = [
         addColumn(db, 'stashes', 'label', 'TEXT');
         db.exec("UPDATE stashes SET label = 'Clipboard' WHERE id IN (SELECT clipboard_stash_id FROM users WHERE clipboard_stash_id IS NOT NULL)");
     },
+
+    // 17: people a stash is shared with. The owner names an account and gives it 'full' (read and write) or 'view' (read
+    // only) access. Unlike a follow it does not depend on the password: it holds through password changes and signing
+    // devices out, and ends only when the owner removes the person (or the stash or account is deleted).
+    db => {
+        db.exec(
+            `CREATE TABLE IF NOT EXISTS stash_members (
+                stash_id INTEGER NOT NULL REFERENCES stashes(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                role TEXT NOT NULL CHECK (role IN ('full', 'view')),
+                added_at TEXT NOT NULL,
+                PRIMARY KEY (stash_id, user_id)
+            )`
+        );
+        db.exec('CREATE INDEX IF NOT EXISTS idx_stash_members_user ON stash_members (user_id)');
+    },
 ];
 
 const SCHEMA_VERSION = MIGRATIONS.length;

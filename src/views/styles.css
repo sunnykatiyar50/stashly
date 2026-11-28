@@ -1077,3 +1077,14 @@ body.stash-labelled #copyLinkButton, body.stash-labelled #qrButton, body.stash-l
 .nav-guest { text-decoration: none; cursor: pointer; }
 .nav-guest:hover { background: rgba(255, 255, 255, 0.1); }
 .nav-guest .nav-avatar { background: linear-gradient(135deg, #64748b, #94a3b8); }
+.people-form { flex-wrap: wrap; }
+.people-form .suggest-wrap { position: relative; flex: 1 1 160px; min-width: 0; }
+.people-form .suggest-wrap input { width: 100%; }
+.consequences { margin: 8px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.suggest-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; list-style: none; margin: 2px 0 0; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+.suggest-list li { padding: 6px 8px; border-radius: 4px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+.suggest-list li:hover, .suggest-list li.active { background: var(--surface-alt); }
+.people-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.people-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-alt); }
+.people-name { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.people-row select { width: auto; padding: 4px 8px; }

@@ -125,14 +125,23 @@
                 <small class="field-error" id="clipboardError" role="alert"></small>
             </section>
 
-            <!-- Two lists: the stashes you own, and the ones you follow (account.js) -->
+            <!-- Four lists, by what you can do: the stashes you own, the ones you can edit, the read-only ones, and the ones that
+                 need the password again (account.js) -->
             <section id="ownedGroup" class="stash-group hidden" aria-labelledby="ownedTitle">
                 <h2 id="ownedTitle" class="group-title">Your stashes <span id="ownedCount" class="group-count"></span></h2>
                 <ul id="ownedList" class="follow-list" aria-label="Your stashes"></ul>
             </section>
-            <section id="followGroup" class="stash-group hidden" aria-labelledby="followTitle">
-                <h2 id="followTitle" class="group-title">Following <span id="followCount" class="group-count"></span></h2>
-                <ul id="followList" class="follow-list" aria-label="Followed stashes"></ul>
+            <section id="editGroup" class="stash-group hidden" aria-labelledby="editTitle">
+                <h2 id="editTitle" class="group-title">Can edit <span id="editCount" class="group-count"></span></h2>
+                <ul id="editList" class="follow-list" aria-label="Stashes you can edit"></ul>
+            </section>
+            <section id="viewGroup" class="stash-group hidden" aria-labelledby="viewTitle">
+                <h2 id="viewTitle" class="group-title">Read only <span id="viewCount" class="group-count"></span></h2>
+                <ul id="viewList" class="follow-list" aria-label="Read-only stashes"></ul>
+            </section>
+            <section id="lockedGroup" class="stash-group hidden" aria-labelledby="lockedTitle">
+                <h2 id="lockedTitle" class="group-title">Needs the password <span id="lockedCount" class="group-count"></span></h2>
+                <ul id="lockedList" class="follow-list" aria-label="Stashes that need the password again"></ul>
             </section>
             <p id="followEmpty" class="empty-state hidden">You are not following any stash yet. Open or create a stash on the <a href="/">New stash</a> page and it appears here by itself.</p>
             <p id="refreshInfo" class="muted refresh-info"></p>

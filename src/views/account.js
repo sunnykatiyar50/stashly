@@ -140,10 +140,12 @@
 
     // The stashes you own, then the ones you follow: two lists (each hidden when empty), pinned first in each
     function renderList(stashes) {
-        var owned = stashes.filter(function (stash) { return stash.owned; });
-        var followed = stashes.filter(function (stash) { return !stash.owned; });
-        fillGroup('owned', owned);
-        fillGroup('follow', followed);
+        // By what you can do: the ones you own come first, then the ones you can edit, the read-only ones, and last the ones
+        // whose password or link changed
+        fillGroup('owned', stashes.filter(function (stash) { return stash.owned; }));
+        fillGroup('edit', stashes.filter(function (stash) { return !stash.owned && !stash.needsPassword && stash.role === 'full'; }));
+        fillGroup('view', stashes.filter(function (stash) { return !stash.owned && !stash.needsPassword && stash.role === 'view'; }));
+        fillGroup('locked', stashes.filter(function (stash) { return !stash.owned && stash.needsPassword; }));
         $('followEmpty').classList.toggle('hidden', stashes.length > 0);
     }
 
@@ -181,7 +183,8 @@
                 lock.innerHTML = LOCK_ICON;
                 id.appendChild(lock);
             }
-            if (!stash.owned) id.appendChild(make('span', 'chip' + (stash.role === 'view' ? ' role-view' : ''), stash.role === 'view' ? 'Read-only' : 'Full access'));
+            // The group says what you can do; a stash shared with you by name says so
+            if (stash.shared && !stash.owned) id.appendChild(make('span', 'chip', 'Shared with you'));
             if (stash.newItems > 0) id.appendChild(make('span', 'chip new-chip', stash.newItems + ' new'));
         }
         li.appendChild(id);

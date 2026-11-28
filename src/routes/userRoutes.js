@@ -16,6 +16,14 @@ function createUserRoutes({ controller, config }) {
             skipSuccessfulRequests: true,
             message: { error: 'Too many wrong passwords. Try again in a few minutes.' },
         });
+    // The "share with" box asks as the owner types: a generous limit, so it cannot be used to list the accounts quickly
+    const suggestLimiter = rateLimit({
+        windowMs: 60 * 1000,
+        limit: 60,
+        standardHeaders: 'draft-8',
+        legacyHeaders: false,
+        message: { error: 'Too many searches. Wait a moment.' },
+    });
     const loginLimiter = wrongPasswords();
     const passwordLimiter = wrongPasswords();
     // Following a stash checks its password, so it is limited like unlocking one (wrong ones only, per address)...
@@ -55,6 +63,7 @@ function createUserRoutes({ controller, config }) {
     router.patch('/me', c.requireUser, passwordLimiter, c.updateProfile);
     router.post('/me/password',c.requireUser, passwordLimiter, c.changePassword);
     router.put('/me/email', c.requireUser, passwordLimiter, c.setEmail);
+    router.get('/me/users/suggest', c.requireUser, suggestLimiter, c.suggestUsers);
     router.get('/me/clipboard', c.requireUser, c.clipboardStash);
     router.post('/me/clipboard', c.requireUser, followLimiter, c.makeClipboardStash);
     router.post('/me/clipboard/notes', c.requireUser, c.saveClipboardNote);

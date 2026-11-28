@@ -459,6 +459,19 @@ class UserController {
         res.json({ ok: true, slug: stash.slug, role });
     };
 
+    // Usernames that start with what the owner typed in the "share with" box: at most 5 active accounts, only their username
+    // and display name, and nothing for fewer than 2 characters. Only for someone signed in, and rate limited.
+    suggestUsers = (req, res) => {
+        const typed = this.normalize(req.query.q);
+        if (typed.length < 2 || typed.length > 40) return res.json({ users: [] });
+        const found = this.users.suggestUsers(typed, { excludeId: req.user.id, limit: 5 });
+        res.json({ users: found.map(row => ({ username: row.username, displayName: row.display_name || null })) });
+    };
+
+    normalize(value) {
+        return normalizeUsername(Array.isArray(value) ? value[0] : value);
+    }
+
     unfollow = (req, res) => {
         const stash = this.model.findBySlug(String(req.params.slug || '').toLowerCase());
         // Your own stashes stay in your list: only stashes made by someone else (or a guest) can be unfollowed
@@ -466,6 +479,8 @@ class UserController {
             return res.status(409).json({ error: 'You made this stash, so it stays in your list.', owned: true });
         }
         // Unfollowing something that is not followed (or gone) is fine: the list ends up without it either way
+        // Someone a stash is shared with leaves it by unfollowing
+        if (stash) this.users.removeMember(stash.id, req.user.id);
         if (stash && this.users.unfollow(req.user.id, stash.id)) this.audit('user.unfollowed', { req, stash, actor: 'user', detail: { user: req.user.id } });
         res.json({ ok: true });
     };
@@ -583,16 +598,18 @@ class UserController {
         // Own stashes are always listed: make sure each has its row before reading the list
         this.users.ensureOwnerFollows(req.user.id);
         // Someone else's private stash is not shown at all: nothing about it leaks, and it comes back when it is opened up
-        const rows = this.users.listFollows(req.user.id, this.now()).filter(row => !(row.is_private && row.owner_id && row.owner_id !== req.user.id));
+        const rows = this.users.listFollows(req.user.id, this.now()).filter(row => !(row.is_private && row.owner_id && row.owner_id !== req.user.id && !row.member_role));
         const out = rows.map(row => {
             const owned = row.owner_id === req.user.id;
             // The owner needs no password, so an owned stash never "needs the password again"
-            const role = owned ? 'full' : grantRole(row, row);
+            const role = owned ? 'full' : row.member_role || grantRole(row, row);
             if (!role) return { slug: row.slug, label: row.label || null, clipboard: Boolean(row.is_clipboard), role: null, needsPassword: true, owned: false, addedAt: row.added_at, pinned: Boolean(row.pinned_at) };
             return {
                 slug: row.slug,
                 label: row.label || null,
                 clipboard: Boolean(row.is_clipboard),
+                // Shared with you by name (it holds whatever happens to the password)
+                shared: Boolean(row.member_role),
                 owned,
                 role,
                 needsPassword: false,

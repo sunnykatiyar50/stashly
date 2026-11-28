@@ -206,6 +206,63 @@ class UserModel {
             .run(userId);
     }
 
+    // ---- stashes shared with named people (see migration 17) ----
+
+    // The people a stash is shared with, by name
+    listMembers(stashId) {
+        return this.db
+            .prepare(
+                `SELECT u.id AS user_id, u.username, u.display_name, u.disabled, m.role, m.added_at
+                 FROM stash_members m JOIN users u ON u.id = m.user_id
+                 WHERE m.stash_id = ? ORDER BY u.username`
+            )
+            .all(stashId);
+    }
+
+    countMembers(stashId) {
+        return this.db.prepare('SELECT COUNT(*) AS n FROM stash_members WHERE stash_id = ?').get(stashId).n;
+    }
+
+    // 'full', 'view' or null
+    getMemberRole(userId, stashId) {
+        const row = this.db.prepare('SELECT role FROM stash_members WHERE user_id = ? AND stash_id = ?').get(userId, stashId);
+        return row ? row.role : null;
+    }
+
+    // Shares the stash with the user (or changes their role). It also gives them a row in their list, with a grant that
+    // can never match a password, so it shows up in My stashes but opens only through the sharing. A real follow they
+    // already have is left alone.
+    addMember(stashId, userId, role, now = new Date()) {
+        const at = now.toISOString();
+        this.db
+            .prepare(
+                `INSERT INTO stash_members (stash_id, user_id, role, added_at) VALUES (?, ?, ?, ?)
+                 ON CONFLICT(stash_id, user_id) DO UPDATE SET role = excluded.role`
+            )
+            .run(stashId, userId, role, at);
+        this.db
+            .prepare(
+                `INSERT OR IGNORE INTO user_stashes (user_id, stash_id, added_at, last_seen_at, grant_role, grant_salt, grant_version)
+                 VALUES (?, ?, ?, ?, ?, 'shared', -1)`
+            )
+            .run(userId, stashId, at, at, role);
+    }
+
+    // Takes the sharing away. The person's list entry goes too, unless it is a real follow of their own.
+    removeMember(stashId, userId) {
+        const changed = this.db.prepare('DELETE FROM stash_members WHERE stash_id = ? AND user_id = ?').run(stashId, userId).changes;
+        this.db.prepare("DELETE FROM user_stashes WHERE user_id = ? AND stash_id = ? AND grant_salt = 'shared'").run(userId, stashId);
+        return changed > 0;
+    }
+
+    // Active accounts whose username starts with what was typed, for the owner's "share with" box. Never the user asking.
+    suggestUsers(prefix, { excludeId = 0, limit = 5 } = {}) {
+        const escaped = String(prefix).replace(/[\\%_]/g, ch => '\\' + ch);
+        return this.db
+            .prepare("SELECT id, username, display_name FROM users WHERE disabled = 0 AND id != ? AND username LIKE ? ESCAPE '\\' ORDER BY username LIMIT ?")
+            .all(excludeId, escaped + '%', limit);
+    }
+
     // The stash this user's copied text goes to, or null (none made yet, or it was deleted)
     getClipboardStash(userId) {
         return this.db
@@ -266,6 +323,7 @@ class UserModel {
             .prepare(
                 `SELECT us.stash_id, us.pinned_at, us.added_at, us.last_seen_at, us.grant_role, us.grant_salt, us.grant_version, us.grant_view_hash,
                         s.slug, s.label, (s.id IN (SELECT clipboard_stash_id FROM users WHERE clipboard_stash_id IS NOT NULL)) AS is_clipboard, s.owner_id, s.is_private, s.password_hash, s.password_salt, s.session_version, s.view_token_hash, s.expires_at,
+                        (SELECT role FROM stash_members m WHERE m.stash_id = s.id AND m.user_id = us.user_id) AS member_role,
                         (SELECT COUNT(*) FROM items i WHERE i.stash_id = s.id AND (i.expires_at IS NULL OR i.expires_at > ?)) AS items,
                         (SELECT COUNT(*) FROM items i WHERE i.stash_id = s.id AND i.kind = 'file' AND (i.expires_at IS NULL OR i.expires_at > ?)) AS files,
                         (SELECT COUNT(*) FROM items i WHERE i.stash_id = s.id AND i.created_at > us.last_seen_at AND (i.expires_at IS NULL OR i.expires_at > ?)) AS new_items,
