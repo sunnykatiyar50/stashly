@@ -5,6 +5,9 @@ let server = '';
 // Whatever the user tried before being asked for the password, retried once the stash is unlocked
 let retry = null;
 
+// A mark on the toolbar button that outlived its time (the background script was stopped before clearing it) goes now
+clearBadgeIfDue().catch(() => { /* not this time */ });
+
 // Small line icons (24x24, drawn with the text colour)
 const ICONS = {
     copy: ['<rect x="9" y="9" width="13" height="13" rx="2"/>', '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'],
@@ -142,7 +145,8 @@ async function upload(file) {
     const slug = currentStash();
     if (!slug || !file) return;
     show(`Adding ${file.name}…`);
-    const result = await sendFile(server, slug, file);
+    // A big file goes up in pieces: say how far it got
+    const result = await sendFile(server, slug, file, { onProgress: done => show(`Adding ${file.name}… ${Math.floor(done * 100)}%`) });
     await handle(result, slug, () => {
         show(`Added ${file.name}.`);
         loadNotes();

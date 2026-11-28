@@ -205,10 +205,15 @@
         var gen = ++state.loadGen;
         state.loadingMore = false;
         state.moreFailed = false;
+        // Live changes that arrive while this load is on its way are applied to the list on screen and kept here too, because
+        // the answer may have been read before them: they are applied again to the new list (see stash-live.js)
+        state.pending = [];
         var want = quiet ? Math.min(MAX_KEEP, Math.max(PAGE_SIZE, state.items.length)) : PAGE_SIZE;
         return collect(want).then(function (out) {
             // A newer load (the search changed while this one was on its way) owns the page now
             if (gen !== state.loadGen) return;
+            var pending = state.pending || [];
+            state.pending = null;
             var res = out.error;
             if (res) {
                 if (res.status === 404) return gone();
@@ -242,6 +247,9 @@
             updateHeader();
             P.renderTagBar();
             renderItems();
+            // What changed live while the answer was on its way, in the order it happened. Each change is safe to apply
+            // twice: an add of a clip already listed, or a delete of one that is not, does nothing.
+            pending.forEach(function (apply) { apply(); });
             // A quiet reload leaves the list where it was; a new search, date range or Refresh starts from the top
             list.scrollTop = quiet ? scrolled : 0;
             connect();
@@ -257,6 +265,7 @@
                 else showSomethingElse(previousIndex);
             }
         }).catch(function () {
+            if (gen === state.loadGen) state.pending = null;
             if (!quiet) toast('Could not reach the server.', true);
         });
     }
