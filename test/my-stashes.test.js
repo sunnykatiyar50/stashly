@@ -7,19 +7,25 @@ const { makeApp } = require('./helpers/app');
 
 const page = async (ctx, url) => (await request(ctx.app).get(url).expect(200)).text;
 
-test('the page has two lists with counts, and the empty message for neither', async () => {
+test('the page has four lists by what you can do, with counts, and the empty message for none', async () => {
     const html = await page(makeApp({ adminPassword: 'admin-pass-123' }), '/account');
     assert.match(html, /<section id="ownedGroup" class="stash-group hidden"[^>]*>\s*<h2 id="ownedTitle" class="group-title">Your stashes <span id="ownedCount"/);
     assert.match(html, /<ul id="ownedList" class="follow-list"/);
-    assert.match(html, /<section id="followGroup" class="stash-group hidden"[^>]*>\s*<h2 id="followTitle" class="group-title">Following <span id="followCount"/);
-    assert.match(html, /<ul id="followList" class="follow-list"/);
-    assert.ok(html.indexOf('id="ownedGroup"') < html.indexOf('id="followGroup"') && html.indexOf('id="followGroup"') < html.indexOf('id="followEmpty"'));
+    assert.match(html, /<section id="editGroup" class="stash-group hidden"[^>]*>\s*<h2 id="editTitle" class="group-title">Can edit <span id="editCount"/);
+    assert.match(html, /<section id="viewGroup" class="stash-group hidden"[^>]*>\s*<h2 id="viewTitle" class="group-title">Read only <span id="viewCount"/);
+    assert.match(html, /<section id="lockedGroup" class="stash-group hidden"[^>]*>\s*<h2 id="lockedTitle" class="group-title">Needs the password <span id="lockedCount"/);
+    for (const name of ['edit', 'view', 'locked']) assert.match(html, new RegExp(`<ul id="${name}List" class="follow-list"`));
+    // The stashes you own first, then what you can edit, the read-only ones, and the ones that need the password again
+    const order = ['ownedGroup', 'editGroup', 'viewGroup', 'lockedGroup', 'followEmpty'].map(id => html.indexOf(`id="${id}"`));
+    assert.deepEqual([...order].sort((a, b) => a - b), order);
 });
 
-test('owned stashes and followed ones go to their own list; the row has Open, a pin, the settings gear (owned) or Unfollow (followed)', async () => {
+test('stashes are listed by what you can do; the row has Open, a pin, the settings gear (owned) or Unfollow (followed)', async () => {
     const js = await page(makeApp({ adminPassword: 'admin-pass-123' }), '/account.js');
-    assert.match(js, /stashes\.filter\(function \(stash\) \{ return stash\.owned; \}\)/);
-    assert.match(js, /stashes\.filter\(function \(stash\) \{ return !stash\.owned; \}\)/);
+    assert.match(js, /fillGroup\('owned', stashes\.filter\(function \(stash\) \{ return stash\.owned; \}\)\)/);
+    assert.match(js, /fillGroup\('edit', [^\n]*stash\.role === 'full'/);
+    assert.match(js, /fillGroup\('view', [^\n]*stash\.role === 'view'/);
+    assert.match(js, /fillGroup\('locked', [^\n]*stash\.needsPassword/);
     assert.match(js, /\$\(name \+ 'Group'\)\.classList\.toggle\('hidden', stashes\.length === 0\)/);
     // The gear opens the stash on its Options, and only for a stash you own
     assert.match(js, /if \(stash\.owned\) \{\s*var settings = make\('a', 'button-link ghost small icon-action'\);\s*settings\.href = '\/s\/' \+ encodeURIComponent\(stash\.slug\) \+ '#options';/);

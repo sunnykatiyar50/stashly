@@ -195,9 +195,10 @@ class StashController {
         return Boolean(stash && stash.is_private && stash.owner_id);
     }
 
-    // True when this visitor must not even learn that the stash is there: it is private and they are not its owner
+    // True when this visitor must not even learn that the stash is there: it is private and they are neither its owner nor
+    // someone it is shared with
     hiddenFrom(user, stash) {
-        return this.isPrivate(stash) && !this.ownedBy(user, stash);
+        return this.isPrivate(stash) && !this.ownedBy(user, stash) && !this.memberRole(user, stash);
     }
 
     // The stash with this name, or null when there is none. A stash whose time is up is deleted on the spot.
@@ -227,8 +228,25 @@ class StashController {
     access(req, stash, user = req.user) {
         // The owner of a stash (the signed-in user who created it) always has full access, password or not
         if (this.ownedBy(user, stash)) return { role: 'full', token: null };
+        // People the owner shared the stash with named: the password does not matter to them, and a private stash is open
+        // to them too
+        const member = this.memberRole(user, stash);
         // Private: no password, share link or follow opens it (they stay as they were, and work again when it is not private)
-        if (this.isPrivate(stash)) return { role: null, token: null };
+        if (this.isPrivate(stash)) return member ? { role: member, token: null } : { role: null, token: null };
+        const base = this.accessByPassword(req, stash, user);
+        if (member === 'full' && base.role !== 'full') return { role: 'full', token: null };
+        if (member === 'view' && base.role !== 'full') return { role: 'view', token: null };
+        return base;
+    }
+
+    // What the person shared this stash with named may do ('full', 'view' or null)
+    memberRole(user, stash) {
+        if (!user || !stash || !this.users) return null;
+        return this.users.getMemberRole(user.id, stash.id);
+    }
+
+    // The rest of access: no sharing by name, only the password, a share link or a follow of the password
+    accessByPassword(req, stash, user) {
         if (!stash.password_hash) return { role: 'full', token: null };
         const cookies = parseCookies(req.headers.cookie);
         const now = this.now().getTime();
@@ -699,7 +717,8 @@ class StashController {
         if (!stash || (stash.expires_at && stash.expires_at <= this.now().toISOString())) return null;
         const { role, token } = this.access(req, stash);
         if (!role) return null;
-        const known = Boolean(stash.password_hash) || this.ownedBy(req.user, stash) || Boolean(req.user && this.users && this.users.getFollow(req.user.id, stash.id));
+        const known = Boolean(stash.password_hash) || this.ownedBy(req.user, stash) || Boolean(this.memberRole(req.user, stash)) ||
+            Boolean(req.user && this.users && this.users.getFollow(req.user.id, stash.id));
         if (!known) return null;
         req.stash = stash;
         req.role = role;
@@ -1152,6 +1171,61 @@ class StashController {
         this.model.setLabel(req.stash.id, name || null);
         this.events.publish(req.stash.slug, 'label-changed', { label: name || null });
         res.json({ label: name || null });
+    };
+
+    // ---- sharing with named people ----
+
+    // The owner may share a stash with at most this many people
+    static MAX_MEMBERS = 20;
+
+    // Answers with the reason and returns false unless the caller is the owner of a stash that can be shared
+    mayShare(req, res) {
+        if (!this.isOwner(req)) {
+            res.status(403).json({ error: req.stash.owner_id ? 'Only the owner of this stash can share it with people.' : 'Only a stash made while signed in can be shared with people. This one has no owner.' });
+            return false;
+        }
+        if (this.model.isClipboardStash(req.stash.id)) {
+            res.status(403).json({ error: 'Your Clipboard stash is only for you.' });
+            return false;
+        }
+        return true;
+    }
+
+    presentMember(row) {
+        return { username: row.username, displayName: row.display_name || null, role: row.role, addedAt: row.added_at, disabled: Boolean(row.disabled) };
+    }
+
+    listMembers = (req, res) => {
+        if (!this.mayShare(req, res)) return;
+        res.json({ members: this.users.listMembers(req.stash.id).map(row => this.presentMember(row)), max: StashController.MAX_MEMBERS });
+    };
+
+    // Shares the stash with an account by its exact username, or changes the role of someone it is already shared with
+    setMember = (req, res) => {
+        if (!this.mayShare(req, res)) return;
+        const body = req.body || {};
+        const username = normalizeUsername(body.username);
+        if (!username) return res.status(400).json({ error: 'Enter the username of the person.', field: 'username' });
+        if (body.role !== 'full' && body.role !== 'view') return res.status(400).json({ error: 'Pick "Can edit" or "Read only".', field: 'role' });
+        const person = this.users.findByUsername(username);
+        // The same answer for no such account and a disabled one
+        if (!person || person.disabled) return res.status(404).json({ error: 'There is no active account with that username.', field: 'username' });
+        if (person.id === req.user.id) return res.status(400).json({ error: 'You own this stash already.', field: 'username' });
+        const had = this.users.getMemberRole(person.id, req.stash.id);
+        if (!had && this.users.countMembers(req.stash.id) >= StashController.MAX_MEMBERS) {
+            return res.status(409).json({ error: `A stash can be shared with at most ${StashController.MAX_MEMBERS} people. Remove someone first.` });
+        }
+        this.users.addMember(req.stash.id, person.id, body.role, this.now());
+        this.audit('stash.shared', { req, stash: req.stash, detail: { user: person.id, role: body.role, changed: Boolean(had) } });
+        res.status(had ? 200 : 201).json({ member: this.presentMember({ ...person, user_id: person.id, role: body.role, added_at: this.now().toISOString() }) });
+    };
+
+    removeMember = (req, res) => {
+        if (!this.mayShare(req, res)) return;
+        const person = this.users.findByUsername(normalizeUsername(req.params.username));
+        if (!person || !this.users.removeMember(req.stash.id, person.id)) return res.status(404).json({ error: 'The stash is not shared with that person.' });
+        this.audit('stash.unshared', { req, stash: req.stash, detail: { user: person.id } });
+        res.json({ ok: true });
     };
 
     // Only the owner, signed in, can make a stash private or open it up again
