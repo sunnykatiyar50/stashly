@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
-const { makeApp } = require('./helpers/app');
+const { makeApp, signedInAdmin } = require('./helpers/app');
 const { startSmtp } = require('./helpers/smtp');
 const { Mailer, MailError, validAddress } = require('../src/utils/mailer');
 const { loadConfig } = require('../src/config');
@@ -11,12 +11,7 @@ const { loadConfig } = require('../src/config');
 const ADMIN = 'admin-pass-123';
 const SMTP_PASSWORD = 'smtp-secret-pa55word';
 
-async function adminApp(overrides = {}, options) {
-    const ctx = makeApp({ adminPassword: ADMIN, ...overrides }, options);
-    const admin = request.agent(ctx.app);
-    await admin.post('/api/admin/login').send({ password: ADMIN }).expect(200);
-    return { ...ctx, admin };
-}
+const adminApp = (overrides = {}, options) => signedInAdmin(ADMIN, overrides, options);
 
 const save = (ctx, values) => ctx.admin.put('/api/admin/settings').send({ values });
 const fieldOf = async (ctx, key) => (await ctx.admin.get('/api/admin/settings').expect(200)).body.fields.find(f => f.key === key);

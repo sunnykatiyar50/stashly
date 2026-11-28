@@ -8,6 +8,8 @@
 //   dist/stashly-extension-<version>-chromium.zip
 //   dist/stashly-extension-<version>-firefox.zip
 //
+// Zips of other versions left in dist/ by earlier builds are removed.
+//
 // The manifest in extension/ keeps version 0.0.0: package.json is the only place the version lives, and this
 // build writes it into each copy. Plain Node with no dependencies (the zip is written with zlib), so it runs the
 // same on Windows and Linux.
@@ -139,7 +141,20 @@ function build({ sourceDir = path.join(root, 'extension'), outDir = path.join(ro
         fs.writeFileSync(zip, makeZip(entries));
         results.push({ browser, version: manifest.version, versionName: manifest.version_name, unpacked, zip });
     }
+    pruneOldZips(outDir, results.map(r => path.basename(r.zip)));
     return results;
+}
+
+// Zips that earlier builds left in the output folder (other versions) are removed, so it holds only this build's
+function pruneOldZips(outDir, keep) {
+    const removed = [];
+    for (const name of fs.readdirSync(outDir)) {
+        if (/^stashly-extension-.+-(chromium|firefox)\.zip$/.test(name) && !keep.includes(name)) {
+            fs.rmSync(path.join(outDir, name), { force: true });
+            removed.push(name);
+        }
+    }
+    return removed;
 }
 
 module.exports = { parseVersion, browserManifest, makeZip, build };

@@ -21,25 +21,10 @@
 
     function enabled() { return get(ON_KEY) === '1' && supported(); }
 
-    function toast(message, isError) {
-        var el = document.getElementById('toast');
-        if (!el) return;
-        el.textContent = message;
-        el.classList.toggle('error', Boolean(isError));
-        el.classList.remove('hidden');
-        clearTimeout(toast.timer);
-        toast.timer = setTimeout(function () { el.classList.add('hidden'); }, isError ? 4000 : 2200);
-    }
+    var toast = window.StashlyUtil.toast;
 
     function send(path, method, body) {
-        return fetch(path, {
-            method: method,
-            credentials: 'same-origin',
-            headers: body ? { 'Content-Type': 'application/json' } : {},
-            body: body ? JSON.stringify(body) : undefined,
-        }).then(function (res) {
-            return res.json().catch(function () { return null; }).then(function (data) { return { ok: res.ok, status: res.status, body: data }; });
-        });
+        return window.StashlyUtil.api(path, { method: method, body: body });
     }
 
     // The name of the Clipboard stash, made if there is none (or it ended). Resolves to the name, or null with a reason.

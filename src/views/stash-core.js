@@ -1,4 +1,4 @@
-// The stash page, part 1 of 9: what the other parts share. It sets up window.StashlyPage (the slug, the
+// The stash page, part 1 of 11: what the other parts share. It sets up window.StashlyPage (the slug, the
 // state, the API call, small helpers and icons); each later script adds its own functions to it.
 (function () {
     'use strict';
@@ -13,6 +13,15 @@
 
     // Made up fresh for each page load; only used to recognise this page's own items in the live stream
     var tabId = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+
+    // Shared helpers (common.js). X-Tab-Id lets the server's live events say which page added an item, so a page knows its own.
+    var U = window.StashlyUtil;
+    function api(path, options) {
+        options = options || {};
+        return U.api(path, { method: options.method, body: options.body, headers: { 'X-Tab-Id': tabId } });
+    }
+    var make = U.make;
+    function relativeTime(iso) { return U.relativeTime(iso, { olderAsDate: true }); }
 
     var state = {
         stash: null,
@@ -83,21 +92,6 @@
 
     $('createThisLink').href = '/';
 
-    function api(path, options) {
-        options = options || {};
-        return fetch(path, {
-            method: options.method || 'GET',
-            credentials: 'same-origin',
-            // X-Tab-Id lets the server's live events say which page added an item, so a page knows its own
-            headers: options.body ? { 'Content-Type': 'application/json', 'X-Tab-Id': tabId } : { 'X-Tab-Id': tabId },
-            body: options.body ? JSON.stringify(options.body) : undefined,
-        }).then(function (res) {
-            return res.json().catch(function () { return null; }).then(function (body) {
-                return { ok: res.ok, status: res.status, body: body };
-            });
-        });
-    }
-
     var toastTimer;
     var toastDeadline = 0;
 
@@ -156,13 +150,6 @@
         document.body.classList.toggle('stash-open', name === 'main');
     }
 
-    function make(tag, className, text) {
-        var el = document.createElement(tag);
-        if (className) el.className = className;
-        if (text !== undefined) el.textContent = text;
-        return el;
-    }
-
     function svg(markup) {
         var span = document.createElement('span');
         span.innerHTML = markup;
@@ -211,16 +198,6 @@
                 });
             })
             .then(function (png) { return navigator.clipboard.write([new window.ClipboardItem({ 'image/png': png })]); });
-    }
-
-    function relativeTime(iso) {
-        var seconds = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-        if (seconds < 45) return 'just now';
-        var minutes = Math.round(seconds / 60);
-        if (minutes < 60) return minutes + ' min ago';
-        var hours = Math.round(minutes / 60);
-        if (hours < 24) return hours + ' h ago';
-        return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
     }
 
     function expiryText(expiresAt) {
@@ -381,6 +358,8 @@
     P.shownName = function () { return knownLabel() || slug; };
     P.base = base;
     P.$ = $;
+    P.openDialog = U.openDialog;
+    P.closeOnBackdrop = U.closeOnBackdrop;
     P.tabId = tabId;
     P.state = state;
     P.sections = sections;

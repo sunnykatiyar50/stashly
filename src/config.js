@@ -63,7 +63,6 @@ function loadConfig(env = process.env, overrides = {}) {
         maxOpenUploadsServer: Math.max(1, Math.floor(num(env.MAX_OPEN_UPLOADS_SERVER, 50))),
         uploadIdleHours: num(env.UPLOAD_IDLE_HOURS, 24) || 24,
         allowNoExpiry,
-        // Which files can be uploaded: 'safe', 'no-programs' or 'any' (see utils/fileType.js)
         // The admin area is only on when a password is set
         adminPassword,
         // The name of the admin account that ADMIN_PASSWORD belongs to. It signs in on the same page as everyone else;
@@ -77,7 +76,6 @@ function loadConfig(env = process.env, overrides = {}) {
         // It is read when the server starts, so a change takes effect after a restart. mcpRunning is what this run started with.
         mcpEnabled: Boolean(adminPassword) && flag(env.MCP_ENABLED),
         mcpRunning: false,
-        // Whether the admin may choose a new password for a stash that has no owner (a guest made it). Off: never.
         // Email (Admin > Settings > Email). The environment gives the starting values; the SMTP password may be given here
         // too, but is better typed in the admin page, where it is kept encrypted.
         smtpEnabled: flag(env.SMTP_ENABLED),

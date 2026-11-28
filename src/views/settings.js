@@ -7,29 +7,8 @@
     var states = { loading: $('stateLoading'), disabled: $('stateDisabled'), login: $('stateLogin'), settings: $('viewSettings') };
     var me = null;
 
-    function api(path, options) {
-        options = options || {};
-        return fetch(path, {
-            method: options.method || 'GET',
-            credentials: 'same-origin',
-            headers: options.body ? { 'Content-Type': 'application/json' } : {},
-            body: options.body ? JSON.stringify(options.body) : undefined,
-        }).then(function (res) {
-            return res.json().catch(function () { return null; }).then(function (body) {
-                return { ok: res.ok, status: res.status, body: body };
-            });
-        });
-    }
-
-    var toastTimer;
-    function toast(message, isError) {
-        var el = $('toast');
-        el.textContent = message;
-        el.classList.toggle('error', Boolean(isError));
-        el.classList.remove('hidden');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () { el.classList.add('hidden'); }, isError ? 4000 : 2200);
-    }
+    var api = window.StashlyUtil.api;
+    var toast = window.StashlyUtil.toast;
 
     function show(name) {
         Object.keys(states).forEach(function (key) { states[key].classList.toggle('hidden', key !== name); });

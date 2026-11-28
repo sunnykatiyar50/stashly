@@ -97,3 +97,21 @@ test('the build writes both zips and unpacked folders with the version, and the 
         fs.rmSync(outDir, { recursive: true, force: true });
     }
 });
+
+test('a build removes the zips of other versions and leaves other files alone', () => {
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'stashly-ext-'));
+    try {
+        for (const name of ['stashly-extension-1.0.0-chromium.zip', 'stashly-extension-1.0.0-firefox.zip', 'stashly-extension-1.0.0-firefox-signed.xpi', 'notes.txt']) {
+            fs.writeFileSync(path.join(outDir, name), 'old');
+        }
+        build({ outDir, version: '2.0.0' });
+        assert.deepEqual(fs.readdirSync(outDir).filter(name => fs.statSync(path.join(outDir, name)).isFile()).sort(), [
+            'notes.txt',
+            'stashly-extension-1.0.0-firefox-signed.xpi',
+            'stashly-extension-2.0.0-chromium.zip',
+            'stashly-extension-2.0.0-firefox.zip',
+        ]);
+    } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+    }
+});

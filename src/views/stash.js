@@ -1,4 +1,4 @@
-// The stash page, part 9 of 9: start. Loads the settings, then the stash. Must be the last script.
+// The stash page, part 11 of 11: start. Loads the settings, then the stash. Must be the last script.
 (function () {
     'use strict';
 

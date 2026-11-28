@@ -83,27 +83,27 @@ function createStashRoutes({ controller, config }) {
     router.post('/:slug/logout', c.loadStash, c.logout);
     router.post('/:slug/session', ...anyRole, c.setSession);
     // The whole stash as a zip (not for drop-box links, which cannot read)
-    router.get('/:slug/export', readLimiter, ...read, c.exportZip);
+    router.get('/:slug/export', readLimiter, ...read, c.files.exportZip);
     router.get('/:slug/events', readLimiter, ...read, c.stream);
     // GET never changes anything. POST also reads a burn-after-reading note, which deletes it.
     router.get('/:slug/latest', readLimiter, ...read, c.latest);
     router.post('/:slug/latest', readLimiter, ...read, c.latest);
     router.post('/:slug/notes', postLimiter, ...write, c.acceptsNotes, textBody, c.addNote);
-    router.post('/:slug/files', uploadLimiter, ...write, c.acceptsFiles, checkUploadSize, c.receiveFile, c.addFile);
+    router.post('/:slug/files', uploadLimiter, ...write, c.acceptsFiles, checkUploadSize, c.files.receiveFile, c.files.addFile);
     // Resumable uploads: start (every check that needs no bytes), ask where it stands (GET, and HEAD for the offset
     // alone), send a piece at the offset the server expects, finish, or cancel. See the README.
-    router.post('/:slug/uploads', uploadLimiter, ...write, c.acceptsFiles, c.createUpload);
-    router.get('/:slug/uploads/:id', readLimiter, ...write, c.uploadOf, c.getUpload);
-    router.patch('/:slug/uploads/:id', chunkLimiter, ...write, c.acceptsFiles, c.uploadOf, c.checkChunkSize, c.patchUpload);
-    router.post('/:slug/uploads/:id/complete', postLimiter, ...write, c.acceptsFiles, c.uploadOf, c.completeUpload);
-    router.delete('/:slug/uploads/:id', postLimiter, ...write, c.uploadOf, c.abortUpload);
+    router.post('/:slug/uploads', uploadLimiter, ...write, c.acceptsFiles, c.files.createUpload);
+    router.get('/:slug/uploads/:id', readLimiter, ...write, c.files.uploadOf, c.files.getUpload);
+    router.patch('/:slug/uploads/:id', chunkLimiter, ...write, c.acceptsFiles, c.files.uploadOf, c.files.checkChunkSize, c.files.patchUpload);
+    router.post('/:slug/uploads/:id/complete', postLimiter, ...write, c.acceptsFiles, c.files.uploadOf, c.files.completeUpload);
+    router.delete('/:slug/uploads/:id', postLimiter, ...write, c.files.uploadOf, c.files.abortUpload);
     router.get('/:slug/items/:id', readLimiter, ...read, c.getItem);
-    router.get('/:slug/files/:id', readLimiter, ...read, c.getFile);
-    router.get('/:slug/files/:id/contents', readLimiter, ...read, c.listArchive);
+    router.get('/:slug/files/:id', readLimiter, ...read, c.files.getFile);
+    router.get('/:slug/files/:id/contents', readLimiter, ...read, c.files.listArchive);
     // An image's thumbnail, made by the page. A drop-box link may attach one to what it just uploaded (see
     // thumbTarget); the body is raw image bytes, read only after those checks, with its own small size limit.
-    router.get('/:slug/files/:id/thumb', readLimiter, ...read, c.getThumb);
-    router.put('/:slug/files/:id/thumb', postLimiter, ...write, c.thumbTarget, thumbBody, c.putThumb);
+    router.get('/:slug/files/:id/thumb', readLimiter, ...read, c.files.getThumb);
+    router.put('/:slug/files/:id/thumb', postLimiter, ...write, c.files.thumbTarget, thumbBody, c.files.putThumb);
     // Revealing deletes the note, so it is not something a read-only link may do
     // Many clips at once: delete, undo that delete, pin or unpin (the select mode of the clip list)
     router.post('/:slug/items/bulk', postLimiter, ...full, c.bulkItems);
@@ -113,29 +113,29 @@ function createStashRoutes({ controller, config }) {
     router.post('/:slug/items/:id/restore', postLimiter, ...full, c.restore);
     router.put('/:slug/items/:id', ...full, c.editNote);
     router.post('/:slug/items/:id/pin', ...full, c.setPinned);
-    router.put('/:slug/items/:id/tags', ...full, c.setTags);
+    router.put('/:slug/items/:id/tags', ...full, c.tags.setTags);
     // A link to just this one clip (see the public routes in clipRoutes.js)
-    router.get('/:slug/items/:id/share', readLimiter, ...full, c.getClipShare);
-    router.post('/:slug/items/:id/share', postLimiter, ...full, c.createClipShare);
-    router.delete('/:slug/items/:id/share', postLimiter, ...full, c.revokeClipShare);
+    router.get('/:slug/items/:id/share', readLimiter, ...full, c.clips.getClipShare);
+    router.post('/:slug/items/:id/share', postLimiter, ...full, c.clips.createClipShare);
+    router.delete('/:slug/items/:id/share', postLimiter, ...full, c.clips.revokeClipShare);
     // Dragging clips into a new order; a read-only or drop-box link cannot rearrange
     router.post('/:slug/reorder', ...full, c.reorder);
     router.put('/:slug/keep-last', ...manage, c.setKeepLast);
     router.put('/:slug/content', ...manage, c.setContent);
     router.put('/:slug/file-types', ...manage, c.setFileTypes);
     router.put('/:slug/private', ...manage, c.setPrivate);
-    router.get('/:slug/members', ...manage, c.listMembers);
-    router.put('/:slug/members', ...manage, c.setMember);
-    router.delete('/:slug/members/:username', ...manage, c.removeMember);
+    router.get('/:slug/members', ...manage, c.members.listMembers);
+    router.put('/:slug/members', ...manage, c.members.setMember);
+    router.delete('/:slug/members/:username', ...manage, c.members.removeMember);
     router.put('/:slug/display-name', ...manage, c.setDisplayName);
     router.post('/:slug/extend', ...full, c.extend);
     // The wrong-password limit applies here too: a stranger at an unlocked browser cannot guess the current password
     router.post('/:slug/password', unlockLimiter, ...full, c.changePassword);
     router.post('/:slug/rename', postLimiter, ...manage, c.rename);
     // Tags across the whole stash, and moving or copying clips to another stash of yours
-    router.post('/:slug/tags/rename', postLimiter, ...manage, c.renameTag);
-    router.delete('/:slug/tags/:name', postLimiter, ...manage, c.deleteTag);
-    router.post('/:slug/items/move', postLimiter, ...manage, c.moveClips);
+    router.post('/:slug/tags/rename', postLimiter, ...manage, c.tags.renameTag);
+    router.delete('/:slug/tags/:name', postLimiter, ...manage, c.tags.deleteTag);
+    router.post('/:slug/items/move', postLimiter, ...manage, c.tags.moveClips);
     router.post('/:slug/owner', postLimiter, ...full, c.transferOwner);
     router.post('/:slug/sign-out-others', ...full, c.signOutOthers);
     router.post('/:slug/share-links', ...full, c.createShareLink);

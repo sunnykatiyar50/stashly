@@ -274,11 +274,7 @@
     // Who is signed in: { ok, status, body }. The first answer is shared with the stash page's own script
     // (StashlyAccountNav.firstMe), so the page does not ask the server the same thing twice while it starts.
     function getMe() {
-        return fetch('/api/me', { credentials: 'same-origin' }).then(function (res) {
-            return res.json().catch(function () { return null; }).then(function (body) {
-                return { ok: res.ok, status: res.status, body: body };
-            });
-        });
+        return window.StashlyUtil.api('/api/me');
     }
     var firstMe = null;
 

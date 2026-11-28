@@ -1,12 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
-const { makeApp } = require('./helpers/app');
+const { makeApp, createStash } = require('./helpers/app');
 
-async function stash(ctx, slug = 'file-titles') {
-    await request(ctx.app).post('/api/stashes').send({ slug }).expect(201);
-    return `/api/stashes/${slug}`;
-}
+const stash = (ctx, slug = 'file-titles', body = {}) => createStash(ctx, slug, body);
 
 const upload = (ctx, base, name, title) => {
     const req = request(ctx.app)

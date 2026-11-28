@@ -1,4 +1,4 @@
-// The stash page, part 3 of 9: the open clip on the right (notes, files, previews, burn notes), and copying.
+// The stash page, part 3 of 11: the open clip on the right (notes, files, previews, burn notes), and copying.
 (function () {
     'use strict';
 

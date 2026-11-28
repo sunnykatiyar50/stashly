@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const request = require('supertest');
-const { makeApp, PNG, PDF } = require('./helpers/app');
+const { makeApp, PNG, PDF, createStash } = require('./helpers/app');
 const { unzip, binary } = require('./helpers/unzip');
 const { detectThumb } = require('../src/utils/fileType');
 
@@ -17,10 +17,7 @@ const advance = (ctx, ms) => {
     ctx.clock.time = new Date(ctx.clock.time.getTime() + ms);
 };
 
-async function stash(ctx, slug = 'thumbs', body = {}) {
-    await request(ctx.app).post('/api/stashes').send({ slug, ...body }).expect(201);
-    return `/api/stashes/${slug}`;
-}
+const stash = (ctx, slug = 'thumbs', body = {}) => createStash(ctx, slug, body);
 const addFile = (agent, base, name = 'a.png', body = PNG) =>
     agent.post(`${base}/files`).set('X-File-Name', encodeURIComponent(name)).set('Content-Type', 'application/octet-stream').send(body);
 // The thumbnail is raw bytes; the Content-Type the sender claims does not matter

@@ -1,15 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
-const { makeApp, PNG } = require('./helpers/app');
+const { makeApp, PNG, createStash, signedInAdmin } = require('./helpers/app');
 
 const PASSWORD = 'correct horse';
 const seconds = n => n * 1000;
 
-async function stash(ctx, slug = 'undo-stash', body = {}) {
-    await request(ctx.app).post('/api/stashes').send({ slug, ...body }).expect(201);
-    return `/api/stashes/${slug}`;
-}
+const stash = (ctx, slug = 'undo-stash', body = {}) => createStash(ctx, slug, body);
 
 const addNote = (ctx, base, text, extra = {}) => request(ctx.app).post(`${base}/notes`).send({ text, ...extra }).expect(201);
 const addFile = (ctx, base, name = 'a.png', body = PNG) =>
@@ -472,12 +469,7 @@ test('UNDO_SECONDS comes from the environment, 120 by default, and is capped', (
 
 // ---- the admin setting ----
 
-async function adminApp(overrides = {}) {
-    const ctx = makeApp({ adminPassword: 'admin-pass-123', ...overrides });
-    const admin = request.agent(ctx.app);
-    await admin.post('/api/admin/login').send({ password: 'admin-pass-123' }).expect(200);
-    return { ...ctx, admin };
-}
+const adminApp = (overrides = {}, options) => signedInAdmin('admin-pass-123', overrides, options);
 
 test('the undo time is on the admin Settings page, with its own checks', async () => {
     const ctx = await adminApp();

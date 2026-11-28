@@ -10,70 +10,21 @@
 
     // ---- helpers ----
 
-    function api(path, options) {
-        options = options || {};
-        return fetch(path, {
-            method: options.method || 'GET',
-            credentials: 'same-origin',
-            headers: options.body ? { 'Content-Type': 'application/json' } : {},
-            body: options.body ? JSON.stringify(options.body) : undefined,
-        }).then(function (res) {
-            return res.json().catch(function () { return null; }).then(function (body) {
-                return { ok: res.ok, status: res.status, body: body };
-            });
-        });
-    }
-
-    var toastTimer;
-    function toast(message, isError) {
-        var el = $('toast');
-        el.textContent = message;
-        el.classList.toggle('error', Boolean(isError));
-        el.classList.remove('hidden');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () { el.classList.add('hidden'); }, isError ? 4000 : 2200);
-    }
+    var U = window.StashlyUtil;
+    var api = U.api;
+    var toast = U.toast;
+    var make = U.make;
+    var relativeTime = U.relativeTime;
+    var expiryText = U.expiryText;
+    var openDialog = U.openDialog;
+    var closeOnBackdrop = U.closeOnBackdrop;
 
     function show(name) {
         Object.keys(states).forEach(function (key) { states[key].classList.toggle('hidden', key !== name); });
     }
 
-    function make(tag, className, text) {
-        var el = document.createElement(tag);
-        if (className) el.className = className;
-        if (text !== undefined && text !== null) el.textContent = text;
-        return el;
-    }
-
-    function relativeTime(iso) {
-        if (!iso) return 'no activity yet';
-        var seconds = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
-        if (seconds < 45) return 'just now';
-        var minutes = Math.round(seconds / 60);
-        if (minutes < 60) return minutes + ' min ago';
-        var hours = Math.round(minutes / 60);
-        if (hours < 24) return hours + ' h ago';
-        var days = Math.round(hours / 24);
-        return days + (days === 1 ? ' day ago' : ' days ago');
-    }
-
-    function expiryText(iso) {
-        if (!iso) return 'Never expires';
-        var ms = new Date(iso).getTime() - Date.now();
-        if (ms <= 0) return 'Expired';
-        var minutes = Math.floor(ms / 60000);
-        if (minutes < 60) return 'Expires in ' + Math.max(1, minutes) + ' min';
-        var hours = Math.floor(minutes / 60);
-        if (hours < 24) return 'Expires in ' + hours + ' h';
-        return 'Expires in ' + Math.floor(hours / 24) + ' d';
-    }
-
     // Static markup from this file (never from the server)
     var LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
-
-    function openDialog(dialog) {
-        if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
-    }
 
     // ---- sign in and out ----
 
@@ -271,7 +222,7 @@
     }
 
     $('refollowCancel').addEventListener('click', function () { refollowDialog.close(); });
-    refollowDialog.addEventListener('click', function (event) { if (event.target === event.currentTarget) event.currentTarget.close(); });
+    closeOnBackdrop(refollowDialog);
     $('refollowForm').addEventListener('submit', function (event) {
         event.preventDefault();
         var password = $('refollowPassword').value;
@@ -311,7 +262,7 @@
         $('forgotIdentifier').focus();
     });
     $('forgotCancel').addEventListener('click', function () { forgotDialog.close(); });
-    forgotDialog.addEventListener('click', function (event) { if (event.target === event.currentTarget) event.currentTarget.close(); });
+    closeOnBackdrop(forgotDialog);
     $('forgotForm').addEventListener('submit', function (event) {
         event.preventDefault();
         $('forgotError').textContent = '';

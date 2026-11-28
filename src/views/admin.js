@@ -9,29 +9,13 @@
 
     // ---- helpers ----
 
-    function api(path, options) {
-        options = options || {};
-        return fetch(path, {
-            method: options.method || 'GET',
-            credentials: 'same-origin',
-            headers: options.body ? { 'Content-Type': 'application/json' } : {},
-            body: options.body ? JSON.stringify(options.body) : undefined,
-        }).then(function (res) {
-            return res.json().catch(function () { return null; }).then(function (body) {
-                return { ok: res.ok, status: res.status, body: body };
-            });
-        });
-    }
-
-    var toastTimer;
-    function toast(message, isError) {
-        var el = $('toast');
-        el.textContent = message;
-        el.classList.toggle('error', Boolean(isError));
-        el.classList.remove('hidden');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () { el.classList.add('hidden'); }, isError ? 4000 : 3600);
-    }
+    var U = window.StashlyUtil;
+    var api = U.api;
+    var toast = function (message, isError) { U.toast(message, isError, isError ? 4000 : 3600); };
+    var formatSize = U.formatSize;
+    var expiryText = function (iso) { return U.expiryText(iso, { prefix: 'in ', never: 'Never' }); };
+    var openDialog = U.openDialog;
+    var closeOnBackdrop = U.closeOnBackdrop;
 
     function show(name) {
         Object.keys(states).forEach(function (key) { states[key].classList.toggle('hidden', key !== name); });
@@ -62,26 +46,8 @@
         }).catch(function () { /* keeps the label it had */ });
     }
 
-    function formatSize(bytes) {
-        if (bytes < 1024) return bytes + ' B';
-        if (bytes < 1048576) return (bytes / 1024).toFixed(bytes < 10240 ? 1 : 0) + ' KB';
-        if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + ' MB';
-        return (bytes / 1073741824).toFixed(2) + ' GB';
-    }
-
     function formatDate(iso) {
         return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    }
-
-    function expiryText(iso) {
-        if (!iso) return 'Never';
-        var ms = new Date(iso).getTime() - Date.now();
-        if (ms <= 0) return 'Expired';
-        var minutes = Math.floor(ms / 60000);
-        if (minutes < 60) return 'in ' + Math.max(1, minutes) + ' min';
-        var hours = Math.floor(minutes / 60);
-        if (hours < 24) return 'in ' + hours + ' h';
-        return 'in ' + Math.floor(hours / 24) + ' d';
     }
 
     function cell(content, className) {
@@ -241,12 +207,12 @@
             : 'This stash has no password yet, so anyone with its name can open it. Setting one locks it.';
         $('passwordInput').value = '';
         $('passwordError').textContent = '';
-        if (typeof passwordDialog.showModal === 'function') passwordDialog.showModal(); else passwordDialog.setAttribute('open', '');
+        openDialog(passwordDialog);
         $('passwordInput').focus();
     }
 
     $('passwordCancel').addEventListener('click', function () { passwordDialog.close(); });
-    passwordDialog.addEventListener('click', function (event) { if (event.target === event.currentTarget) event.currentTarget.close(); });
+    closeOnBackdrop(passwordDialog);
     $('passwordForm').addEventListener('submit', function (event) {
         event.preventDefault();
         var password = $('passwordInput').value;
@@ -286,7 +252,7 @@
         select.textContent = '';
         select.disabled = true;
         $('ownerSave').disabled = true;
-        if (typeof ownerDialog.showModal === 'function') ownerDialog.showModal(); else ownerDialog.setAttribute('open', '');
+        openDialog(ownerDialog);
         // The accounts as they are now, switched-off ones left out
         api('/api/admin/users').then(function (res) {
             if (userStatus(res)) { ownerDialog.close(); return; }
@@ -306,7 +272,7 @@
     }
 
     $('ownerCancel').addEventListener('click', function () { ownerDialog.close(); });
-    ownerDialog.addEventListener('click', function (event) { if (event.target === event.currentTarget) event.currentTarget.close(); });
+    closeOnBackdrop(ownerDialog);
     $('ownerForm').addEventListener('submit', function (event) {
         event.preventDefault();
         var username = $('ownerSelect').value;
@@ -572,12 +538,12 @@
         $('userPasswordTitle').textContent = 'Reset the password of ' + user.username;
         $('userPasswordInput').value = '';
         $('userPasswordError').textContent = '';
-        if (typeof userPasswordDialog.showModal === 'function') userPasswordDialog.showModal(); else userPasswordDialog.setAttribute('open', '');
+        openDialog(userPasswordDialog);
         $('userPasswordInput').focus();
     }
 
     $('userPasswordCancel').addEventListener('click', function () { userPasswordDialog.close(); });
-    userPasswordDialog.addEventListener('click', function (event) { if (event.target === event.currentTarget) event.currentTarget.close(); });
+    closeOnBackdrop(userPasswordDialog);
     $('userPasswordForm').addEventListener('submit', function (event) {
         event.preventDefault();
         var password = $('userPasswordInput').value;
@@ -620,12 +586,12 @@
         $('userEditUsername').value = user.username;
         $('userEditEmail').value = user.email || '';
         clearUserEditErrors();
-        if (typeof userEditDialog.showModal === 'function') userEditDialog.showModal(); else userEditDialog.setAttribute('open', '');
+        openDialog(userEditDialog);
         $('userEditDisplayName').focus();
     }
 
     $('userEditCancel').addEventListener('click', function () { userEditDialog.close(); });
-    userEditDialog.addEventListener('click', function (event) { if (event.target === event.currentTarget) event.currentTarget.close(); });
+    closeOnBackdrop(userEditDialog);
     $('userEditForm').addEventListener('submit', function (event) {
         event.preventDefault();
         clearUserEditErrors();

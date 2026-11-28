@@ -1,4 +1,4 @@
-// The stash page, part 4 of 9: changing items (pin, edit, delete) and the new-note box.
+// The stash page, part 4 of 11: changing items (pin, edit, delete) and the new-note box.
 (function () {
     'use strict';
 

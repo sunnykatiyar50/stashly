@@ -5,20 +5,8 @@
 
     var $ = function (id) { return document.getElementById(id); };
     var token = decodeURIComponent((location.pathname.split('/')[2] || '').trim());
-
-    function make(tag, className, text) {
-        var el = document.createElement(tag);
-        if (className) el.className = className;
-        if (text !== undefined) el.textContent = text;
-        return el;
-    }
-
-    function size(bytes) {
-        if (window.StashlyUpload && window.StashlyUpload.formatSize) return window.StashlyUpload.formatSize(bytes);
-        if (bytes < 1024) return bytes + ' B';
-        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
-        return (bytes / 1048576).toFixed(1) + ' MB';
-    }
+    var make = window.StashlyUtil.make;
+    var size = window.StashlyUtil.formatSize;
 
     function copy(text) {
         if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });

@@ -6,17 +6,12 @@ const path = require('node:path');
 const http = require('node:http');
 const { DatabaseSync } = require('node:sqlite');
 const request = require('supertest');
-const { makeApp, PNG } = require('./helpers/app');
+const { makeApp, PNG, signedInAdmin } = require('./helpers/app');
 const { unzip, binary } = require('./helpers/unzip');
 
 const PASSWORD = 'admin-pass-123';
 
-async function adminApp(overrides = {}) {
-    const ctx = makeApp({ adminPassword: PASSWORD, ...overrides });
-    const admin = request.agent(ctx.app);
-    await admin.post('/api/admin/login').send({ password: PASSWORD }).expect(200);
-    return { ...ctx, admin };
-}
+const adminApp = (overrides = {}, options) => signedInAdmin(PASSWORD, overrides, options);
 const backupOf = agent => agent.get('/api/admin/backup').buffer(true).parse(binary);
 const leftovers = ctx => (fs.existsSync(ctx.fileStore.tmpDir) ? fs.readdirSync(ctx.fileStore.tmpDir) : []);
 

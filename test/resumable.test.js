@@ -5,7 +5,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const request = require('supertest');
-const { makeApp, newFileStore, PNG } = require('./helpers/app');
+const { makeApp, newFileStore, PNG, createStash } = require('./helpers/app');
 const { unzip, binary } = require('./helpers/unzip');
 const { connect } = require('../src/database/sqlite');
 
@@ -24,10 +24,7 @@ const pattern = n => Buffer.from(Array.from({ length: n }, (_, i) => (i * 31 + (
 // A "zip" (its first bytes are the zip signature, which is all the type check reads) with that pattern after it
 const zipLike = n => Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), pattern(n - 4)]);
 
-async function stash(ctx, slug = 'resume-stash') {
-    await request(ctx.app).post('/api/stashes').send({ slug }).expect(201);
-    return `/api/stashes/${slug}`;
-}
+const stash = (ctx, slug = 'resume-stash', body = {}) => createStash(ctx, slug, body);
 
 const start = (agent, base, body) => agent.post(`${base}/uploads`).send(body);
 const piece = (agent, base, id, offset, bytes) =>

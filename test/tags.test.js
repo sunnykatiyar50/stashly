@@ -2,14 +2,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
-const { makeApp } = require('./helpers/app');
+const { makeApp, createStash } = require('./helpers/app');
 const { unzip } = require('./helpers/unzip');
 const { parseTags, splitSearch } = require('../src/utils/tags');
 
-async function stash(ctx, slug = 'tag-stash', body = {}) {
-    await request(ctx.app).post('/api/stashes').send({ slug, ...body }).expect(201);
-    return `/api/stashes/${slug}`;
-}
+const stash = (ctx, slug = 'tag-stash', body = {}) => createStash(ctx, slug, body);
 const addNote = (ctx, base, text) => request(ctx.app).post(`${base}/notes`).send({ text }).expect(201);
 const putTags = (ctx, base, id, tags) => request(ctx.app).put(`${base}/items/${id}/tags`).send({ tags });
 const listed = async (ctx, base, query = '') => (await request(ctx.app).get(base + query).expect(200)).body;

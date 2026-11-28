@@ -1,4 +1,4 @@
-// The stash page, part 8 of 9: QR code, share links, and uploads (picker, drop zone, paste).
+// The stash page, part 10 of 11: QR code, share links, and uploads (picker, drop zone, paste).
 (function () {
     'use strict';
 
@@ -14,6 +14,8 @@
     var copyText = P.copyText;
     var stashContent = P.stashContent;
     var role = P.role;
+    var openDialog = P.openDialog;
+    var closeOnBackdrop = P.closeOnBackdrop;
 
     // Functions that live in the other parts of the page. Called through P when used, so the order the
     // scripts load in does not matter.
@@ -49,9 +51,7 @@
             ? "This address only works on this computer. Open Stashly with the computer's network address or its domain name (not localhost), then show the code again."
             : '';
         $('qrLockNote').classList.toggle('hidden', clip || !(state.stash && state.stash.hasPassword));
-        var dialog = $('qrDialog');
-        if (typeof dialog.showModal === 'function') dialog.showModal();
-        else dialog.setAttribute('open', '');
+        openDialog($('qrDialog'));
     }
 
     $('qrButton').addEventListener('click', function () { showQr(); });
@@ -65,9 +65,7 @@
     });
 
     // A click on the dimmed backdrop closes it
-    $('qrDialog').addEventListener('click', function (event) {
-        if (event.target === event.currentTarget) event.currentTarget.close();
-    });
+    closeOnBackdrop($('qrDialog'));
 
     var shareDialog = $('shareDialog');
 
@@ -120,14 +118,14 @@
 
     $('shareButton').addEventListener('click', function () {
         renderShare();
-        if (typeof shareDialog.showModal === 'function') shareDialog.showModal(); else shareDialog.setAttribute('open', '');
+        openDialog(shareDialog);
     });
 
     $('shareClose').addEventListener('click', function () { shareDialog.close(); });
 
     shareDialog.addEventListener('close', function () { shareUrls = { view: '', drop: '' }; });
 
-    shareDialog.addEventListener('click', function (event) { if (event.target === event.currentTarget) event.currentTarget.close(); });
+    closeOnBackdrop(shareDialog);
 
     // A share link is /s/name#view=KEY or #drop=KEY. The key is traded for a cookie, then taken out of the address
     // bar, so it is not left in the history or on screen.
