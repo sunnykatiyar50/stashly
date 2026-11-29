@@ -1030,6 +1030,30 @@ body:not(.stash-open) .in-topbar { display: none; }
 .share-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .share-file { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-alt); font-size: 13px; }
 .share-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* Where a share goes: a tick box per stash (several at once), and a box to add another */
+.share-targets-field { border: 0; margin: 0; padding: 0; }
+.share-targets-field legend { padding: 0; margin-bottom: 5px; font-weight: 600; font-size: 13px; }
+.share-targets { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.share-target label { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-alt); font-size: 14px; font-weight: 400; cursor: pointer; }
+.share-target label:has(input:checked) { border-color: var(--blue); }
+.share-target input[type="checkbox"] { width: 18px; height: 18px; flex: none; }
+.share-target-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.share-target-key { font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.share-sent-chip { margin-left: auto; flex: none; background: var(--success-soft); color: var(--success); }
+.share-add { display: flex; gap: 8px; }
+.share-add input { flex: 1; min-width: 0; }
+/* After sending: one row per stash, with what it got or why it did not */
+.share-result-title { margin: 0; font-size: 18px; }
+.share-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.share-result { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-alt); }
+.share-result-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.share-result-mark { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; font-weight: 700; font-size: 13px; }
+.share-result.ok .share-result-mark { background: var(--success-soft); color: var(--success); }
+.share-result.failed .share-result-mark { background: var(--warning-bg); color: var(--danger); }
+.share-result.failed { border-color: var(--danger); }
+#shareResult:focus { outline: none; }
+.share-upload-group { display: flex; flex-direction: column; gap: 6px; }
+.share-upload-heading { font-size: 12.5px; font-weight: 600; color: var(--muted); }
 
 /* The MCP tab: address, access token and the connect command, stacked */
 .mcp-detail { display: flex; flex-direction: column; gap: 8px; }
