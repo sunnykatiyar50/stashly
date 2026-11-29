@@ -21,7 +21,7 @@
                 <header class="view-header">
                     <div class="view-title">
                         <h1>Share to a stash</h1>
-                        <span class="muted">Sends what you shared as a note, and any files with it.</span>
+                        <span class="muted">Sends what you shared as a note, and any files with it, to one stash or several.</span>
                     </div>
                 </header>
 
@@ -39,21 +39,36 @@
                         <label id="shareFilesLabel">Files</label>
                         <ul id="shareFiles" class="share-files" aria-labelledby="shareFilesLabel"></ul>
                     </div>
-                    <div class="field">
-                        <label for="shareStash">Stash</label>
-                        <input type="text" id="shareStash" class="mono" list="recentStashes" autocomplete="off" autocapitalize="off"
-                               spellcheck="false" maxlength="64" placeholder="stash name" />
-                        <datalist id="recentStashes"></datalist>
-                        <small class="field-hint" id="shareHint">Stashes you opened on this device are suggested.</small>
-                    </div>
+                    <!-- Tick one or more stashes: the same note and files go to each (see share.js) -->
+                    <fieldset class="field share-targets-field">
+                        <legend>Send to</legend>
+                        <ul id="shareTargets" class="share-targets"></ul>
+                        <div class="share-add">
+                            <input type="text" id="shareStash" class="mono" list="recentStashes" autocomplete="off" autocapitalize="off"
+                                   spellcheck="false" maxlength="64" placeholder="another stash" aria-label="Another stash to send to" />
+                            <datalist id="recentStashes"></datalist>
+                            <button type="button" id="shareAdd" class="ghost small">Add</button>
+                        </div>
+                        <small class="field-hint" id="shareHint">Stashes you opened on this device, and your own when you are signed in. Tick as many as you like.</small>
+                    </fieldset>
                     <small class="field-error" id="shareError" role="alert"></small>
                     <div class="form-actions">
                         <button type="submit" id="shareSend" class="primary">Send</button>
-                        <a id="shareOpen" class="button-link hidden" href="/">Open stash</a>
                         <a class="button-link" href="/">Home</a>
                     </div>
                     <p id="shareStatus" class="form-status" role="status"></p>
                 </form>
+
+                <!-- After sending: what reached which stash. What was shared is kept, so it can go to another stash too. -->
+                <section id="shareResult" class="card form-card hidden" aria-labelledby="shareResultTitle" tabindex="-1">
+                    <h2 id="shareResultTitle" class="share-result-title"></h2>
+                    <ul id="shareResults" class="share-results"></ul>
+                    <div class="form-actions">
+                        <button type="button" id="shareRetry" class="primary hidden">Try again</button>
+                        <button type="button" id="shareMore" class="primary">Send to another stash</button>
+                        <a class="button-link" href="/">Home</a>
+                    </div>
+                </section>
                 <div id="shareUploads" class="uploads"></div>
             </div>
         </section>

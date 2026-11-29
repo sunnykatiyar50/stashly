@@ -114,6 +114,29 @@ test('the share page lists shared files and loads the uploader it sends them wit
     assert.ok(text.indexOf('src="/upload.js"') < text.indexOf('src="/share.js"'), 'upload.js loads before share.js');
 });
 
+test('a share can go to several stashes, and stays on the page after sending so it can go to another', async () => {
+    const { app } = makeApp();
+    const html = (await request(app).get('/share').expect(200)).text;
+    // A tick box per stash, plus a box to add another
+    assert.match(html, /<fieldset class="field share-targets-field">\s*<legend>Send to<\/legend>\s*<ul id="shareTargets"/);
+    assert.match(html, /id="shareStash"[^>]*list="recentStashes"/);
+    assert.match(html, /id="shareAdd"/);
+    // After sending: a summary per stash, a way to try the failed ones again, and a way back to send it elsewhere
+    assert.match(html, /<section id="shareResult" class="card form-card hidden"/);
+    for (const id of ['shareResults', 'shareRetry', 'shareMore']) assert.match(html, new RegExp(`id="${id}"`), id);
+
+    const js = (await request(app).get('/share.js').expect(200)).text;
+    // What was shared is never cleared by sending: neither the note fields nor the file list
+    assert.doesNotMatch(js, /\$\('shareText'\)\.value = ''/);
+    assert.doesNotMatch(js, /files = files\.filter/);
+    // Each stash keeps track of what reached it, so trying again never sends the note twice
+    assert.match(js, /var delivered = \{\};/);
+    assert.match(js, /!wantNote \|\| state\.note \? Promise\.resolve\(null\)/);
+    // Signed in, your own stashes are offered too (only the ones you can add to)
+    assert.match(js, /U\.api\('\/api\/me\/stashes'\)/);
+    assert.match(js, /stash\.needsPassword \|\| stash\.role !== 'full'/);
+});
+
 test('files shared from the page go up like any other upload, with a title when there is one', async () => {
     // The share page uses the ordinary single-file endpoint for a small file
     const ctx = makeApp();
