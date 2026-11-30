@@ -1,12 +1,12 @@
-// Saves what you copy to your Clipboard stash (a private stash only you can open). A page cannot watch the clipboard in
-// the background: a browser lets it read the clipboard only while it is open and in focus. So this checks when you come
+// "Copy clipboard to stash": saves what you copy to a stash you choose (one per person). A page cannot watch the clipboard
+// in the background: a browser lets it read the clipboard only while it is open and in focus. So this checks when you come
 // back to Stashly (the tab or the installed app gets focus) and adds the text on the clipboard if it is new. Text only.
-// Off until it is turned on for this device (account page), because the clipboard often holds things like passwords.
+// Off until it is turned on for this device (account page or a stash's Options), because the clipboard often holds things
+// like passwords. The other direction, "Copy from stash to clipboard", is a separate per-tab option (stash-live.js).
 (function () {
     'use strict';
 
     var ON_KEY = 'sl_clip_on';
-    var SLUG_KEY = 'sl_clip_slug';
     // The last text seen on the clipboard, so the same text is never saved twice (and text Stashly copied itself is skipped)
     var LAST_KEY = 'sl_clip_last';
 
@@ -27,11 +27,26 @@
         return window.StashlyUtil.api(path, { method: method, body: body });
     }
 
-    // The name of the Clipboard stash, made if there is none (or it ended). Resolves to the name, or null with a reason.
-    function ensureStash() {
-        return send('/api/me/clipboard', 'POST').then(function (res) {
-            if (res.ok && res.body && res.body.slug) { set(SLUG_KEY, res.body.slug); return { slug: res.body.slug }; }
-            return { error: (res.body && res.body.error) || 'Could not make your Clipboard stash.', status: res.status };
+    // Tells the page (a stash's options, its menu, the account card) that something changed here
+    function changed() {
+        try { window.dispatchEvent(new CustomEvent('stashly-clipboard')); } catch (e) { /* an old browser: nothing repaints */ }
+    }
+
+    // What the server says: { signedIn, allowed, slug, label } (slug = the stash your copied text goes to, or null)
+    function status() {
+        return send('/api/me/clipboard', 'GET').then(function (res) {
+            if (res.status === 401 || res.status === 404) return { signedIn: false, allowed: false, slug: null, label: null };
+            var body = res.body || {};
+            return { signedIn: Boolean(res.ok), allowed: body.enabled !== false, slug: body.slug || null, label: body.label || null };
+        }, function () { return { signedIn: false, allowed: false, slug: null, label: null }; });
+    }
+
+    // Picks the stash copied text goes to (null picks none). Resolves to { slug, label } or { error }.
+    function setTarget(slug) {
+        return send('/api/me/clipboard', 'PUT', { slug: slug || null }).then(function (res) {
+            if (!res.ok) return { error: (res.body && res.body.error) || 'Could not choose that stash.' };
+            changed();
+            return { slug: res.body.slug || null, label: res.body.label || null };
         });
     }
 
@@ -46,12 +61,13 @@
         return (browser + ' ' + os).trim();
     }
 
-    // The server saves it to the Clipboard stash (making the stash if there is none) unless it repeats the newest note
+    // The server saves it to the chosen stash unless it repeats the newest note there
     function saveNote(text) {
         return send('/api/me/clipboard/notes', 'POST', { text: text, device: deviceName() });
     }
 
     var busy = false;
+    var toldNoStash = false;
 
     // Reads the clipboard and saves it when it holds new text. Quiet when there is nothing to do.
     function capture() {
@@ -62,43 +78,52 @@
             if (!text || !text.trim() || text === previous) return null;
             set(LAST_KEY, text);
             return saveNote(text).then(function (res) {
-                if (res.ok && res.body && res.body.slug) set(SLUG_KEY, res.body.slug);
                 // Another device already saved this same text: nothing to say
                 if (res.ok && res.body && res.body.duplicate) return;
-                if (res.ok) toast('Saved to your Clipboard stash');
+                if (res.ok) toast('Copied to ' + ((res.body && (res.body.label || res.body.slug)) || 'your stash'));
                 else if (res.status === 401) set(LAST_KEY, previous || ''); // signed out: save it once signed in again
-                else if (res.status === 413) toast('That text is too long to save', true);
+                else if (res.status === 403) { remove(ON_KEY); changed(); } // the admin turned it off
+                else if (res.status === 409) {
+                    // No stash chosen (or it is gone): say so once, and save this text when one is chosen
+                    set(LAST_KEY, previous || '');
+                    if (!toldNoStash) { toldNoStash = true; toast('Choose a stash for "Copy clipboard to stash" on your account page.', true); }
+                }
+                else if (res.status === 413) toast((res.body && res.body.error) || 'That text is too long to save', true);
                 else if (res.body && res.body.error) toast(res.body.error, true);
             });
         }).catch(function () { /* the browser did not allow reading it right now: try again at the next focus */ })
             .then(function () { busy = false; });
     }
 
-    // Turns it on for this device. Must run from a click, because that is when the browser may ask for permission to read
-    // the clipboard. What is on the clipboard now is not saved: only what is copied from now on.
-    function enable() {
+    // Turns it on for this device, copying to the stash named (or the one already chosen). Must run from a click, because
+    // that is when the browser may ask for permission to read the clipboard. What is on the clipboard now is not saved:
+    // only what is copied from now on. Resolves to { slug, label } or { error }.
+    function turnOn(slug) {
         if (!supported()) return Promise.resolve({ error: 'This browser cannot let Stashly read the clipboard.' });
         return navigator.clipboard.readText().then(function (text) {
-            return ensureStash().then(function (made) {
-                if (!made.slug) return { error: made.error };
+            var chosen = slug ? setTarget(slug) : status().then(function (now) { return now.slug ? now : { error: 'Choose a stash first.' }; });
+            return chosen.then(function (made) {
+                if (made.error) return { error: made.error };
                 set(LAST_KEY, text || '');
                 set(ON_KEY, '1');
-                return { slug: made.slug };
+                toldNoStash = false;
+                changed();
+                return { slug: made.slug, label: made.label };
             });
         }, function () {
             return { error: 'Stashly needs permission to read the clipboard. Allow it in the browser and try again.' };
         });
     }
 
-    function disable() { remove(ON_KEY); }
+    function turnOff() { remove(ON_KEY); changed(); }
 
     window.StashlyClipboard = {
         supported: supported,
         enabled: enabled,
-        enable: enable,
-        disable: disable,
-        slug: function () { return get(SLUG_KEY); },
-        ensureStash: ensureStash,
+        status: status,
+        setTarget: setTarget,
+        turnOn: turnOn,
+        turnOff: turnOff,
         capture: capture,
     };
 

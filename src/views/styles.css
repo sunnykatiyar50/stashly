@@ -1074,7 +1074,6 @@ body:not(.stash-open) .in-topbar { display: none; }
 .extend-note { margin: 2px 0 0; font-size: 12.5px; }
 
 /* A stash with a label (the Clipboard stash) hides what would show its key: nobody but the owner can open it anyway */
-body.stash-labelled #copyLinkButton, body.stash-labelled #qrButton, body.stash-labelled #shareButton { display: none; }
 .stash-key { font-size: 13px; align-self: center; }
 .follow-key { font-size: 12.5px; margin-left: 8px; }
 .nav-guest { text-decoration: none; cursor: pointer; }
@@ -1091,3 +1090,9 @@ body.stash-labelled #copyLinkButton, body.stash-labelled #qrButton, body.stash-l
 .people-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-alt); }
 .people-name { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
 .people-row select { width: auto; padding: 4px 8px; }
+.clipboard-card .share-actions { margin-top: 12px; }
+.more-menu .row-menu-item.menu-divider { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0 0 6px 6px; padding-top: 10px; }
+.more-menu .row-menu-item[role="menuitemcheckbox"]:not(:has(svg)) { padding-left: 39px; }
+.more-menu .row-menu-item[role="menuitemcheckbox"]:not(:has(svg))::before { content: ""; }
+.more-menu .row-menu-item[aria-checked="true"]:not(:has(svg)) { position: relative; }
+.more-menu .row-menu-item[aria-checked="true"]:not(:has(svg))::after { content: "\2713"; position: absolute; left: 14px; }

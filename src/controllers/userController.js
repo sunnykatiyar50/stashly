@@ -2,7 +2,6 @@
 // the users. No handler ever returns a password, a hash or a salt, and none puts a username, password, token or stash
 // name in the audit log (a user is named there by id, a stash by the usual keyed hash).
 const { hashPassword, verifyPassword, MAX_PASSWORD } = require('../utils/password');
-const { generateSlug } = require('../utils/slug');
 const { parseTag } = require('../utils/tags');
 const { linkTokenMatches, signToken, verifyToken } = require('../utils/token');
 const { validAddress } = require('../utils/mailer');
@@ -12,7 +11,6 @@ const { noopAudit } = require('../utils/auditLog');
 const { noopMetrics } = require('../utils/metrics');
 const { grantRole, normalizeUsername, USERNAME_PATTERN, ROLES } = require('../models/userModel');
 const MAX_PINS = 20;
-const CLIPBOARD_LABEL = 'Clipboard';
 const RESET_MINUTES = 60;
 const RESET_COOLDOWN_MS = 5 * 60 * 1000;
 const BAD_LINK = 'This link is not valid or has expired. Ask for a new one.';
@@ -509,52 +507,53 @@ class UserController {
         res.json({ ok: true, pinned });
     }
 
-    // ---- the Clipboard stash ----
+    // ---- copy clipboard to stash ----
 
-    // The user's live Clipboard stash (the one their copied text is saved to), or null. One that has expired is gone.
-    liveClipboardStash(userId) {
-        const stash = this.users.getClipboardStash(userId);
-        if (!stash) return null;
-        return this.stashes.liveStash(stash.slug);
+    // Whether the admin lets people copy their clipboard into a stash (Admin > Settings)
+    clipboardAllowed() {
+        return this.config.allowClipboardCapture !== false;
     }
 
-    clipboardStash = (req, res) => {
-        const stash = this.liveClipboardStash(req.user.id);
-        res.json({ slug: stash ? stash.slug : null, label: stash ? stash.label : null });
-    };
+    // Whether the user may add notes to this stash: they own it, or it was shared with them (or opened with a full grant)
+    canAddTo(userId, stash) {
+        if (stash.owner_id === userId) return true;
+        this.users.ensureOwnerFollows(userId);
+        const row = this.users.listFollows(userId, this.now()).find(r => r.stash_id === stash.id);
+        if (!row) return false;
+        return (row.member_role || grantRole(row, row)) === 'full';
+    }
 
-    // Makes the user's Clipboard stash when they have none (or it expired), and answers with its name. It is an ordinary
-    // stash they own, private so nobody else can open it, with no password to type, that lasts as long as the server allows.
-    makeClipboardStash = (req, res) => {
-        const existing = this.liveClipboardStash(req.user.id);
-        if (existing) return res.json({ slug: existing.slug, label: existing.label, created: false });
-        const made = this.createClipboardStash(req);
-        if (made.error) return res.status(made.status).json({ error: made.error });
-        res.status(201).json({ slug: made.stash.slug, label: CLIPBOARD_LABEL, created: true });
-    };
+    // The stash the user chose for "Copy clipboard to stash", or null: none chosen, it is gone or expired, or they can no
+    // longer add to it
+    clipboardTarget(userId) {
+        const chosen = this.users.getClipboardStash(userId);
+        if (!chosen) return null;
+        const stash = this.stashes.liveStash(chosen.slug);
+        return stash && this.canAddTo(userId, stash) ? stash : null;
+    }
 
-    // Makes the stash: { stash } or { status, error }
-    createClipboardStash(req) {
-        if (!this.stashes.canCreate(req)) {
-            return { status: 403, error: 'This server does not let you create stashes, so it cannot make your Clipboard stash.' };
+    clipboardState(userId) {
+        const stash = this.clipboardTarget(userId);
+        return { enabled: this.clipboardAllowed(), slug: stash ? stash.slug : null, label: stash ? stash.label || null : null };
+    }
+
+    clipboardStash = (req, res) => res.json(this.clipboardState(req.user.id));
+
+    // Picks the stash copied text goes to (one per person), or { slug: null } to pick none
+    setClipboardStash = (req, res) => {
+        if (!this.clipboardAllowed()) return res.status(403).json({ error: 'The admin has turned off copying the clipboard to a stash.' });
+        const raw = req.body && req.body.slug;
+        if (raw === null || raw === undefined || raw === '') {
+            this.users.setClipboardStash(req.user.id, null);
+            return res.json(this.clipboardState(req.user.id));
         }
-        if (this.model.countStashes() >= this.config.maxStashes) {
-            return { status: 503, error: 'This server has reached its limit of stashes. Try again later.' };
+        const stash = typeof raw === 'string' ? this.stashes.liveStash(raw.toLowerCase()) : null;
+        if (!stash || !this.canAddTo(req.user.id, stash)) {
+            return res.status(404).json({ error: 'That stash is not one you can add to.', field: 'slug' });
         }
-        // Never expires when the server allows that, otherwise the longest time it offers
-        const lasts = this.config.ttlOptions.find(option => option.ms === null) ||
-            this.config.ttlOptions.reduce((best, option) => (option.ms > best.ms ? option : best));
-        // The name is only a random key (the page shows the label, "Clipboard", instead)
-        let slug = generateSlug();
-        for (let i = 0; i < 5 && this.model.findBySlug(slug); i++) slug = generateSlug();
-        const stash = this.model.createStash({ slug, ttlMs: lasts.ms, ownerId: req.user.id, now: this.now() });
-        this.model.setPrivate(stash.id, true);
-        this.model.setLabel(stash.id, CLIPBOARD_LABEL);
-        this.users.follow(req.user.id, stash.id, { role: 'full', salt: stash.password_salt, version: stash.session_version || 0, viewHash: null }, this.now());
         this.users.setClipboardStash(req.user.id, stash.id);
-        this.audit('stash.created', { req, stash, detail: { password: false, ttl: lasts.key, owned: true, clipboard: true } });
-        return { stash };
-    }
+        res.json(this.clipboardState(req.user.id));
+    };
 
     // The tag a device's saves carry: "Chrome Windows" becomes "chrome-windows" (null when nothing usable is left)
     deviceTag(raw) {
@@ -564,24 +563,21 @@ class UserController {
         return tag && tag.value ? tag.value : null;
     }
 
-    // Saves copied text to the user's Clipboard stash, making the stash if there is none. The same text as the newest note is
-    // skipped (two devices that share a clipboard would both save it), and the note is tagged with the device that saved it.
+    // Saves copied text to the stash the user chose. The same text as the newest note is skipped (two devices that share a
+    // clipboard would both save it), and the note is tagged with the device that saved it.
     saveClipboardNote = (req, res) => {
+        if (!this.clipboardAllowed()) return res.status(403).json({ error: 'The admin has turned off copying the clipboard to a stash.' });
         const raw = req.body && req.body.text;
         if (typeof raw !== 'string' || !raw.trim()) return res.status(400).json({ error: 'There is no text to save.', field: 'text' });
         const text = raw.replace(/\r\n/g, '\n');
         if (Buffer.byteLength(text) > this.config.maxNoteBytes) {
             return res.status(413).json({ error: `A note can be at most ${Math.round(this.config.maxNoteBytes / 1024)} KB.`, field: 'text' });
         }
-        let stash = this.liveClipboardStash(req.user.id);
-        if (!stash) {
-            const made = this.createClipboardStash(req);
-            if (made.error) return res.status(made.status).json({ error: made.error });
-            stash = made.stash;
-        }
+        const stash = this.clipboardTarget(req.user.id);
+        if (!stash) return res.status(409).json({ error: 'Pick a stash to copy your clipboard to first.', needsStash: true });
         if (this.model.latestNoteText(stash.id) === text) return res.json({ saved: false, duplicate: true, slug: stash.slug });
         if (this.model.usage(stash.id).items >= this.config.maxItemsPerStash) {
-            return res.status(413).json({ error: `Your Clipboard stash is full (${this.config.maxItemsPerStash} items). Delete some clips first.` });
+            return res.status(413).json({ error: `That stash is full (${this.config.maxItemsPerStash} items). Delete some items first.` });
         }
         const now = this.now();
         let row = this.model.addNote(stash.id, text, now, null, { expiresAt: null, burn: false, secret: false });
@@ -589,7 +585,7 @@ class UserController {
         if (tag) row = this.model.setTags(stash.id, row.id, [tag]) || row;
         this.stashes.events.publish(stash.slug, 'item-added', this.stashes.withOrigin(this.stashes.presentItem(stash.slug, row), req));
         this.stashes.trim(stash);
-        res.status(201).json({ saved: true, slug: stash.slug });
+        res.status(201).json({ saved: true, slug: stash.slug, label: stash.label || null });
     };
 
     // The dashboard. A grant that no longer works shows only that the password is needed again: no counts, no times, so
@@ -603,11 +599,11 @@ class UserController {
             const owned = row.owner_id === req.user.id;
             // The owner needs no password, so an owned stash never "needs the password again"
             const role = owned ? 'full' : row.member_role || grantRole(row, row);
-            if (!role) return { slug: row.slug, label: row.label || null, clipboard: Boolean(row.is_clipboard), role: null, needsPassword: true, owned: false, addedAt: row.added_at, pinned: Boolean(row.pinned_at) };
+            if (!role) return { slug: row.slug, label: row.label || null, role: null, needsPassword: true, owned: false, addedAt: row.added_at, pinned: Boolean(row.pinned_at) };
             return {
                 slug: row.slug,
                 label: row.label || null,
-                clipboard: Boolean(row.is_clipboard),
+                clipboardTarget: Boolean(row.is_clipboard_target),
                 // Shared with you by name (it holds whatever happens to the password)
                 shared: Boolean(row.member_role),
                 owned,

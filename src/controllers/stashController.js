@@ -246,6 +246,13 @@ class StashController {
         return this.ownedBy(req.user, stash);
     }
 
+    // Whether this is the stash the signed-in user's copied text goes to
+    isClipboardTarget(req, stash) {
+        if (!req.user || !this.users) return false;
+        const target = this.users.getClipboardStash(req.user.id);
+        return Boolean(target && target.id === stash.id);
+    }
+
     // What the user's follow of this stash lets them do right now ('full', 'view' or null)
     grantFor(user, stash) {
         if (!user || !this.users) return null;
@@ -536,7 +543,6 @@ class StashController {
     // Open pages are told the new address and follow it.
     rename = (req, res) => {
         const stash = req.stash;
-        if (this.model.isClipboardStash(stash.id)) return res.status(403).json({ error: 'This stash cannot be renamed.' });
         const parsed = parseSlug(req.body && req.body.slug);
         if (parsed.error) return res.status(400).json({ error: parsed.error, field: 'slug' });
         if (parsed.slug === stash.slug) return res.status(400).json({ error: 'That is already the name of this stash.', field: 'slug' });
@@ -760,10 +766,10 @@ class StashController {
             content: contentOf(stash),
             // Whether only the owner can open it (the page shows the switch to the owner only)
             private: this.isPrivate(stash),
-            // The display name the owner gave it (null = show its name), and whether it is a user's Clipboard stash, whose
-            // name is only a key that is never shown
+            // The display name the owner gave it (null = show its name), and whether this is the stash the signed-in user's
+            // copied text goes to ("Copy clipboard to stash")
             label: stash.label || null,
-            clipboard: this.model.isClipboardStash(stash.id),
+            clipboardTarget: this.isClipboardTarget(req, stash),
             fileTypes: fileTypesOf(stash),
             usage: dropOnly ? { items: 0, files: 0, bytes: 0 } : this.model.usage(stash.id),
             limits: this.limits(),
@@ -943,7 +949,6 @@ class StashController {
         if (!this.isOwner(req)) {
             return res.status(403).json({ error: req.stash.owner_id ? 'Only the owner of this stash can set its display name.' : 'Only a stash made while signed in has a display name. This one has no owner.' });
         }
-        if (this.model.isClipboardStash(req.stash.id)) return res.status(403).json({ error: 'This stash is always called Clipboard.' });
         const raw = req.body && req.body.name;
         if (raw !== null && raw !== undefined && typeof raw !== 'string') return res.status(400).json({ error: 'The display name must be text.', field: 'name' });
         // Plain text on one line: control characters go, runs of spaces become one

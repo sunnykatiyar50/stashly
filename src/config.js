@@ -63,6 +63,8 @@ function loadConfig(env = process.env, overrides = {}) {
         maxOpenUploadsServer: Math.max(1, Math.floor(num(env.MAX_OPEN_UPLOADS_SERVER, 50))),
         uploadIdleHours: num(env.UPLOAD_IDLE_HOURS, 24) || 24,
         allowNoExpiry,
+        // Whether signed-in users may copy their clipboard into a stash (an admin setting; on by default)
+        allowClipboardCapture: true,
         // The admin area is only on when a password is set
         adminPassword,
         // The name of the admin account that ADMIN_PASSWORD belongs to. It signs in on the same page as everyone else;

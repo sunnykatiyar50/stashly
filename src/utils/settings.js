@@ -108,6 +108,11 @@ const FIELDS = {
         help: 'Lets an admin choose a new password for a stash that no signed-in user made (and so get into it). Stashes with an owner can never be reset by an admin. Turn it off and the admin can only delete or extend such a stash.',
         read: c => c.adminCanResetStashPasswords, write: (c, v) => { c.adminCanResetStashPasswords = v; },
     },
+    allowClipboardCapture: {
+        group: 'Stashes', label: 'Let users copy their clipboard to a stash', type: 'bool',
+        help: 'Shows "Copy clipboard to stash" on the account page and in each stash, which reads the text a signed-in user copied when they come back to Stashly and saves it to a stash they choose. Turn it off if clipboards on your devices often hold passwords.',
+        read: c => c.allowClipboardCapture, write: (c, v) => { c.allowClipboardCapture = v; },
+    },
     rateCreate: {
         group: 'Rate limits', label: 'Stashes created', unit: 'per minute per address', type: 'int', min: 1, max: 100000,
         help: 'How many stashes one address may create a minute.',

@@ -56,9 +56,27 @@
         else if (event.key === 'Tab') close(false);
     }
 
+    // The two clipboard switches, at the end of the menu: { label, on, run }. "Copy clipboard to stash" is only for someone
+    // signed in who can add to the stash, when the admin allows it and this browser can read the clipboard.
+    function clipboardEntries(now) {
+        var C = window.StashlyClipboard;
+        var list = [{ label: 'Copy from stash to clipboard', on: Boolean(P.state.autoCopy), run: function () { P.setAutoCopy(!P.state.autoCopy); } }];
+        if (C && now && now.signedIn && now.allowed && C.supported() && P.role() === 'full') {
+            var on = C.enabled() && now.slug === P.slug;
+            list.push({ label: 'Copy clipboard to stash', on: on, run: function () { P.setClipToStash(!on); } });
+        }
+        return list;
+    }
+
     function show() {
+        var C = window.StashlyClipboard;
+        (C ? C.status() : Promise.resolve(null)).then(function (now) { if (!open) build(now); });
+    }
+
+    function build(now) {
         var buttons = available();
-        if (!buttons.length) return;
+        var extras = clipboardEntries(now);
+        if (!buttons.length && !extras.length) return;
         var menu = document.createElement('div');
         menu.className = 'row-menu more-menu';
         menu.setAttribute('role', 'menu');
@@ -81,6 +99,18 @@
                 close(false);
                 source.click();
             });
+            menu.appendChild(entry);
+        });
+        extras.forEach(function (extra, at) {
+            var entry = document.createElement('button');
+            entry.type = 'button';
+            entry.setAttribute('role', 'menuitemcheckbox');
+            entry.setAttribute('aria-checked', extra.on ? 'true' : 'false');
+            entry.className = 'row-menu-item' + (extra.on ? ' on' : '') + (at === 0 && buttons.length ? ' menu-divider' : '');
+            var text = document.createElement('span');
+            text.textContent = extra.label;
+            entry.appendChild(text);
+            entry.addEventListener('click', function () { close(false); extra.run(); });
             menu.appendChild(entry);
         });
         document.body.appendChild(menu);
