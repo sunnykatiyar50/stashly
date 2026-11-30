@@ -7,7 +7,7 @@ const { deriveTitle } = require('../../utils/title');
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 // How long a link to one clip may last, as the page offers it, and what it gets when none is asked for (null never expires)
-const SHARE_TTLS = { '1h': HOUR, '1d': DAY, '7d': 7 * DAY, '30d': 30 * DAY, never: null };
+const SHARE_TTLS = { '1h': HOUR, '1d': DAY, '7d': 7 * DAY, '30d': 30 * DAY, '1y': 365 * DAY, never: null };
 const DEFAULT_SHARE_TTL = '7d';
 
 

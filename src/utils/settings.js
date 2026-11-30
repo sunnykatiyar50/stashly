@@ -93,6 +93,12 @@ const FIELDS = {
         help: 'What the expiry box on the home page starts on. People can still pick another.',
         read: c => c.defaultTtl, write: (c, v) => { c.defaultTtl = v; },
     },
+    defaultTtlUser: {
+        group: 'Stashes', label: 'Default expiry when signed in', type: 'choice',
+        options: c => c.ttlOptions.map(option => ({ value: option.key, label: option.label })),
+        help: 'What the expiry box starts on for people who are signed in. Visitors who are not signed in get the default above. People can still pick another.',
+        read: c => c.defaultTtlUser, write: (c, v) => { c.defaultTtlUser = v; },
+    },
     undoSeconds: {
         group: 'Stashes', label: 'Undo a delete for', unit: 'seconds', type: 'int', min: 0, max: 3600,
         help: 'After someone deletes a note or file, it can be brought back for this long (a deleted item stays in the database until then). Burn-after-reading and secret notes, and anything removed automatically, are never kept. 0 turns undo off: deletes are immediate.',
@@ -255,6 +261,7 @@ class SettingsStore {
     // "Only the admin can create" makes no sense when there is no admin, and accounts only exist with the admin area
     normalise() {
         if (!this.config.ttlOptions.some(option => option.key === this.config.defaultTtl)) this.config.defaultTtl = '1d';
+        if (!this.config.ttlOptions.some(option => option.key === this.config.defaultTtlUser)) this.config.defaultTtlUser = '30d';
         if (!this.config.adminPassword) {
             this.config.requireAdminToCreate = false;
             this.config.requireLoginToCreate = false;
@@ -305,7 +312,7 @@ class SettingsStore {
             }
             return null;
         }
-        if (key === 'defaultTtl') {
+        if (key === 'defaultTtl' || key === 'defaultTtlUser') {
             const keys = this.config.ttlOptions.filter(option => option.key !== 'never').map(option => option.key);
             if (merged && merged.allowNoExpiry) keys.push('never');
             return keys.includes(value) ? null : 'Pick one of the expiry choices.';

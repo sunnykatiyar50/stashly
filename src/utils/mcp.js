@@ -120,7 +120,7 @@ const TOOLS = [
             properties: {
                 topic: { type: 'string', description: 'What the stash is for, e.g. "Q3 launch plan". It becomes the start of the stash name.' },
                 password: { type: 'string', description: 'Optional. Protects the stash; people need it to open the link.' },
-                ttl: { type: 'string', description: 'Optional. How long the stash lives, e.g. "1h", "1d", "7d", "30d" (the server decides which values it accepts; default is the server\'s).' },
+                ttl: { type: 'string', description: 'Optional. How long the stash lives, e.g. "1h", "1d", "7d", "30d", "1y" (the server decides which values it accepts; default is the server\'s).' },
             },
             required: ['topic'],
         },

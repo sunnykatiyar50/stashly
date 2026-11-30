@@ -101,7 +101,7 @@ test('the default expiry is a choice that follows the expiry list, and falls bac
     const ctx = await adminApp();
     assert.equal((await fieldOf(ctx, 'defaultTtl')).value, '1d');
     const keys = (await fieldOf(ctx, 'defaultTtl')).options.map(o => o.value);
-    assert.deepEqual(keys, ['1h', '8h', '1d', '7d', '30d']);
+    assert.deepEqual(keys, ['1h', '8h', '1d', '7d', '30d', '1y']);
 
     await save(ctx, { defaultTtl: '7d' }).expect(200);
     assert.equal((await request(ctx.app).get('/api/config').expect(200)).body.defaultTtl, '7d');

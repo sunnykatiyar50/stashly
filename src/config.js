@@ -32,6 +32,7 @@ function loadConfig(env = process.env, overrides = {}) {
         { key: '1d', label: '1 day', ms: 24 * HOUR },
         { key: '7d', label: '7 days', ms: 7 * 24 * HOUR },
         { key: '30d', label: '30 days', ms: 30 * 24 * HOUR },
+        { key: '1y', label: '1 year', ms: 365 * 24 * HOUR },
     ];
     if (allowNoExpiry) ttlOptions.push({ key: 'never', label: 'Never', ms: null });
 
@@ -103,6 +104,8 @@ function loadConfig(env = process.env, overrides = {}) {
         rateAdminLogin: num(env.RATE_ADMIN_LOGIN, 10),
         ttlOptions,
         defaultTtl: '1d',
+        // What the expiry box starts on for someone who is signed in (an admin setting)
+        defaultTtlUser: '30d',
         // How long a single note can live (shorter than its stash); a note with none lives as long as the stash
         itemTtlOptions: [
             { key: '5m', label: '5 minutes', ms: 5 * 60 * 1000 },

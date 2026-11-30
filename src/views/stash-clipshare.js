@@ -20,6 +20,7 @@
         { key: '1d', label: '1 day' },
         { key: '7d', label: '7 days' },
         { key: '30d', label: '30 days' },
+        { key: '1y', label: '1 year' },
         { key: 'never', label: 'Never' },
     ];
 
