@@ -290,6 +290,11 @@ class StashController {
         next();
     };
 
+    // What the expiry box starts on: the admin's choice for people who are signed in, the other one for everyone else
+    defaultTtlFor(req) {
+        return req.user ? this.config.defaultTtlUser : this.config.defaultTtl;
+    }
+
     // ---- handlers ----
 
     appConfig = (req, res) => {
@@ -297,7 +302,7 @@ class StashController {
             // Shown at the bottom of the left menu
             version: this.config.version || null,
             ttlOptions: this.config.ttlOptions.map(({ key, label }) => ({ key, label })),
-            defaultTtl: this.config.defaultTtl,
+            defaultTtl: this.defaultTtlFor(req),
             limits: this.limits(),
             allowNoExpiry: this.config.allowNoExpiry,
             minOpenNameLength: this.config.minOpenNameLength,
@@ -348,7 +353,7 @@ class StashController {
         const parsed = parseSlug(body.slug);
         if (parsed.error) return res.status(400).json({ error: parsed.error, field: 'slug' });
 
-        const ttlKey = body.ttl || this.config.defaultTtl;
+        const ttlKey = body.ttl || this.defaultTtlFor(req);
         const ttl = this.config.ttlOptions.find(option => option.key === ttlKey);
         if (!ttl) return res.status(400).json({ error: 'Pick one of the listed expiry times.', field: 'ttl' });
 

@@ -58,7 +58,7 @@ test('the stash tells the page what it can be extended to: only later lengths, t
     const first = (await request(ctx.app).get('/api/stashes/choices-stash-1').expect(200)).body;
     assert.equal(first.canExtend, true);
     // Right after making it, only the lengths longer than 1 day end later (and 1 day itself is the restart, no later than now)
-    assert.deepEqual(first.extendChoices.map(c => c.key), ['7d', '30d']);
+    assert.deepEqual(first.extendChoices.map(c => c.key), ['7d', '30d', '1y']);
     assert.ok(first.extendChoices.every(c => c.label && c.restart === false && c.never === false));
 
     advance(ctx, 2 * HOUR);
@@ -66,9 +66,9 @@ test('the stash tells the page what it can be extended to: only later lengths, t
     const one = later.extendChoices.find(c => c.key === '1d');
     assert.ok(one && one.restart === true, 'after a while 1 day ends later again, and it is the stash\'s own length');
     // The answer to an extend carries the new choices
-    const done = await request(ctx.app).post('/api/stashes/choices-stash-1/extend').send({ ttl: '30d' }).expect(200);
+    const done = await request(ctx.app).post('/api/stashes/choices-stash-1/extend').send({ ttl: '1y' }).expect(200);
     assert.equal(done.body.canExtend, true);
-    assert.deepEqual(done.body.extendChoices, [], 'nothing is longer than 30 days');
+    assert.deepEqual(done.body.extendChoices, [], 'nothing is longer than a year');
 });
 
 test('"Never" is offered when the server allows it, and a stash that never expires has nothing to extend', async () => {
@@ -98,7 +98,7 @@ test('an owned stash is its owner\'s to extend: a person who only knows the pass
 
     const owner = (await sam.get(base).expect(200)).body;
     assert.equal(owner.canExtend, true);
-    assert.deepEqual(owner.extendChoices.map(c => c.key), ['7d', '30d']);
+    assert.deepEqual(owner.extendChoices.map(c => c.key), ['7d', '30d', '1y']);
     const moved = await sam.post(`${base}/extend`).send({ ttl: '7d' }).expect(200);
     assert.equal(moved.body.expiresAt, new Date(ctx.clock.time.getTime() + 7 * 24 * HOUR).toISOString());
 

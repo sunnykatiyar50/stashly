@@ -12,7 +12,7 @@ Most of these are changed in the admin area, under **Admin > Settings**, and app
 |---|---|
 | **Limits** | Largest note and file, files and items per stash, file space per stash and on the server, number of stashes |
 | **Security** | Shortest stash password and shortest open name, days a given-up name stays reserved, how long account sign-ins last, wrong account passwords allowed, wrong stash passwords before a lockout and how long it lasts |
-| **Stashes** | Default expiry, stashes that never expire, how long a delete can be undone, who can create stashes, whether an admin can reset stash passwords |
+| **Stashes** | Default expiry (and the one for signed-in users), stashes that never expire, how long a delete can be undone, who can create stashes, whether an admin can reset stash passwords |
 | **Rate limits** | Stashes created, notes added, files uploaded and reads, each per minute per address |
 | **Email** | The SMTP server, login, From address, the address of this server used in links, emails per hour, and a "Send test email" button |
 
