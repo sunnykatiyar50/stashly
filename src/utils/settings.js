@@ -115,8 +115,8 @@ const FIELDS = {
         read: c => c.adminCanResetStashPasswords, write: (c, v) => { c.adminCanResetStashPasswords = v; },
     },
     allowClipboardCapture: {
-        group: 'Stashes', label: 'Let users copy their clipboard to a stash', type: 'bool',
-        help: 'Shows "Copy clipboard to stash" on the account page and in each stash, which reads the text a signed-in user copied when they come back to Stashly and saves it to a stash they choose. Turn it off if clipboards on your devices often hold passwords.',
+        group: 'Stashes', label: 'Let users save their clipboard to a stash', type: 'bool',
+        help: 'Shows "Save my clipboard here" in each stash and on My stashes, which reads the text a signed-in user copied when they come back to Stashly and saves it to the stash they chose. Turn it off if clipboards on your devices often hold passwords.',
         read: c => c.allowClipboardCapture, write: (c, v) => { c.allowClipboardCapture = v; },
     },
     rateCreate: {

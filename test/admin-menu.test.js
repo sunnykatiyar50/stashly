@@ -7,7 +7,9 @@ const view = name => fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 
 
 test('the actions that change or remove something are in a "..." menu on each row, not loose buttons', () => {
     const script = view('admin.js');
-    assert.ok(script.includes('function menuButton('));
+    // The menu itself is shared (common.js), so My stashes uses the same one
+    assert.ok(view('common.js').includes('function menuButton('));
+    assert.ok(script.includes('var menuButton = U.menuButton;'));
     // Stash rows: Extend stays visible; password and Delete are menu items
     const stashRow = script.slice(script.indexOf('function buildRow(stash)'), script.indexOf('function extendStash('));
     assert.ok(stashRow.includes("menuButton(items, 'More actions for '"));
@@ -24,8 +26,8 @@ test('the actions that change or remove something are in a "..." menu on each ro
 });
 
 test('the menu is accessible: a labelled button, menu roles, Escape and arrow keys, and no markup built from data', () => {
-    const script = view('admin.js');
-    const menu = script.slice(script.indexOf('var openMenu = null'), script.indexOf('function actionButton('));
+    const script = view('common.js');
+    const menu = script.slice(script.indexOf('var openMenu = null'), script.indexOf('window.StashlyUtil = {'));
     for (const part of ["'aria-haspopup', 'menu'", "'aria-expanded'", "'role', 'menu'", "'role', 'menuitem'", "event.key === 'Escape'", "event.key === 'ArrowDown'", "event.key === 'ArrowUp'"]) {
         assert.ok(menu.includes(part), part);
     }

@@ -772,7 +772,7 @@ class StashController {
             // Whether only the owner can open it (the page shows the switch to the owner only)
             private: this.isPrivate(stash),
             // The display name the owner gave it (null = show its name), and whether this is the stash the signed-in user's
-            // copied text goes to ("Copy clipboard to stash")
+            // copied text goes to ("Save my clipboard here")
             label: stash.label || null,
             clipboardTarget: this.isClipboardTarget(req, stash),
             fileTypes: fileTypesOf(stash),

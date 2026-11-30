@@ -82,6 +82,10 @@
     // Each load is numbered, so an answer that comes back after a newer one was asked for is thrown away
     var listSeq = 0;
     var listRequest = null;
+    var listRetry = null;
+    // The list as last drawn, and whether the admin allows "Save my clipboard here" (the rows offer it only then)
+    var lastStashes = [];
+    var clipboardAllowed = false;
 
     function loadList() {
         var mine = ++listSeq;
@@ -89,6 +93,11 @@
             if (mine !== listSeq) return null;
             if (res.status === 401) return sessionEnded();
             if (!res.ok) return null;
+            // Drawing the rows again would pull the open "..." menu away from its button: wait until it is closed
+            if (U.isMenuOpen()) {
+                if (!listRetry) listRetry = setTimeout(function () { listRetry = null; loadList(); }, 1000);
+                return null;
+            }
             renderList(res.body.stashes);
             $('refreshInfo').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '. Refreshes by itself while this page is open.';
             return null;
@@ -101,11 +110,14 @@
     // The timer and coming back to the tab: one request is enough when one is already on its way (coming back fires both
     // focus and visibilitychange). A change made on this page (pin, unfollow) asks again with loadList().
     function refreshList() {
+        // Not while a "..." menu is open: the rows must stay as they are under it
+        if (U.isMenuOpen()) return Promise.resolve();
         return listRequest || loadList();
     }
 
     // The stashes you own, then the ones you follow: two lists (each hidden when empty), pinned first in each
     function renderList(stashes) {
+        lastStashes = stashes;
         // The rows are built again, so the button that had the keyboard focus gets it back in its new row
         var focused = focusedControl();
         // By what you can do: the ones you own come first, then the ones you can edit, the read-only ones, and last the ones
@@ -186,9 +198,8 @@
 
     // Constant markup from this file only
     var PIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l-1 7 4 3v2H6v-2l4-3z"/></svg>';
-    var GEAR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
 
-    // One compact row: the name with its tags, a line of facts, and the buttons
+    // One compact row: the name (it opens the stash), its tags, a line of facts, and the "..." menu with everything else
     function buildRow(stash) {
         var li = make('li', 'stash-row card' + (stash.needsPassword ? ' stale' : ''));
         li.dataset.slug = stash.slug;
@@ -196,7 +207,17 @@
         // A stash with a display name is shown by it (its own name stays small beside it)
         var shown = stash.label || stash.slug;
         var id = make('div', 'stash-id');
-        id.appendChild(make('span', stash.label ? 'follow-name' : 'mono follow-name', shown));
+        var nameClass = stash.label ? 'follow-name' : 'mono follow-name';
+        if (stash.needsPassword) {
+            // Opening it would only ask for the password: Enter password (below) is the way back in
+            id.appendChild(make('span', nameClass, shown));
+        } else {
+            // The name opens the stash. Its click area covers the whole row (CSS), so a tap anywhere on it opens it too.
+            var open = make('a', nameClass + ' row-link', shown);
+            open.href = '/s/' + encodeURIComponent(stash.slug);
+            open.dataset.action = 'open';
+            id.appendChild(open);
+        }
         // A display name covers the name people open the stash by, so that is shown small beside it
         if (stash.label) id.appendChild(make('span', 'mono muted follow-key', stash.slug));
         if (stash.needsPassword) {
@@ -213,7 +234,18 @@
             }
             // The group says what you can do; a stash shared with you by name says so
             if (stash.shared && !stash.owned) id.appendChild(make('span', 'chip', 'Shared with you'));
+            // Pinning lives in the "..." menu, so a pinned stash says so here
+            if (stash.pinned) {
+                var pinned = make('span', 'chip pinned-chip');
+                pinned.title = 'Pinned to the sidebar';
+                pinned.innerHTML = PIN_ICON;
+                pinned.appendChild(document.createTextNode('Pinned'));
+                id.appendChild(pinned);
+            }
             if (stash.newItems > 0) id.appendChild(make('span', 'chip new-chip', stash.newItems + ' new'));
+            // The stash your copied text is saved to says so, on a line of its own under the name
+            var note = clipboardNote(stash);
+            if (note) id.appendChild(note);
         }
         li.appendChild(id);
 
@@ -233,42 +265,64 @@
             again.dataset.action = 'password';
             again.addEventListener('click', function () { openRefollow(stash); });
             actions.appendChild(again);
-        } else {
-            var open = make('a', 'button-link primary-link small', 'Open');
-            open.href = '/s/' + encodeURIComponent(stash.slug);
-            open.dataset.action = 'open';
-            actions.appendChild(open);
-            var pin = make('button', 'ghost small icon-action pin-button' + (stash.pinned ? ' pinned' : ''));
-            pin.type = 'button';
-            pin.dataset.action = 'pin';
-            pin.innerHTML = PIN_ICON;
-            pin.setAttribute('aria-pressed', String(Boolean(stash.pinned)));
-            pin.setAttribute('aria-label', (stash.pinned ? 'Unpin ' : 'Pin ') + shown);
-            pin.title = stash.pinned ? 'Pinned: press to remove it from the left menu' : 'Pin it to the left menu for quick switching';
-            pin.addEventListener('click', function () { pinStash(stash, !stash.pinned); });
-            actions.appendChild(pin);
-            // Your own stash: its settings, without opening it first (the stash opens on its Options)
-            if (stash.owned) {
-                var settings = make('a', 'button-link ghost small icon-action');
-                settings.href = '/s/' + encodeURIComponent(stash.slug) + '#options';
-                settings.dataset.action = 'settings';
-                settings.innerHTML = GEAR_ICON;
-                settings.setAttribute('aria-label', 'Settings for ' + shown);
-                settings.title = 'Settings: name, expiry, tags, owner...';
-                actions.appendChild(settings);
-            }
         }
-        // Only stashes someone else made can be unfollowed: your own stay in your list
-        if (!stash.owned) {
-            var unfollow = make('button', 'ghost small danger-ghost', 'Unfollow');
-            unfollow.type = 'button';
-            unfollow.dataset.action = 'unfollow';
-            unfollow.setAttribute('aria-label', 'Unfollow ' + stash.slug);
-            unfollow.addEventListener('click', function () { unfollowStash(stash); });
-            actions.appendChild(unfollow);
-        }
+        var menu = U.menuButton(rowMenu(stash), 'More actions for ' + shown);
+        menu.dataset.action = 'menu';
+        actions.appendChild(menu);
         li.appendChild(actions);
         return li;
+    }
+
+    // Whether your clipboard can be saved into this stash: one you own or can edit
+    function canTakeClipboard(stash) {
+        return !stash.needsPassword && (stash.owned || stash.role === 'full');
+    }
+
+    // Saving here from this browser right now: it is the stash your clipboard goes to, and this browser has it on
+    function savingHere(stash) {
+        var C = window.StashlyClipboard;
+        return Boolean(C && stash.clipboardTarget && C.enabled());
+    }
+
+    // The line under the name of the stash your clipboard goes to. It says whether this browser is saving to it, because the
+    // stash is chosen once for the account but each browser turns saving on for itself.
+    function clipboardNote(stash) {
+        var C = window.StashlyClipboard;
+        if (!C || !clipboardAllowed || !stash.clipboardTarget || !canTakeClipboard(stash)) return null;
+        var text = savingHere(stash) ? 'Saving your clipboard here'
+            : !C.supported() ? 'Your clipboard is saved here · this browser cannot read it'
+            : 'Your clipboard is saved here · off in this browser';
+        var note = make('span', 'stash-note', text);
+        note.classList.toggle('on', savingHere(stash));
+        note.title = 'Text you copy is saved into this stash when you come back to Stashly. Each browser turns it on or off for itself, from this menu or the stash\'s Options.';
+        return note;
+    }
+
+    // Everything you can do with a stash besides opening it. Settings is only for a stash you own; Unfollow only for one
+    // someone else made (your own stay in your list).
+    function rowMenu(stash) {
+        var shown = stash.label || stash.slug;
+        var items = [];
+        if (stash.owned) {
+            items.push({ label: 'Settings', ariaLabel: 'Settings for ' + shown, onClick: function () { location.href = '/s/' + encodeURIComponent(stash.slug) + '#options'; } });
+        }
+        if (!stash.needsPassword) {
+            items.push({
+                label: stash.pinned ? 'Unpin from sidebar' : 'Pin to sidebar',
+                ariaLabel: (stash.pinned ? 'Unpin ' : 'Pin ') + shown + (stash.pinned ? ' from the sidebar' : ' to the sidebar'),
+                onClick: function () { pinStash(stash, !stash.pinned); },
+            });
+        }
+        if (clipboardAllowed && canTakeClipboard(stash)) {
+            items.push(savingHere(stash)
+                ? { label: 'Stop saving my clipboard here', onClick: function () { stopSavingClipboard(stash); } }
+                : { label: 'Save my clipboard here', onClick: function () { saveClipboardHere(stash); } });
+        }
+        if (!stash.owned) {
+            if (items.length) items.push(null);
+            items.push({ label: 'Unfollow', danger: true, ariaLabel: 'Unfollow ' + shown, onClick: function () { unfollowStash(stash); } });
+        }
+        return items;
     }
 
     function pinStash(stash, pinned) {
@@ -418,82 +472,48 @@
         if (window.StashlyAccountNav) window.StashlyAccountNav.refresh();
     }
 
-    // The "Copy clipboard to stash" card: pick the stash your copied text goes to, and turn it on for this device (see clipboard.js)
+    // ---- Save my clipboard here: a menu item on each stash you can add to (clipboard.js does the saving) ----
+
+    // Whether the admin allows it. The rows offer the item and show the note only then.
     function paintClipboard() {
         var C = window.StashlyClipboard;
         if (!C) return;
-        var button = $('clipboardToggle');
-        var error = $('clipboardError');
-        var pick = $('clipboardStash');
-        error.textContent = '';
         C.status().then(function (now) {
-            // Hidden when the admin turned it off
-            $('clipboardCard').classList.toggle('hidden', !now.allowed);
-            if (!now.allowed) return;
-            api('/api/me/stashes').then(function (res) {
-                var stashes = res.ok && res.body && res.body.stashes ? res.body.stashes : [];
-                pick.textContent = '';
-                var none = document.createElement('option');
-                none.value = '';
-                none.textContent = 'Choose a stash...';
-                pick.appendChild(none);
-                stashes.filter(function (stash) { return !stash.needsPassword && (stash.owned || stash.role === 'full'); }).forEach(function (stash) {
-                    var option = document.createElement('option');
-                    option.value = stash.slug;
-                    option.textContent = stash.label ? stash.label + ' (' + stash.slug + ')' : stash.slug;
-                    pick.appendChild(option);
-                });
-                pick.value = now.slug || '';
-                // A stash that is no longer in the list (deleted, or access ended) shows as none
-                if (pick.value !== (now.slug || '')) pick.value = '';
-                var link = $('clipboardOpen');
-                link.classList.toggle('hidden', !pick.value);
-                if (pick.value) link.href = '/s/' + encodeURIComponent(pick.value);
-            });
-            if (!C.supported()) {
-                button.disabled = true;
-                button.textContent = 'Not available in this browser';
-                error.textContent = 'This browser does not let Stashly read the clipboard. Chrome, Edge and Safari do, on a secure (https) page.';
-                return;
-            }
-            var on = C.enabled();
-            button.disabled = false;
-            button.textContent = on ? 'Turn off for this device' : 'Turn on for this device';
-            button.className = on ? 'ghost small' : 'primary small';
+            var before = clipboardAllowed;
+            clipboardAllowed = now.allowed;
+            if (before !== clipboardAllowed && lastStashes.length && !U.isMenuOpen()) renderList(lastStashes);
         });
     }
 
-    $('clipboardStash').addEventListener('change', function () {
+    // Makes this the stash your clipboard goes to and turns saving on in this browser. It runs from the menu click, which is
+    // when the browser may ask for permission to read the clipboard.
+    function saveClipboardHere(stash) {
         var C = window.StashlyClipboard;
-        var slug = $('clipboardStash').value;
-        // Turning it on needs a stash, so choosing none turns it off here
-        if (!slug && C.enabled()) C.turnOff();
-        C.setTarget(slug).then(function (result) {
-            if (result.error) $('clipboardError').textContent = result.error;
-            else toast(slug ? 'Your clipboard will be copied to that stash' : 'No stash chosen');
-            paintClipboard();
-        });
-    });
-
-    $('clipboardToggle').addEventListener('click', function () {
-        var C = window.StashlyClipboard;
-        if (!C) return;
-        if (C.enabled()) {
-            C.turnOff();
-            toast('Copying your clipboard to a stash is off on this device');
-            paintClipboard();
+        var name = stash.label || stash.slug;
+        if (!C.supported()) {
+            // This browser cannot read the clipboard, but it can still choose where your other browsers save it
+            C.setTarget(stash.slug).then(function (result) {
+                if (result.error) return toast(result.error, true);
+                toast('Your other browsers will save your clipboard to ' + name + '. This one cannot read the clipboard (Chrome, Edge and Safari can).');
+                return null;
+            });
             return;
         }
-        if (!$('clipboardStash').value) { $('clipboardError').textContent = 'Choose a stash first.'; return; }
-        $('clipboardToggle').disabled = true;
-        C.turnOn($('clipboardStash').value).then(function (result) {
-            paintClipboard();
-            if (result.error) { $('clipboardError').textContent = result.error; return; }
-            toast('Your clipboard will be copied to ' + (result.label || result.slug));
+        C.turnOn(stash.slug).then(function (result) {
+            if (result.error) return toast(result.error, true);
+            toast('Text you copy will be saved to ' + name + ' when you come back to Stashly (this browser)');
+            return null;
         });
-    });
+    }
 
-    window.addEventListener('stashly-clipboard', paintClipboard);
+    // Turns saving off in this browser. The stash stays the one your clipboard goes to, so your other browsers carry on.
+    function stopSavingClipboard(stash) {
+        window.StashlyClipboard.turnOff();
+        toast('Your clipboard is no longer saved to ' + (stash.label || stash.slug) + ' from this browser');
+    }
+
+    // Something changed (saving turned on or off, another stash chosen): the rows follow
+    window.addEventListener('stashly-clipboard', function () { paintClipboard(); loadList(); });
 
     function start(justSignedIn) {
         api('/api/me').then(function (res) {

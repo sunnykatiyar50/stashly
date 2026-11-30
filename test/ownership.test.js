@@ -249,7 +249,8 @@ test('the Owner tag is green, Unfollow is red, and the stash page calls an owned
     const account = (await request(ctx.app).get('/account.js').expect(200)).text;
     assert.match(account, /make\('span', 'chip owner-chip', 'Owner'\)/);
     assert.doesNotMatch(account, /'Yours'/);
-    assert.match(account, /make\('button', 'ghost small danger-ghost', 'Unfollow'\)/);
+    // Unfollow is red, in the row's "..." menu
+    assert.match(account, /label: 'Unfollow', danger: true/);
     const stashPage = (await request(ctx.app).get('/stash-account.js').expect(200)).text;
     assert.match(stashPage, /owned \? 'Owner' : following \? 'Following' : 'Follow'/);
     const css = (await request(ctx.app).get('/styles.css').expect(200)).text;
