@@ -28,6 +28,15 @@
         } catch (e) { /* not remembered */ }
     };
 
+    // A stash is gone (deleted or expired): drop it from the share page's suggestions
+    window.StashlyForget = function (slug) {
+        try {
+            var list = JSON.parse(localStorage.getItem('sl_recent_stashes') || '[]');
+            if (!Array.isArray(list)) return;
+            localStorage.setItem('sl_recent_stashes', JSON.stringify(list.filter(function (name) { return name !== slug; })));
+        } catch (e) { /* nothing to forget */ }
+    };
+
     // Called by the stash page once a stash has opened. Only the name is kept, never a password or content.
     window.StashlyRemember = function (slug) {
         try {

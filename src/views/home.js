@@ -271,6 +271,7 @@
         '# read the newest note\n' +
         'curl ' + location.origin + '/api/stashes/NAME/latest';
 
+    window.StashlyUtil.showFlash();
     loadConfig();
     suggest();
     openInput.focus();

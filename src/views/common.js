@@ -78,6 +78,20 @@
         return prefix + Math.floor(hours / 24) + ' d';
     }
 
+    // A short message for the next page: set before leaving, shown by that page's script (the tab's own storage, once)
+    var FLASH_KEY = 'sl_flash';
+    function flash(message) {
+        try { sessionStorage.setItem(FLASH_KEY, message); } catch (e) { /* the next page just shows nothing */ }
+    }
+    function showFlash() {
+        try {
+            var message = sessionStorage.getItem(FLASH_KEY);
+            if (!message) return;
+            sessionStorage.removeItem(FLASH_KEY);
+            toast(message);
+        } catch (e) { /* nothing to show */ }
+    }
+
     // Opens a <dialog> as a modal (or just shows it in a browser without showModal)
     function openDialog(dialog) {
         if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
@@ -193,6 +207,8 @@
         expiryText: expiryText,
         openDialog: openDialog,
         closeOnBackdrop: closeOnBackdrop,
+        flash: flash,
+        showFlash: showFlash,
         menuButton: menuButton,
         isMenuOpen: isMenuOpen,
     };

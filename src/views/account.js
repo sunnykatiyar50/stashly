@@ -528,6 +528,7 @@
             $('roleChip').textContent = me.role === 'admin' ? 'Admin' : 'User';
             refreshAdminNav();
             show('account');
+            U.showFlash();
             paintClipboard();
             loadList();
             startRefresh();
