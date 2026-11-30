@@ -36,6 +36,7 @@
     function setPinned() { return P.setPinned.apply(null, arguments); }
     function editFileTitle() { return P.editFileTitle.apply(null, arguments); }
     function editNote() { return P.editNote.apply(null, arguments); }
+    function editTitleInline() { return P.editTitleInline.apply(null, arguments); }
     function onItemDeleted() { return P.onItemDeleted.apply(null, arguments); }
     function removeItem() { return P.removeItem.apply(null, arguments); }
 
@@ -226,12 +227,29 @@
         return markdown && markdown.looks(text) ? 'markdown' : null;
     }
 
+    // The title above the clip. With full access it is a button: clicking it edits the title in place (a burn note cannot be
+    // edited at all). Without, it is plain text.
+    function paintTitle(item) {
+        var heading = $('detailTitle');
+        var shown = itemTitle(item);
+        heading.textContent = '';
+        if (role() !== 'full' || (item.kind === 'note' && item.burn)) { heading.textContent = shown; return; }
+        var edit = make('button', 'title-edit');
+        edit.type = 'button';
+        edit.title = 'Click to edit the title';
+        edit.setAttribute('aria-label', 'Edit the title: ' + shown);
+        edit.appendChild(make('span', 'title-edit-text', shown));
+        edit.appendChild(svg(P.iconFor('Edit')));
+        edit.addEventListener('click', function () { editTitleInline(item); });
+        heading.appendChild(edit);
+    }
+
     function renderDetail(item) {
         var actions = $('detailActions');
         var body = $('detailBody');
         actions.textContent = '';
         body.textContent = '';
-        $('detailTitle').textContent = itemTitle(item);
+        paintTitle(item);
         var when = new Date(item.createdAt).toLocaleString();
 
         if (item.kind === 'note' && item.burn) {

@@ -445,6 +445,14 @@ body.sidebar-collapsed .theme-switch .label { display: none; }
 .pane-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 14px; }
 .pane-title { min-width: 0; flex: 1 1 220px; display: flex; flex-direction: column; gap: 3px; }
 .pane-title h2 { font-size: 17px; overflow-wrap: anywhere; }
+/* The title above a clip is a button for someone who can edit it: click to change it in place */
+.title-edit { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: -2px -7px; padding: 1px 6px; background: none; border: 1px solid transparent; border-radius: 6px; color: inherit; font: inherit; text-align: left; cursor: text; }
+.title-edit-text { min-width: 0; overflow-wrap: anywhere; }
+.title-edit svg { width: 14px; height: 14px; flex: none; opacity: 0; color: var(--muted); }
+.title-edit:hover, .title-edit:focus-visible { border-color: var(--border); background: var(--surface-alt); }
+.title-edit:hover svg, .title-edit:focus-visible svg { opacity: 1; }
+@media (hover: none) { .title-edit svg { opacity: .6; } }
+.title-input { width: 100%; font: inherit; font-weight: 600; }
 .pane-title .muted { font-size: 13px; }
 .back-button { display: none; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }

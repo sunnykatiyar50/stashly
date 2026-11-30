@@ -16,7 +16,7 @@ Add `preview` (`true` in the body, or `?preview=1`) to a listing and notes longe
 | POST | `/api/stashes/:slug/unlock` | `{password}` sets the cookie |
 | POST | `/api/stashes/:slug/notes` | `{title?, text}` (or a plain-text body, which gets an automatic title) |
 | POST | `/api/stashes/:slug/files` | raw body, `X-File-Name` header, optional `X-Title` header (both URI-encoded) |
-| PUT | `/api/stashes/:slug/items/:id` | a note: `{title?, text}`; a file: `{title}` (empty goes back to the file name). Optional `baseEditedAt` (the item's `editedAt` you started from, `null` if never edited): if the item was edited since, nothing changes and the answer is `409 { error, conflict: true, item }` with the current item in full. Leave it out to skip the check (last write wins) |
+| PUT | `/api/stashes/:slug/items/:id` | a note: `{title?, text}`, or `{title}` alone to change only the title and keep the text (empty clears it); a file: `{title}` (empty goes back to the file name). Optional `baseEditedAt` (the item's `editedAt` you started from, `null` if never edited): if the item was edited since, nothing changes and the answer is `409 { error, conflict: true, item }` with the current item in full. Leave it out to skip the check (last write wins) |
 | PUT | `/api/stashes/:slug/content` | `{content: "all" \| "notes" \| "files"}` what the stash takes (full access only) |
 | PUT | `/api/stashes/:slug/file-types` | `{fileTypes: "safe" \| "no-programs" \| "any"}` which files the stash accepts (see File types in the configuration doc; full access only; a new stash starts on `safe`) |
 | GET | `/api/stashes/:slug/members` | the owner only: `{members: [{username, displayName, role, addedAt, disabled}], max: 20}`, the people the stash is shared with |
