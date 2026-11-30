@@ -163,7 +163,7 @@
     function rememberPins(slugs) {
         try { localStorage.setItem(PINS_KEY, JSON.stringify(slugs)); } catch (e) { /* not remembered */ }
     }
-    // The names to show for pinned stashes that have one besides their own (the Clipboard stash), by stash name
+    // The names to show for pinned stashes that have one besides their own, by stash name
     var LABELS_KEY = PINS_KEY + '_labels';
     function rememberedLabels() {
         try { return JSON.parse(localStorage.getItem(LABELS_KEY) || '{}') || {}; } catch (e) { return {}; }

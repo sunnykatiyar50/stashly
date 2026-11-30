@@ -12,10 +12,6 @@ class MemberController extends StashPart {
             res.status(403).json({ error: req.stash.owner_id ? 'Only the owner of this stash can share it with people.' : 'Only a stash made while signed in can be shared with people. This one has no owner.' });
             return false;
         }
-        if (this.model.isClipboardStash(req.stash.id)) {
-            res.status(403).json({ error: 'Your Clipboard stash is only for you.' });
-            return false;
-        }
         return true;
     }
 

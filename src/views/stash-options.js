@@ -409,18 +409,16 @@
         ['keep', 'danger', 'rename', 'content', 'filetypes', 'tags'].forEach(function (name) {
             document.querySelector('[data-option="' + name + '"]').classList.toggle('hidden', !manage);
         });
-        // The Clipboard stash has no name to change and is always called Clipboard; any other stash of yours can have a display name
-        var clipboard = Boolean(state.stash && state.stash.clipboard);
-        if (clipboard) document.querySelector('[data-option="rename"]').classList.add('hidden');
-        document.querySelector('[data-option="displayname"]').classList.toggle('hidden', !(manage && state.stash.owned && !clipboard));
+        // Any stash of yours can have a display name
+        document.querySelector('[data-option="displayname"]').classList.toggle('hidden', !(manage && state.stash.owned));
         $('displayNameInput').value = (state.stash && state.stash.label) || '';
         $('displayNameSave').disabled = true;
         $('displayNameError').textContent = '';
         paintExpiryRow();
         // Only the owner can pass the stash on (the server checks it too)
         document.querySelector('[data-option="owner"]').classList.toggle('hidden', !(manage && state.stash.owned));
-        // Sharing with named people: the owner's, and not for the Clipboard stash
-        var canShare = Boolean(manage && state.stash.owned && !(state.stash && state.stash.clipboard));
+        // Sharing with named people: the owner's
+        var canShare = Boolean(manage && state.stash.owned);
         document.querySelector('[data-option="people"]').classList.toggle('hidden', !canShare);
         if (canShare) P.loadPeople();
         // So can the Private switch: it only means something for a stash that has an owner
@@ -446,6 +444,7 @@
             state.sessionOptions.forEach(function (option) { var el = make('option', null, option.label); el.value = option.key; change.appendChild(el); });
         }
         $('autoCopyInput').checked = state.autoCopy;
+        paintClipToStash();
         var ready = notificationsReady();
         var denied = ready && Notification.permission === 'denied';
         $('notifyInput').checked = state.notify;
@@ -690,12 +689,60 @@
 
     closeOnBackdrop(optionsDialog);
 
-    $('autoCopyInput').addEventListener('change', function (event) {
-        state.autoCopy = event.target.checked;
-        setTabFlag('autocopy', state.autoCopy);
-        if (!state.autoCopy) state.pendingCopy = null;
-        toast(state.autoCopy ? 'New notes from other devices will be copied' : 'Auto-copy is off');
+    // "Copy from stash to clipboard": new notes from other devices go to this device's clipboard (this tab only)
+    function setAutoCopy(on) {
+        state.autoCopy = on;
+        setTabFlag('autocopy', on);
+        if (!on) state.pendingCopy = null;
+        $('autoCopyInput').checked = on;
+        toast(on ? 'New notes from other devices will be copied to your clipboard' : 'Copy from stash to clipboard is off');
+    }
+
+    $('autoCopyInput').addEventListener('change', function (event) { setAutoCopy(event.target.checked); });
+
+    // "Copy clipboard to stash": what you copy is added to this stash when you come back to Stashly (this browser). Turning it
+    // on makes this the stash your clipboard goes to (one per person); the account page shows and changes the choice too.
+    function paintClipToStash() {
+        var C = window.StashlyClipboard;
+        var rows = document.querySelectorAll('[data-clip-row]');
+        if (!C || !rows.length) return;
+        C.status().then(function (now) {
+            var show = now.signedIn && now.allowed && role() === 'full';
+            Array.prototype.forEach.call(rows, function (row) { row.classList.toggle('hidden', !show); });
+            if (!show) return;
+            var input = $('clipToStashInput');
+            input.disabled = !C.supported();
+            input.checked = C.enabled() && now.slug === slug;
+            var elsewhere = C.enabled() && now.slug && now.slug !== slug;
+            $('clipToStashHint').textContent = !C.supported() ? 'This browser cannot read the clipboard. Chrome, Edge and Safari can, on a secure (https) page.'
+                : elsewhere ? 'On for ' + (now.label || now.slug) + ' now. Turn it on here to move it to this stash.'
+                : 'Text you copy goes into this stash.';
+        });
+    }
+
+    function setClipToStash(on) {
+        var C = window.StashlyClipboard;
+        if (!C) return Promise.resolve();
+        if (!on) {
+            C.turnOff();
+            toast('Copy clipboard to stash is off on this device');
+            return Promise.resolve();
+        }
+        return C.turnOn(slug).then(function (result) {
+            if (result.error) toast(result.error, true);
+            else toast('Your clipboard will be copied to ' + ((state.stash && state.stash.label) || slug));
+        });
+    }
+
+    $('clipToStashInput').addEventListener('change', function (event) {
+        var input = event.target;
+        input.disabled = true;
+        setClipToStash(input.checked).then(function () { paintClipToStash(); });
     });
+    window.addEventListener('stashly-clipboard', paintClipToStash);
+
+    P.setAutoCopy = setAutoCopy;
+    P.setClipToStash = setClipToStash;
 
     $('notifyInput').addEventListener('change', function (event) {
         var box = event.target;

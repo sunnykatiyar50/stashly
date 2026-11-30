@@ -65,7 +65,7 @@ function createUserRoutes({ controller, config }) {
     router.put('/me/email', c.requireUser, passwordLimiter, c.setEmail);
     router.get('/me/users/suggest', c.requireUser, suggestLimiter, c.suggestUsers);
     router.get('/me/clipboard', c.requireUser, c.clipboardStash);
-    router.post('/me/clipboard', c.requireUser, followLimiter, c.makeClipboardStash);
+    router.put('/me/clipboard', c.requireUser, followLimiter, c.setClipboardStash);
     router.post('/me/clipboard/notes', c.requireUser, c.saveClipboardNote);
     router.get('/me/stashes', c.requireUser, c.listStashes);
     router.post('/me/stashes', c.requireUser, followLimiter, missLimiter, c.follow);

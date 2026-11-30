@@ -745,11 +745,6 @@ class StashModel {
         return row ? row.text : null;
     }
 
-    // Whether this is some user's Clipboard stash (its name is only a key, and it cannot be renamed or relabelled)
-    isClipboardStash(id) {
-        return Boolean(this.db.prepare('SELECT 1 AS yes FROM users WHERE clipboard_stash_id = ?').get(id));
-    }
-
     setLabel(id, label) {
         this.db.prepare('UPDATE stashes SET label = ? WHERE id = ?').run(label, id);
         return this.getStashById(id);

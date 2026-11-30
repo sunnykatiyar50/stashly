@@ -17,80 +17,74 @@ async function setup(overrides = {}) {
         await agent.post('/api/auth/login').send({ username, password: PASSWORD }).expect(200);
         return agent;
     };
-    return { ...ctx, olive: await signIn('olive'), sam: await signIn('sam') };
+    return { ...ctx, root, olive: await signIn('olive'), sam: await signIn('sam') };
 }
 
-test('a user has no Clipboard stash until they ask, and asking makes one private stash they own', async () => {
-    const ctx = await setup({ allowNoExpiry: true, ttlOptions: require('../src/config').loadConfig({ ALLOW_NO_EXPIRY: 'true' }).ttlOptions });
-    assert.deepEqual((await ctx.olive.get('/api/me/clipboard').expect(200)).body, { slug: null, label: null });
+// ---- choosing the stash copied text goes to ----
 
-    const made = await ctx.olive.post('/api/me/clipboard').expect(201);
-    assert.equal(made.body.created, true);
-    // The name is only a random key; the stash is called "Clipboard" wherever it is shown
-    assert.match(made.body.slug, /^[a-z2-7]{12}$/);
-    assert.doesNotMatch(made.body.slug, /clipboard/);
-    assert.equal(made.body.label, 'Clipboard');
+const choose = (agent, slug) => agent.put('/api/me/clipboard').send({ slug });
+const stashOf = (agent, slug, password = 'stash password one') => agent.post('/api/stashes').send({ slug, password });
 
-    const stash = (await ctx.olive.get(`/api/stashes/${made.body.slug}`).expect(200)).body;
-    assert.equal(stash.label, 'Clipboard');
-    assert.equal(stash.private, true);
-    assert.equal(stash.owned, true);
-    assert.equal(stash.hasPassword, false);
-    assert.equal(stash.expiresAt, null, 'it does not expire when the server allows that');
-    assert.deepEqual((await ctx.olive.get('/api/me/clipboard').expect(200)).body, { slug: made.body.slug, label: 'Clipboard' });
-
-    // The owner can add text to it; nobody else can even see it is there
-    await ctx.olive.post(`/api/stashes/${made.body.slug}/notes`).send({ text: 'copied text' }).expect(201);
-    await ctx.sam.get(`/api/stashes/${made.body.slug}`).expect(404);
-    await request(ctx.app).get(`/api/stashes/${made.body.slug}`).expect(404);
-    const listed = (await ctx.olive.get('/api/me/stashes').expect(200)).body.stashes.find(s => s.slug === made.body.slug);
-    assert.ok(listed && listed.owned);
-    assert.equal(listed.label, 'Clipboard');
-    // It cannot be renamed: its name is only a key
-    await ctx.olive.post(`/api/stashes/${made.body.slug}/rename`).send({ slug: 'my-own-new-name' }).expect(403);
-    // An ordinary stash has no label
-    await ctx.olive.post('/api/stashes').send({ slug: 'an-ordinary-stash', password: 'stash password one' }).expect(201);
-    assert.equal((await ctx.olive.get('/api/stashes/an-ordinary-stash').expect(200)).body.label, null);
-});
-
-test('asking again returns the same stash, and each user gets their own', async () => {
+test('nobody has a stash chosen until they pick one; any stash they own can be picked, and it stays an ordinary stash', async () => {
     const ctx = await setup();
-    const first = (await ctx.olive.post('/api/me/clipboard').expect(201)).body;
-    const again = await ctx.olive.post('/api/me/clipboard').expect(200);
-    assert.deepEqual(again.body, { slug: first.slug, label: 'Clipboard', created: false });
-    const sams = (await ctx.sam.post('/api/me/clipboard').expect(201)).body;
-    assert.notEqual(sams.slug, first.slug);
-    await ctx.sam.get(`/api/stashes/${first.slug}`).expect(404);
+    assert.deepEqual((await ctx.olive.get('/api/me/clipboard').expect(200)).body, { enabled: true, slug: null, label: null });
+    await stashOf(ctx.olive, 'olives-clip-one').expect(201);
+    const picked = await choose(ctx.olive, 'olives-clip-one').expect(200);
+    assert.deepEqual(picked.body, { enabled: true, slug: 'olives-clip-one', label: null });
+    assert.deepEqual((await ctx.olive.get('/api/me/clipboard').expect(200)).body, picked.body);
+    // The stash page and the dashboard say it is the target; nothing else about the stash changes
+    const view = (await ctx.olive.get('/api/stashes/olives-clip-one').expect(200)).body;
+    assert.equal(view.clipboardTarget, true);
+    assert.equal(view.label, null);
+    const listed = (await ctx.olive.get('/api/me/stashes').expect(200)).body.stashes.find(s => s.slug === 'olives-clip-one');
+    assert.equal(listed.clipboardTarget, true);
+    // It can be renamed and given a display name like any other
+    await ctx.olive.post('/api/stashes/olives-clip-one/rename').send({ slug: 'olives-clip-two' }).expect(200);
+    await ctx.olive.put('/api/stashes/olives-clip-two/display-name').send({ name: 'Clips' }).expect(200);
+    assert.equal((await ctx.olive.get('/api/me/clipboard').expect(200)).body.label, 'Clips');
+    // Picking none clears it
+    assert.deepEqual((await choose(ctx.olive, null).expect(200)).body, { enabled: true, slug: null, label: null });
 });
 
-test('only a signed-in user has one', async () => {
+test('each person has their own choice, and nobody can pick a stash they cannot add to', async () => {
+    const ctx = await setup();
+    await stashOf(ctx.olive, 'olives-clip-three').expect(201);
+    await choose(ctx.olive, 'olives-clip-three').expect(200);
+    // Sam has not opened it: it is not one of his stashes
+    await choose(ctx.sam, 'olives-clip-three').expect(404);
+    await choose(ctx.sam, 'no-such-stash-here').expect(404);
+    await choose(ctx.sam, 42).expect(404);
+    assert.deepEqual((await ctx.sam.get('/api/me/clipboard').expect(200)).body, { enabled: true, slug: null, label: null });
+});
+
+test('only a signed-in user can read or change it', async () => {
     const ctx = await setup();
     await request(ctx.app).get('/api/me/clipboard').expect(401);
-    await request(ctx.app).post('/api/me/clipboard').expect(401);
+    await request(ctx.app).put('/api/me/clipboard').send({ slug: 'x' }).expect(401);
 });
 
-test('if the stash is deleted or expires, the next request makes a new one', async () => {
+test('if the chosen stash is deleted, nothing is chosen any more', async () => {
     const ctx = await setup();
-    const first = (await ctx.olive.post('/api/me/clipboard').expect(201)).body;
-    await ctx.olive.delete(`/api/stashes/${first.slug}`).expect(200);
-    assert.deepEqual((await ctx.olive.get('/api/me/clipboard').expect(200)).body, { slug: null, label: null });
-    const second = (await ctx.olive.post('/api/me/clipboard').expect(201)).body;
-    assert.notEqual(second.slug, first.slug);
+    await stashOf(ctx.olive, 'olives-clip-four').expect(201);
+    await choose(ctx.olive, 'olives-clip-four').expect(200);
+    await ctx.olive.delete('/api/stashes/olives-clip-four').expect(200);
+    assert.deepEqual((await ctx.olive.get('/api/me/clipboard').expect(200)).body, { enabled: true, slug: null, label: null });
+    await save(ctx.olive, 'text').expect(409);
 });
 
-test('when the server does not allow stashes that never expire it lasts as long as the longest choice', async () => {
+test('the admin can turn it off for everyone', async () => {
     const ctx = await setup();
-    const made = (await ctx.olive.post('/api/me/clipboard').expect(201)).body;
-    const stash = (await ctx.olive.get(`/api/stashes/${made.slug}`).expect(200)).body;
-    assert.ok(stash.expiresAt, 'it has an end');
-    const longest = Math.max(...ctx.config.ttlOptions.filter(o => o.ms).map(o => o.ms));
-    assert.equal(new Date(stash.expiresAt) - ctx.clock.time, longest);
-});
-
-test('it is refused when this user may not create stashes', async () => {
-    const ctx = await setup({ requireAdminToCreate: true });
-    const refused = await ctx.olive.post('/api/me/clipboard').expect(403);
-    assert.match(refused.body.error, /does not let you create/);
+    await stashOf(ctx.olive, 'olives-clip-five').expect(201);
+    await choose(ctx.olive, 'olives-clip-five').expect(200);
+    const field = (await ctx.root.get('/api/admin/settings').expect(200)).body.fields.find(f => f.key === 'allowClipboardCapture');
+    assert.equal(field.type, 'bool');
+    assert.equal(field.value, true);
+    await ctx.root.put('/api/admin/settings').send({ values: { allowClipboardCapture: false } }).expect(200);
+    assert.equal((await ctx.olive.get('/api/me/clipboard').expect(200)).body.enabled, false);
+    await choose(ctx.olive, 'olives-clip-five').expect(403);
+    await save(ctx.olive, 'text').expect(403);
+    await ctx.root.put('/api/admin/settings').send({ values: { allowClipboardCapture: true } }).expect(200);
+    await save(ctx.olive, 'text').expect(201);
 });
 
 test('an older database gets the pointer column, empty for every user', () => {
@@ -154,7 +148,7 @@ test('the owner can give a stash a display name that need not be unique; the sta
     const view = (await ctx.olive.get('/api/stashes/olives-stash-one').expect(200)).body;
     assert.equal(view.label, 'Work notes');
     assert.equal(view.slug, 'olives-stash-one');
-    assert.equal(view.clipboard, false);
+    assert.equal(view.clipboardTarget, false);
     const listed = (await ctx.olive.get('/api/me/stashes').expect(200)).body.stashes.find(s => s.slug === 'olives-stash-one');
     assert.equal(listed.label, 'Work notes');
 
@@ -171,7 +165,7 @@ test('the owner can give a stash a display name that need not be unique; the sta
     await set(ctx.olive, 'olives-stash-one', 42).expect(400);
 });
 
-test('only the owner can set a display name; a guest stash and the Clipboard stash cannot have one', async () => {
+test('only the owner can set a display name; a guest stash has none', async () => {
     const ctx = await setup();
     await ctx.olive.post('/api/stashes').send({ slug: 'olives-stash-two' }).expect(201);
     // Someone who is not the owner, signed in or not
@@ -181,11 +175,6 @@ test('only the owner can set a display name; a guest stash and the Clipboard sta
     await request(ctx.app).post('/api/stashes').send({ slug: 'a-guest-stash-one' }).expect(201);
     const guest = await request(ctx.app).put('/api/stashes/a-guest-stash-one/display-name').send({ name: 'Nope' }).expect(403);
     assert.match(guest.body.error, /no owner/);
-    // The Clipboard stash is always Clipboard
-    const clip = (await ctx.olive.post('/api/me/clipboard').expect(201)).body;
-    await ctx.olive.put(`/api/stashes/${clip.slug}/display-name`).send({ name: 'Secrets' }).expect(403);
-    assert.equal((await ctx.olive.get(`/api/stashes/${clip.slug}`).expect(200)).body.clipboard, true);
-    assert.equal((await ctx.olive.get('/api/me/stashes').expect(200)).body.stashes.find(s => s.slug === clip.slug).clipboard, true);
 });
 
 test('a stash with a display name can still be renamed (its name, the key), and keeps the display name', async () => {
@@ -198,15 +187,18 @@ test('a stash with a display name can still be renamed (its name, the key), and 
 
 // ---- saving copied text ----
 
+const chosen = async agent => { await stashOf(agent, 'olives-clip-main').expect(201); await choose(agent, 'olives-clip-main').expect(200); };
+
+
 const save = (agent, text, device) => agent.post('/api/me/clipboard/notes').send({ text, device });
 const noteList = async (agent, slug) => (await agent.get(`/api/stashes/${slug}`).expect(200)).body.items;
 
-test('saving copied text makes the Clipboard stash when there is none, and tags the note with the device', async () => {
+test('saving copied text adds a note to the chosen stash, tagged with the device', async () => {
     const ctx = await setup();
+    await chosen(ctx.olive);
     const first = await save(ctx.olive, 'first copy', 'Chrome Windows').expect(201);
     assert.equal(first.body.saved, true);
-    // The stash was made by saving, and it is the same one the account then has
-    assert.deepEqual((await ctx.olive.get('/api/me/clipboard').expect(200)).body, { slug: first.body.slug, label: 'Clipboard' });
+    assert.equal(first.body.slug, 'olives-clip-main');
     const items = await noteList(ctx.olive, first.body.slug);
     assert.equal(items.length, 1);
     assert.equal(items[0].text, 'first copy');
@@ -218,6 +210,7 @@ test('saving copied text makes the Clipboard stash when there is none, and tags 
 
 test('text that repeats the newest note is skipped, however many devices send it; older text is saved again', async () => {
     const ctx = await setup();
+    await chosen(ctx.olive);
     const a = await save(ctx.olive, 'same text', 'Chrome Windows').expect(201);
     const dup = await save(ctx.olive, 'same text', 'Safari iOS').expect(200);
     assert.deepEqual(dup.body, { saved: false, duplicate: true, slug: a.body.slug });
@@ -229,6 +222,7 @@ test('text that repeats the newest note is skipped, however many devices send it
 
 test('the device name is tidied into a tag, and a name with nothing usable just leaves the note untagged', async () => {
     const ctx = await setup();
+    await chosen(ctx.olive);
     const one = await save(ctx.olive, 'one', '  Chrome / Windows 11!! ').expect(201);
     await save(ctx.olive, 'two', '???').expect(201);
     await save(ctx.olive, 'three').expect(201);
@@ -243,6 +237,7 @@ test('the device name is tidied into a tag, and a name with nothing usable just 
 
 test('saving needs a sign-in, some text, and text within the note size', async () => {
     const ctx = await setup({ maxNoteBytes: 100 });
+    await chosen(ctx.olive);
     await request(ctx.app).post('/api/me/clipboard/notes').send({ text: 'hi' }).expect(401);
     await save(ctx.olive, '   ').expect(400);
     await save(ctx.olive, 42).expect(400);
@@ -250,18 +245,36 @@ test('saving needs a sign-in, some text, and text within the note size', async (
     await save(ctx.olive, 'x'.repeat(100)).expect(201);
 });
 
-test('each user saves to their own Clipboard stash, which nobody else can open', async () => {
+test('each user saves to their own chosen stash', async () => {
     const ctx = await setup();
-    const olive = await save(ctx.olive, 'olive secret', 'Chrome Windows').expect(201);
-    const sam = await save(ctx.sam, 'olive secret', 'Chrome Windows').expect(201);
-    assert.notEqual(olive.body.slug, sam.body.slug);
-    await ctx.sam.get(`/api/stashes/${olive.body.slug}`).expect(404);
+    await chosen(ctx.olive);
+    await stashOf(ctx.sam, 'sams-clip-main').expect(201);
+    await choose(ctx.sam, 'sams-clip-main').expect(200);
+    const olive = await save(ctx.olive, 'olive text', 'Chrome Windows').expect(201);
+    const sam = await save(ctx.sam, 'sam text', 'Chrome Windows').expect(201);
+    assert.equal(olive.body.slug, 'olives-clip-main');
+    assert.equal(sam.body.slug, 'sams-clip-main');
+    assert.deepEqual((await noteList(ctx.olive, 'olives-clip-main')).map(i => i.text), ['olive text']);
 });
 
-test('a new Clipboard stash is made again if the old one is gone', async () => {
+test('saving before a stash is chosen says so', async () => {
     const ctx = await setup();
-    const first = await save(ctx.olive, 'before').expect(201);
-    await ctx.olive.delete(`/api/stashes/${first.body.slug}`).expect(200);
-    const second = await save(ctx.olive, 'before').expect(201);
-    assert.notEqual(second.body.slug, first.body.slug);
+    const refused = await save(ctx.olive, 'no place for it').expect(409);
+    assert.equal(refused.body.needsStash, true);
+});
+
+// ---- what the pages call the two directions ----
+
+test('the pages name the two directions "Copy from stash to clipboard" and "Copy clipboard to stash", in Options and the phone menu', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const read = name => fs.readFileSync(path.join(__dirname, '..', 'src', 'views', name), 'utf8');
+    const stash = read('stash.html');
+    assert.match(stash, /id="autoCopyInput" \/> Copy from stash to clipboard/);
+    assert.match(stash, /id="clipToStashInput" \/> Copy clipboard to stash/);
+    assert.match(read('account.html'), /Copy clipboard to stash<\/h2>/);
+    const more = read('stash-more.js');
+    assert.ok(more.includes("'Copy from stash to clipboard'") && more.includes("'Copy clipboard to stash'"));
+    // No page talks about a "Clipboard stash" any more
+    for (const name of ['account.html', 'account.js', 'stash-core.js', 'stash-options.js', 'clipboard.js']) assert.doesNotMatch(read(name), /Clipboard stash/, name);
 });

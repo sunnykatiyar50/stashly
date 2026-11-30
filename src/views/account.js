@@ -154,12 +154,12 @@
         var li = make('li', 'stash-row card' + (stash.needsPassword ? ' stale' : ''));
         li.dataset.slug = stash.slug;
 
-        // A stash with a label (your Clipboard stash) is shown by it: its own name is only a random key
+        // A stash with a display name is shown by it (its own name stays small beside it)
         var shown = stash.label || stash.slug;
         var id = make('div', 'stash-id');
         id.appendChild(make('span', stash.label ? 'follow-name' : 'mono follow-name', shown));
-        // A display name covers the name people open the stash by, so that is shown small beside it (never for the Clipboard stash)
-        if (stash.label && !stash.clipboard) id.appendChild(make('span', 'mono muted follow-key', stash.slug));
+        // A display name covers the name people open the stash by, so that is shown small beside it
+        if (stash.label) id.appendChild(make('span', 'mono muted follow-key', stash.slug));
         if (stash.needsPassword) {
             id.appendChild(make('span', 'chip warn', 'Needs the password'));
         } else {
@@ -379,50 +379,82 @@
         if (window.StashlyAccountNav) window.StashlyAccountNav.refresh();
     }
 
-    // The Clipboard stash card: save what you copy to a private stash of your own, on this device (see clipboard.js)
+    // The "Copy clipboard to stash" card: pick the stash your copied text goes to, and turn it on for this device (see clipboard.js)
     function paintClipboard() {
         var C = window.StashlyClipboard;
         if (!C) return;
         var button = $('clipboardToggle');
         var error = $('clipboardError');
+        var pick = $('clipboardStash');
         error.textContent = '';
-        $('clipboardCard').classList.remove('hidden');
-        if (!C.supported()) {
-            button.disabled = true;
-            button.textContent = 'Not available in this browser';
-            error.textContent = 'This browser does not let Stashly read the clipboard. Chrome, Edge and Safari do, on a secure (https) page.';
-            return;
-        }
-        var on = C.enabled();
-        button.disabled = false;
-        button.textContent = on ? 'Turn off for this device' : 'Turn on for this device';
-        button.className = on ? 'ghost small' : 'primary small';
-        // The link to the stash itself shows whenever the account has one, on or off
-        api('/api/me/clipboard').then(function (res) {
-            var link = $('clipboardOpen');
-            var slug = res.ok && res.body && res.body.slug;
-            link.classList.toggle('hidden', !slug);
-            if (slug) link.href = '/s/' + encodeURIComponent(slug);
+        C.status().then(function (now) {
+            // Hidden when the admin turned it off
+            $('clipboardCard').classList.toggle('hidden', !now.allowed);
+            if (!now.allowed) return;
+            api('/api/me/stashes').then(function (res) {
+                var stashes = res.ok && res.body && res.body.stashes ? res.body.stashes : [];
+                pick.textContent = '';
+                var none = document.createElement('option');
+                none.value = '';
+                none.textContent = 'Choose a stash...';
+                pick.appendChild(none);
+                stashes.filter(function (stash) { return !stash.needsPassword && (stash.owned || stash.role === 'full'); }).forEach(function (stash) {
+                    var option = document.createElement('option');
+                    option.value = stash.slug;
+                    option.textContent = stash.label ? stash.label + ' (' + stash.slug + ')' : stash.slug;
+                    pick.appendChild(option);
+                });
+                pick.value = now.slug || '';
+                // A stash that is no longer in the list (deleted, or access ended) shows as none
+                if (pick.value !== (now.slug || '')) pick.value = '';
+                var link = $('clipboardOpen');
+                link.classList.toggle('hidden', !pick.value);
+                if (pick.value) link.href = '/s/' + encodeURIComponent(pick.value);
+            });
+            if (!C.supported()) {
+                button.disabled = true;
+                button.textContent = 'Not available in this browser';
+                error.textContent = 'This browser does not let Stashly read the clipboard. Chrome, Edge and Safari do, on a secure (https) page.';
+                return;
+            }
+            var on = C.enabled();
+            button.disabled = false;
+            button.textContent = on ? 'Turn off for this device' : 'Turn on for this device';
+            button.className = on ? 'ghost small' : 'primary small';
         });
     }
+
+    $('clipboardStash').addEventListener('change', function () {
+        var C = window.StashlyClipboard;
+        var slug = $('clipboardStash').value;
+        // Turning it on needs a stash, so choosing none turns it off here
+        if (!slug && C.enabled()) C.turnOff();
+        C.setTarget(slug).then(function (result) {
+            if (result.error) $('clipboardError').textContent = result.error;
+            else toast(slug ? 'Your clipboard will be copied to that stash' : 'No stash chosen');
+            paintClipboard();
+        });
+    });
 
     $('clipboardToggle').addEventListener('click', function () {
         var C = window.StashlyClipboard;
         if (!C) return;
         if (C.enabled()) {
-            C.disable();
-            toast('Saving your clipboard is off on this device');
+            C.turnOff();
+            toast('Copying your clipboard to a stash is off on this device');
             paintClipboard();
             return;
         }
+        if (!$('clipboardStash').value) { $('clipboardError').textContent = 'Choose a stash first.'; return; }
         $('clipboardToggle').disabled = true;
-        C.enable().then(function (result) {
+        C.turnOn($('clipboardStash').value).then(function (result) {
             paintClipboard();
             if (result.error) { $('clipboardError').textContent = result.error; return; }
-            toast('Saving your clipboard to your Clipboard stash');
-            loadList();
+            toast('Your clipboard will be copied to ' + (result.label || result.slug));
         });
     });
+
+    window.addEventListener('stashly-clipboard', paintClipboard);
 
     function start(justSignedIn) {
         api('/api/me').then(function (res) {

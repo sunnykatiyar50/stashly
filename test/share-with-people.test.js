@@ -153,14 +153,11 @@ test('only an existing active account can be added, never yourself, and a role h
     await ctx.olive.put(`${base}/members`).send({ role: 'full' }).expect(400);
 });
 
-test('a stash with no owner and a Clipboard stash cannot be shared', async () => {
+test('a stash with no owner cannot be shared', async () => {
     const ctx = await setup();
     await request(ctx.app).post('/api/stashes').send({ slug: 'a-guest-stash-name' }).expect(201);
     const guest = await share(ctx.olive, '/api/stashes/a-guest-stash-name', 'sam').expect(403);
     assert.match(guest.body.error, /no owner/);
-    const clip = (await ctx.olive.post('/api/me/clipboard').expect(201)).body;
-    const refused = await share(ctx.olive, `/api/stashes/${clip.slug}`, 'sam').expect(403);
-    assert.match(refused.body.error, /only for you/);
 });
 
 test('a stash can be shared with at most 20 people', async () => {
