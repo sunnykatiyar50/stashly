@@ -523,7 +523,7 @@ class UserController {
         return (row.member_role || grantRole(row, row)) === 'full';
     }
 
-    // The stash the user chose for "Copy clipboard to stash", or null: none chosen, it is gone or expired, or they can no
+    // The stash the user chose for "Save my clipboard here", or null: none chosen, it is gone or expired, or they can no
     // longer add to it
     clipboardTarget(userId) {
         const chosen = this.users.getClipboardStash(userId);

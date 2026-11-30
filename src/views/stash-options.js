@@ -689,19 +689,19 @@
 
     closeOnBackdrop(optionsDialog);
 
-    // "Copy from stash to clipboard": new notes from other devices go to this device's clipboard (this tab only)
+    // "Auto-copy new notes": new notes from other devices go to this device's clipboard (this tab only)
     function setAutoCopy(on) {
         state.autoCopy = on;
         setTabFlag('autocopy', on);
         if (!on) state.pendingCopy = null;
         $('autoCopyInput').checked = on;
-        toast(on ? 'New notes from other devices will be copied to your clipboard' : 'Copy from stash to clipboard is off');
+        toast(on ? 'New notes from other devices will be copied to your clipboard' : 'Auto-copy new notes is off');
     }
 
     $('autoCopyInput').addEventListener('change', function (event) { setAutoCopy(event.target.checked); });
 
-    // "Copy clipboard to stash": what you copy is added to this stash when you come back to Stashly (this browser). Turning it
-    // on makes this the stash your clipboard goes to (one per person); the account page shows and changes the choice too.
+    // "Save my clipboard here": what you copy is added to this stash when you come back to Stashly (this browser). Turning it
+    // on makes this the stash your clipboard goes to (one per person); My stashes shows and changes the choice too.
     function paintClipToStash() {
         var C = window.StashlyClipboard;
         var rows = document.querySelectorAll('[data-clip-row]');
@@ -715,8 +715,8 @@
             input.checked = C.enabled() && now.slug === slug;
             var elsewhere = C.enabled() && now.slug && now.slug !== slug;
             $('clipToStashHint').textContent = !C.supported() ? 'This browser cannot read the clipboard. Chrome, Edge and Safari can, on a secure (https) page.'
-                : elsewhere ? 'On for ' + (now.label || now.slug) + ' now. Turn it on here to move it to this stash.'
-                : 'Text you copy goes into this stash.';
+                : elsewhere ? 'Saving to ' + (now.label || now.slug) + ' now. Turn it on here to save to this stash instead.'
+                : 'Text you copy is saved into this stash.';
         });
     }
 
@@ -725,12 +725,12 @@
         if (!C) return Promise.resolve();
         if (!on) {
             C.turnOff();
-            toast('Copy clipboard to stash is off on this device');
+            toast('Your clipboard is no longer saved here on this device');
             return Promise.resolve();
         }
         return C.turnOn(slug).then(function (result) {
             if (result.error) toast(result.error, true);
-            else toast('Your clipboard will be copied to ' + ((state.stash && state.stash.label) || slug));
+            else toast('Text you copy will be saved to ' + ((state.stash && state.stash.label) || slug));
         });
     }
 

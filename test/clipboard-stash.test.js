@@ -265,16 +265,22 @@ test('saving before a stash is chosen says so', async () => {
 
 // ---- what the pages call the two directions ----
 
-test('the pages name the two directions "Copy from stash to clipboard" and "Copy clipboard to stash", in Options and the phone menu', () => {
+test('the pages name the two directions "Auto-copy new notes" and "Save my clipboard here", in Options, the phone menu and My stashes', () => {
     const fs = require('node:fs');
     const path = require('node:path');
     const read = name => fs.readFileSync(path.join(__dirname, '..', 'src', 'views', name), 'utf8');
     const stash = read('stash.html');
-    assert.match(stash, /id="autoCopyInput" \/> Copy from stash to clipboard/);
-    assert.match(stash, /id="clipToStashInput" \/> Copy clipboard to stash/);
-    assert.match(read('account.html'), /Copy clipboard to stash<\/h2>/);
+    assert.match(stash, /id="autoCopyInput" \/> Auto-copy new notes/);
+    assert.match(stash, /id="clipToStashInput" \/> Save my clipboard here/);
     const more = read('stash-more.js');
-    assert.ok(more.includes("'Copy from stash to clipboard'") && more.includes("'Copy clipboard to stash'"));
+    assert.ok(more.includes("'Auto-copy new notes'") && more.includes("'Save my clipboard here'"));
+    // My stashes offers the same switch in each stash's menu; there is no separate card for it
+    assert.ok(read('account.js').includes("{ label: 'Save my clipboard here', onClick: function () { saveClipboardHere(stash); } }"));
+    assert.doesNotMatch(read('account.html'), /clipboardCard/);
+    // The old mirror-image names are gone from the pages
+    for (const name of ['stash.html', 'stash-more.js', 'stash-options.js', 'clipboard.js', 'account.js', 'account.html']) {
+        assert.doesNotMatch(read(name), /Copy from stash to clipboard|Copy clipboard to stash/, name);
+    }
     // No page talks about a "Clipboard stash" any more
     for (const name of ['account.html', 'account.js', 'stash-core.js', 'stash-options.js', 'clipboard.js']) assert.doesNotMatch(read(name), /Clipboard stash/, name);
 });

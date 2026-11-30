@@ -20,21 +20,75 @@ test('the page has four lists by what you can do, with counts, and the empty mes
     assert.deepEqual([...order].sort((a, b) => a - b), order);
 });
 
-test('stashes are listed by what you can do; the row has Open, a pin, the settings gear (owned) or Unfollow (followed)', async () => {
+test('stashes are listed by what you can do; the name opens the stash, and Settings, Pin and Unfollow are in its "..." menu', async () => {
     const js = await page(makeApp({ adminPassword: 'admin-pass-123' }), '/account.js');
     assert.match(js, /fillGroup\('owned', stashes\.filter\(function \(stash\) \{ return stash\.owned; \}\)\)/);
     assert.match(js, /fillGroup\('edit', [^\n]*stash\.role === 'full'/);
     assert.match(js, /fillGroup\('view', [^\n]*stash\.role === 'view'/);
     assert.match(js, /fillGroup\('locked', [^\n]*stash\.needsPassword/);
     assert.match(js, /\$\(name \+ 'Group'\)\.classList\.toggle\('hidden', stashes\.length === 0\)/);
-    // The gear opens the stash on its Options, and only for a stash you own
-    assert.match(js, /if \(stash\.owned\) \{\s*var settings = make\('a', 'button-link ghost small icon-action'\);\s*settings\.href = '\/s\/' \+ encodeURIComponent\(stash\.slug\) \+ '#options';/);
-    assert.match(js, /settings\.setAttribute\('aria-label', 'Settings for ' \+ shown\)/);
-    // The green Owner tag stays; Unfollow only for stashes someone else made
+    // The name is the link that opens the stash (no separate Open button); a stash that needs the password is not a link
+    assert.match(js, /var open = make\('a', nameClass \+ ' row-link', shown\);\s*open\.href = '\/s\/' \+ encodeURIComponent\(stash\.slug\);/);
+    assert.doesNotMatch(js, /'Open'\)/);
+    // Settings opens the stash on its Options, only for a stash you own
+    assert.match(js, /if \(stash\.owned\) \{\s*items\.push\(\{ label: 'Settings', ariaLabel: 'Settings for ' \+ shown, onClick: function \(\) \{ location\.href = '\/s\/' \+ encodeURIComponent\(stash\.slug\) \+ '#options'; \} \}\);/);
+    // The green Owner tag stays; Unfollow (red) only for stashes someone else made, after a divider
     assert.match(js, /if \(stash\.owned\) id\.appendChild\(make\('span', 'chip owner-chip', 'Owner'\)\)/);
-    assert.match(js, /if \(!stash\.owned\) \{\s*var unfollow = make\('button', 'ghost small danger-ghost', 'Unfollow'\)/);
-    // A pin is an icon button that says which way it is set
-    assert.match(js, /pin\.setAttribute\('aria-pressed', String\(Boolean\(stash\.pinned\)\)\)/);
+    assert.match(js, /if \(!stash\.owned\) \{\s*if \(items\.length\) items\.push\(null\);\s*items\.push\(\{ label: 'Unfollow', danger: true/);
+    // Pinning says which way it will go, and a pinned stash wears a Pinned tag
+    assert.match(js, /U\.menuButton\(rowMenu\(stash\), 'More actions for ' \+ shown\)/);
+    assert.match(js, /label: stash\.pinned \? 'Unpin from sidebar' : 'Pin to sidebar'/);
+    assert.match(js, /if \(stash\.pinned\) \{\s*var pinned = make\('span', 'chip pinned-chip'\);/);
+    assert.doesNotMatch(js, /pin-button|GEAR_ICON/);
+    // The name's click area covers the row, with the menu above it
+    const css = await page(makeApp(), '/styles.css');
+    assert.match(css, /\.row-link::after \{ content: ""; position: absolute; inset: 0;/);
+    assert.match(css, /\.stash-row \.row-actions \{ position: relative; z-index: 1; \}/);
+});
+
+test('"Save my clipboard here" is a menu item on each stash, like the switch in its Options, and the row says where it saves', async () => {
+    const ctx = makeApp({ adminPassword: 'admin-pass-123' });
+    const js = await page(ctx, '/account.js');
+    // Offered only when the admin allows the feature, and only for a stash you can add to
+    assert.match(js, /if \(clipboardAllowed && canTakeClipboard\(stash\)\) \{/);
+    assert.match(js, /return !stash\.needsPassword && \(stash\.owned \|\| stash\.role === 'full'\);/);
+    // One switch per stash for this browser: on makes it the stash and turns saving on; off turns this browser off only
+    assert.match(js, /\{ label: 'Stop saving my clipboard here', onClick: function \(\) \{ stopSavingClipboard\(stash\); \} \}/);
+    assert.match(js, /\{ label: 'Save my clipboard here', onClick: function \(\) \{ saveClipboardHere\(stash\); \} \}/);
+    assert.match(js, /C\.turnOn\(stash\.slug\)/);
+    assert.match(js, /function stopSavingClipboard\(stash\) \{\s*window\.StashlyClipboard\.turnOff\(\);/);
+    // A browser that cannot read the clipboard can still choose where the others save it
+    assert.match(js, /if \(!C\.supported\(\)\) \{[\s\S]*?C\.setTarget\(stash\.slug\)/);
+    // The stash it saves to says so under its name, and whether this browser is saving
+    assert.match(js, /var text = savingHere\(stash\) \? 'Saving your clipboard here'/);
+    assert.match(js, /: 'Your clipboard is saved here · off in this browser';/);
+    assert.match(js, /window\.addEventListener\('stashly-clipboard', function \(\) \{ paintClipboard\(\); loadList\(\); \}\)/);
+    // The list is left alone while a menu is open, so the rows do not move under it
+    assert.match(js, /if \(U\.isMenuOpen\(\)\) return Promise\.resolve\(\);/);
+
+    // No separate card on the page any more
+    const html = await page(ctx, '/account');
+    assert.doesNotMatch(html, /clipboardCard|clipboardToggle|clipboardStash/);
+    const css = await page(ctx, '/styles.css');
+    assert.match(css, /\.stash-note \{ flex: 0 0 100%;/);
+    assert.match(css, /\.stash-note\.on \{ color: var\(--success\);/);
+});
+
+test('a signed-in user sees which of their stashes is the clipboard default in the list', async () => {
+    const ctx = makeApp({ adminPassword: 'admin-pass-123' });
+    const admin = request.agent(ctx.app);
+    await admin.post('/api/auth/login').send({ username: 'admin', password: 'admin-pass-123' }).expect(200);
+    await admin.post('/api/stashes').send({ slug: 'first-clipboard-stash' }).expect(201);
+    await admin.post('/api/stashes').send({ slug: 'second-clipboard-stash' }).expect(201);
+    const flags = async () => Object.fromEntries((await admin.get('/api/me/stashes').expect(200)).body.stashes.map(s => [s.slug, s.clipboardTarget]));
+    assert.deepEqual(await flags(), { 'first-clipboard-stash': false, 'second-clipboard-stash': false });
+    await admin.put('/api/me/clipboard').send({ slug: 'second-clipboard-stash' }).expect(200);
+    assert.deepEqual(await flags(), { 'first-clipboard-stash': false, 'second-clipboard-stash': true });
+    // Choosing another moves it; choosing none clears it
+    await admin.put('/api/me/clipboard').send({ slug: 'first-clipboard-stash' }).expect(200);
+    assert.deepEqual(await flags(), { 'first-clipboard-stash': true, 'second-clipboard-stash': false });
+    await admin.put('/api/me/clipboard').send({ slug: null }).expect(200);
+    assert.deepEqual(await flags(), { 'first-clipboard-stash': false, 'second-clipboard-stash': false });
 });
 
 test('the rows are one wide compact line, and two lines on a phone', async () => {
