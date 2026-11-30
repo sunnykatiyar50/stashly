@@ -544,6 +544,23 @@ audio.detail-media { max-height: none; }
 .stat-label { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
 .stat-value { font-size: 24px; font-weight: 700; }
 .stat-sub { color: var(--muted); font-size: 12.5px; }
+/* The tiles on My stashes and on the admin Stashes page: each has its own colour, tinted over the card, with a round icon */
+.user-stats { margin-bottom: 14px; }
+.user-stat { --tone: var(--blue); position: relative; padding-left: 62px; min-height: 84px; justify-content: center; border-color: color-mix(in srgb, var(--tone) 28%, var(--border)); background: linear-gradient(135deg, color-mix(in srgb, var(--tone) 14%, var(--surface)), color-mix(in srgb, var(--tone) 4%, var(--surface))); }
+.user-stat[data-tone="blue"] { --tone: #2563eb; }
+.user-stat[data-tone="violet"] { --tone: #7c3aed; }
+.user-stat[data-tone="green"] { --tone: #059669; }
+.user-stat[data-tone="amber"] { --tone: #d97706; }
+.user-stat .stat-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--tone); color: #fff; box-shadow: 0 4px 10px color-mix(in srgb, var(--tone) 35%, transparent); }
+.user-stat .stat-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.user-stat .stat-label { color: var(--tone); }
+.user-stat .stat-value { font-size: 26px; line-height: 1.1; }
+.user-stat .stat-sub a { color: var(--tone); }
+.user-stat .meter > span { background: var(--tone); }
+.user-stat .meter > span.full { background: var(--danger); }
+.user-stat.lit .stat-value { color: var(--tone); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .user-stat .stat-label { filter: brightness(1.25); } }
+:root[data-theme="dark"] .user-stat .stat-label { filter: brightness(1.25); }
 .meter { display: block; height: 6px; border-radius: 3px; background: var(--code-bg); overflow: hidden; }
 .meter > span { display: block; height: 100%; width: 0; background: var(--blue); }
 .meter > span.full { background: var(--danger); }
