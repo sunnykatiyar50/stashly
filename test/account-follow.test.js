@@ -684,3 +684,19 @@ test('a live stream opened through a follow is ended when the grant stops matchi
     // Without a follow or cookie there is no stream at all
     await request(ctx.app).get('/api/stashes/locked-stash/events').expect(401);
 });
+
+test('My stashes shows four coloured tiles worked out from the list: yours, items, new, and expiring within a day', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const read = name => fs.readFileSync(path.join(__dirname, '..', 'src', 'views', name), 'utf8');
+    const html = read('account.html');
+    assert.match(html, /id="userStats"/);
+    for (const tone of ['blue', 'violet', 'green', 'amber']) assert.ok(html.includes(`data-tone="${tone}"`), tone);
+    assert.ok(html.includes('Created by You</span>'));
+    for (const id of ['uStashes', 'uItems', 'uNew', 'uExpiring']) assert.ok(html.includes(`id="${id}"`) && html.includes(`id="${id}Sub"`), id);
+    const js = read('account.js');
+    assert.ok(js.includes('renderStats(stashes)'));
+    // Stashes that need the password again are left out of the sums: nothing about them is known
+    assert.ok(js.includes('!stash.needsPassword'));
+    assert.match(read('styles.css'), /\.user-stat\[data-tone="amber"\]/);
+});

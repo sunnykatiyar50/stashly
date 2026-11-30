@@ -114,6 +114,34 @@
                 </div>
             </header>
 
+            <!-- Your numbers at a glance, worked out from the list below (account.js) -->
+            <div class="stats user-stats hidden" id="userStats" aria-label="Your stashes at a glance">
+                <div class="stat card user-stat" data-tone="blue">
+                    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg></span>
+                    <span class="stat-label">Created by You</span>
+                    <span class="stat-value" id="uStashes">0</span>
+                    <span class="stat-sub" id="uStashesSub"></span>
+                </div>
+                <div class="stat card user-stat" data-tone="violet">
+                    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></span>
+                    <span class="stat-label">Items</span>
+                    <span class="stat-value" id="uItems">0</span>
+                    <span class="stat-sub" id="uItemsSub"></span>
+                </div>
+                <div class="stat card user-stat" data-tone="green">
+                    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9.5l-5 4.6 1.4 6.9L12 17.6 6.6 21l1.4-6.9-5-4.6 6.6-.9z"/></svg></span>
+                    <span class="stat-label">New for you</span>
+                    <span class="stat-value" id="uNew">0</span>
+                    <span class="stat-sub" id="uNewSub"></span>
+                </div>
+                <div class="stat card user-stat" data-tone="amber">
+                    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></span>
+                    <span class="stat-label">Expiring soon</span>
+                    <span class="stat-value" id="uExpiring">0</span>
+                    <span class="stat-sub" id="uExpiringSub"></span>
+                </div>
+            </div>
+
             <!-- Copy clipboard to stash: save what you copy to a stash you choose (clipboard.js, account.js) -->
             <section id="clipboardCard" class="card clipboard-card hidden" aria-labelledby="clipboardTitle">
                 <h2 id="clipboardTitle" class="group-title">Copy clipboard to stash</h2>
@@ -132,8 +160,8 @@
             <!-- Four lists, by what you can do: the stashes you own, the ones you can edit, the read-only ones, and the ones that
                  need the password again (account.js) -->
             <section id="ownedGroup" class="stash-group hidden" aria-labelledby="ownedTitle">
-                <h2 id="ownedTitle" class="group-title">Your stashes <span id="ownedCount" class="group-count"></span></h2>
-                <ul id="ownedList" class="follow-list" aria-label="Your stashes"></ul>
+                <h2 id="ownedTitle" class="group-title">Created by You <span id="ownedCount" class="group-count"></span></h2>
+                <ul id="ownedList" class="follow-list" aria-label="Created by You"></ul>
             </section>
             <section id="editGroup" class="stash-group hidden" aria-labelledby="editTitle">
                 <h2 id="editTitle" class="group-title">Can edit <span id="editCount" class="group-count"></span></h2>

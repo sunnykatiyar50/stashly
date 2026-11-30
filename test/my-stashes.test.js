@@ -9,7 +9,7 @@ const page = async (ctx, url) => (await request(ctx.app).get(url).expect(200)).t
 
 test('the page has four lists by what you can do, with counts, and the empty message for none', async () => {
     const html = await page(makeApp({ adminPassword: 'admin-pass-123' }), '/account');
-    assert.match(html, /<section id="ownedGroup" class="stash-group hidden"[^>]*>\s*<h2 id="ownedTitle" class="group-title">Your stashes <span id="ownedCount"/);
+    assert.match(html, /<section id="ownedGroup" class="stash-group hidden"[^>]*>\s*<h2 id="ownedTitle" class="group-title">Created by You <span id="ownedCount"/);
     assert.match(html, /<ul id="ownedList" class="follow-list"/);
     assert.match(html, /<section id="editGroup" class="stash-group hidden"[^>]*>\s*<h2 id="editTitle" class="group-title">Can edit <span id="editCount"/);
     assert.match(html, /<section id="viewGroup" class="stash-group hidden"[^>]*>\s*<h2 id="viewTitle" class="group-title">Read only <span id="viewCount"/);

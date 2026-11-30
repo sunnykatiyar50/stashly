@@ -115,7 +115,46 @@
         fillGroup('view', stashes.filter(function (stash) { return !stash.owned && !stash.needsPassword && stash.role === 'view'; }));
         fillGroup('locked', stashes.filter(function (stash) { return !stash.owned && stash.needsPassword; }));
         $('followEmpty').classList.toggle('hidden', stashes.length > 0);
+        renderStats(stashes);
         if (focused) restoreFocus(focused);
+    }
+
+    // The four tiles above the lists, worked out from the same list: what you own, what is in the stashes you can open, what
+    // is new since you last looked, and what ends within a day.
+    var DAY = 24 * 60 * 60 * 1000;
+
+    function renderStats(stashes) {
+        var panel = $('userStats');
+        panel.classList.toggle('hidden', stashes.length === 0);
+        if (!stashes.length) return;
+        var open = stashes.filter(function (stash) { return !stash.needsPassword; });
+        var owned = stashes.filter(function (stash) { return stash.owned; }).length;
+        var items = 0, files = 0, fresh = 0, freshIn = 0, soon = [];
+        open.forEach(function (stash) {
+            items += stash.items || 0;
+            files += stash.files || 0;
+            if (stash.newItems) { fresh += stash.newItems; freshIn++; }
+            if (stash.expiresAt) {
+                var left = new Date(stash.expiresAt).getTime() - Date.now();
+                if (left > 0 && left <= DAY) soon.push(stash);
+            }
+        });
+        var shared = stashes.length - owned;
+        $('uStashes').textContent = owned;
+        $('uStashesSub').textContent = shared ? shared + ' more you follow or share' : 'No shared ones yet';
+        $('uItems').textContent = items;
+        $('uItemsSub').textContent = files + (files === 1 ? ' file' : ' files') + ' in ' + open.length + (open.length === 1 ? ' stash' : ' stashes');
+        $('uNew').textContent = fresh;
+        $('uNewSub').textContent = fresh ? 'in ' + freshIn + (freshIn === 1 ? ' stash' : ' stashes') : 'Nothing new';
+        $('uExpiring').textContent = soon.length;
+        if (soon.length) {
+            soon.sort(function (a, b) { return new Date(a.expiresAt) - new Date(b.expiresAt); });
+            $('uExpiringSub').textContent = 'next: ' + (soon[0].label || soon[0].slug) + ', ' + U.expiryText(soon[0].expiresAt, { prefix: 'in ' });
+        } else {
+            $('uExpiringSub').textContent = 'None in the next day';
+        }
+        panel.querySelector('[data-tone="green"]').classList.toggle('lit', fresh > 0);
+        panel.querySelector('[data-tone="amber"]').classList.toggle('lit', soon.length > 0);
     }
 
     // Which row and which of its controls has the focus, if it is in the list: { slug, action }
