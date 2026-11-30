@@ -700,3 +700,11 @@ test('My stashes shows four coloured tiles worked out from the list: yours, item
     assert.ok(js.includes('!stash.needsPassword'));
     assert.match(read('styles.css'), /\.user-stat\[data-tone="amber"\]/);
 });
+
+test('the admin Stashes page uses the same coloured tiles', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 'admin.html'), 'utf8');
+    for (const tone of ['blue', 'violet', 'green', 'amber']) assert.ok(html.includes(`class="stat card user-stat" data-tone="${tone}"`), tone);
+    for (const id of ['statStashes', 'statUsers', 'statItems', 'statBytes', 'statMeter']) assert.ok(html.includes(`id="${id}"`), id);
+});
