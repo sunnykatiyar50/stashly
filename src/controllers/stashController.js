@@ -886,12 +886,16 @@ class StashController {
         if (row.kind === 'note' && row.burn) return res.status(400).json({ error: 'A burn-after-reading note cannot be edited.' });
         if (this.editConflict(req, res, row)) return;
         if (row.kind === 'file') return this.editFileTitle(req, res, row);
-        const raw = req.body && req.body.text;
+        // Without `text` only the title changes and the note keeps its text (the title in the page is edited by clicking it)
+        const titleOnly = Boolean(req.body) && req.body.text === undefined;
+        if (titleOnly && req.body.title === undefined) return res.status(400).json({ error: 'Send the title, the text, or both.', field: 'title' });
+        const raw = titleOnly ? row.text : req.body && req.body.text;
         if (typeof raw !== 'string' || !raw.trim()) return res.status(400).json({ error: 'A note cannot be empty.', field: 'text' });
         const title = parseTitle(req.body.title);
         if (title.error) return res.status(400).json({ error: title.error, field: 'title' });
         const text = raw.replace(/\r\n/g, '\n');
-        if (Buffer.byteLength(text) > this.config.maxNoteBytes) {
+        // A note already stored is kept as it is, even if the size limit was lowered since
+        if (!titleOnly && Buffer.byteLength(text) > this.config.maxNoteBytes) {
             return res.status(413).json({ error: `A note can be at most ${Math.round(this.config.maxNoteBytes / 1024)} KB.`, field: 'text' });
         }
         const updated = this.model.updateNote(stash.id, id, { text, title: title.value }, this.now());

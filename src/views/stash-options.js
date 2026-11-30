@@ -26,6 +26,7 @@
     function updateExpiry() { return P.updateExpiry.apply(null, arguments); }
     function load() { return P.load.apply(null, arguments); }
     function gone() { return P.gone.apply(null, arguments); }
+    function closeStream() { return P.closeStream.apply(null, arguments); }
     function locked() { return P.locked.apply(null, arguments); }
     function setTabFlag() { return P.setTabFlag.apply(null, arguments); }
     function notificationsReady() { return P.notificationsReady.apply(null, arguments); }
@@ -294,11 +295,13 @@
         event.preventDefault();
         if ($('deleteStashName').value.trim().toLowerCase() !== P.shownName().toLowerCase()) return;
         $('deleteStashConfirm').disabled = true;
+        // Taken now: the live "stash gone" event can reach this page before the answer does, and clears what it knows
+        var name = P.shownName();
         api(base, { method: 'DELETE' }).then(function (res) {
             if (res.ok) {
                 closeDeleteForm();
                 $('optionsDialog').close();
-                gone();
+                leaveDeleted(name);
             } else if (res.status === 401) {
                 $('optionsDialog').close();
                 locked();
@@ -308,6 +311,28 @@
             }
         }).catch(function () { $('deleteStashConfirm').disabled = false; toast('Could not reach the server.', true); });
     });
+
+    // The stash is deleted: this page has nothing left to show, and its address would only say "does not exist". Go to My stashes
+    // when someone is signed in (that is where their stashes are), else home, and say what happened there. replace(), so Back does
+    // not return to the dead stash. Called right after the Options dialog was closed.
+    function leaveDeleted(name) {
+        closeStream();
+        if (window.StashlyLast) window.StashlyLast.clear(slug);
+        if (window.StashlyForget) window.StashlyForget(slug);
+        if (window.StashlyUtil) window.StashlyUtil.flash('Deleted "' + name + '"');
+        var target = P.signedIn && P.signedIn() ? '/account' : '/';
+        var left = false;
+        function go() {
+            if (left) return;
+            left = true;
+            location.replace(target);
+        }
+        // Closing the dialog steps the history back over the entry it added (back.js), and that step would cancel a
+        // navigation made at the same moment, leaving this page on the deleted stash. So leave once the step has happened.
+        window.addEventListener('popstate', go, { once: true });
+        // ...or soon anyway, if no step comes
+        setTimeout(go, 800);
+    }
 
     // The button's hint and the Options text say when this browser is signed out
     function updateSessionInfo() {

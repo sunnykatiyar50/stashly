@@ -129,6 +129,81 @@
         title.select();
     }
 
+    // Click the title above a clip to change it right there. Enter (or leaving the field) saves, Escape goes back. Only the title is
+    // sent: a note keeps its text and a file keeps its content. An empty title goes back to the first words of the note, or to
+    // the file's name.
+    function editTitleInline(item) {
+        // Another edit of this clip is open already (its form has a title field of its own)
+        if (state.editingId === item.id) return;
+        var heading = $('detailTitle');
+        state.editingId = item.id;
+        var baseEditedAt = item.editedAt || null;
+        var input = make('input', 'title-input');
+        input.type = 'text';
+        input.maxLength = 150;
+        input.value = item.hasTitle ? item.title : '';
+        input.placeholder = item.kind === 'file' ? item.fileName : 'Title (optional)';
+        input.setAttribute('aria-label', item.kind === 'file' ? 'Title (empty uses the file name)' : 'Title (empty uses the first words)');
+        var error = make('small', 'field-error');
+        error.setAttribute('role', 'alert');
+        heading.textContent = '';
+        heading.appendChild(input);
+        heading.appendChild(error);
+        input.focus();
+        input.select();
+
+        var finished = false;
+        function leave() {
+            if (finished) return;
+            finished = true;
+            state.editingId = null;
+            var latest = findItem(item.id);
+            // (when another clip is open by now, there is nothing to draw back)
+            if (latest && state.selectedId === item.id) renderDetail(latest);
+        }
+        function save() {
+            if (finished) return;
+            var wanted = input.value;
+            // Nothing changed: just go back
+            if (wanted.trim() === (item.hasTitle ? item.title : '')) { leave(); return; }
+            finished = true;
+            input.disabled = true;
+            api(base + '/items/' + item.id, { method: 'PUT', body: { title: wanted, baseEditedAt: baseEditedAt } }).then(function (res) {
+                if (res.ok) {
+                    state.editingId = null;
+                    onItemUpdated(res.body); // draws the pane again with the new title
+                    toast('Title saved');
+                    return;
+                }
+                state.editingId = null;
+                if (res.status === 401) { locked(); return; }
+                if (res.status === 409 && res.body && res.body.conflict) {
+                    // Someone else changed it meanwhile: show theirs, and the person can click the title again
+                    if (findItem(item.id)) onItemUpdated(res.body.item);
+                    toast('Someone else changed this just now. Showing their version: click the title to try again.', true);
+                    return;
+                }
+                finished = false;
+                input.disabled = false;
+                state.editingId = item.id;
+                error.textContent = res.status === 404 ? 'That clip is gone.' : (res.body && res.body.error) || 'Could not save.';
+                input.focus();
+            }).catch(function () {
+                finished = false;
+                input.disabled = false;
+                state.editingId = item.id;
+                error.textContent = 'Could not reach the server.';
+                input.focus();
+            });
+        }
+        input.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') { event.preventDefault(); save(); }
+            else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); leave(); }
+        });
+        // Clicking elsewhere saves, like pressing Enter
+        input.addEventListener('blur', function () { setTimeout(save, 0); });
+    }
+
     // Edit a note in place: the title and text become fields, Save sends them, Cancel goes back
     function editNote(item) {
         state.editingId = item.id;
@@ -331,6 +406,7 @@
     P.setPinned = setPinned;
     P.editFileTitle = editFileTitle;
     P.editNote = editNote;
+    P.editTitleInline = editTitleInline;
     P.onItemDeleted = onItemDeleted;
     P.removeItem = removeItem;
     P.setExpanded = setExpanded;

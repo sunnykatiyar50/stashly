@@ -311,6 +311,9 @@
         state.stash = null;
         // It no longer exists, so the installed app should not keep trying to open it
         if (window.StashlyLast) window.StashlyLast.clear(slug);
+        if (window.StashlyForget) window.StashlyForget(slug);
+        // Someone signed in goes back to their own list from here
+        $('goneMyStashes').classList.toggle('hidden', !(P.signedIn && P.signedIn()));
         show('gone');
     }
 
