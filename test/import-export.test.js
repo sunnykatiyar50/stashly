@@ -182,3 +182,21 @@ test('the docs describe the import, the export and the two new calls', () => {
     const api = read('docs', 'api.md');
     assert.ok(api.includes('/api/stashes/:slug/import') && api.includes('/api/stashes/:slug/export/clipper'));
 });
+
+test('each folder can become its own new stash: for signed-in people who may make stashes, never expiring when the server allows, with a random ending on the name', () => {
+    const html = read('src', 'views', 'stash.html');
+    for (const id of ['importModeRow', 'importStashFields', 'importStashPassword']) assert.match(html, new RegExp(`id="${id}"`), id);
+    assert.ok(html.includes('value="stashes"') && html.includes('Each folder in its own new stash'));
+    const js = read('src', 'views', 'stash-import.js');
+    // signed in only, and only when the server says this person may make stashes
+    assert.ok(js.includes("P.signedIn() && res.body.canCreate"));
+    assert.ok(js.includes("if (!P.signedIn()) {"));
+    // never expiring, when "Never" is a choice on this server; the usual time otherwise
+    assert.ok(js.includes("if (neverAllowed()) body.ttl = 'never';"));
+    assert.ok(js.includes("option.key === 'never'"));
+    // the name: the folder, then random letters (it is the only lock without a password); checked before anything is made
+    assert.ok(js.includes('crypto.getRandomValues') && js.includes('function nameProblem'));
+    // a failure for one folder does not stop the rest, except when no more stashes can be made
+    assert.ok(js.includes('res.status === 403 || res.status === 503'));
+    assert.doesNotMatch(js, /innerHTML/);
+});
