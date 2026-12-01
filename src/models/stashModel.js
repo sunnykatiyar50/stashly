@@ -370,6 +370,25 @@ class StashModel {
         return this.getItem(stashId, Number(result.lastInsertRowid));
     }
 
+    // Adds many notes at once (an import), all or none. Each row is { text, title, tags, pinned, createdAt }, given oldest first:
+    // each goes on top of the last, so the newest ends up on top. Keeps the time the clip was made. Returns how many were added.
+    importNotes(stashId, rows) {
+        const insert = this.db.prepare(
+            `INSERT INTO items (stash_id, kind, title, text, created_at, pinned, sort_order, tags)
+             VALUES (?, 'note', ?, ?, ?, ?, ?, ?)`
+        );
+        this.db.exec('BEGIN');
+        try {
+            let order = this.nextOrder(stashId);
+            for (const row of rows) insert.run(stashId, row.title, row.text, row.createdAt, row.pinned ? 1 : 0, order++, row.tags.length ? JSON.stringify(row.tags) : null);
+            this.db.exec('COMMIT');
+        } catch (err) {
+            this.db.exec('ROLLBACK');
+            throw err;
+        }
+        return rows.length;
+    }
+
     // Deletes notes whose own expiry has passed. Returns { id, slug } for each, so pages can be told.
     purgeExpiredItems(now = new Date()) {
         const rows = this.db

@@ -300,9 +300,24 @@ _How long a stash lives, and what it is set up to hold._
 - It applies to everyone who can add, drop-box links and the API too; the page hides what cannot be added, and the server refuses it (403) before reading an upload.
 - What is already in the stash stays.
 
-### 💾 Export
+## 📥 Import and export
 
-- `GET /api/stashes/NAME/export` (or `stashly export NAME`, there is no button in the page yet) downloads the whole stash as `NAME.zip` for full and read-only access (a drop-box link cannot read, so it cannot export).
+_Bring clips in from another app, or take them out._
+
+### 📥 Import from a file
+
+- **Options > Import / Export > Choose a file** reads a **Clipper for Android** backup (`.json`), or Stashly's own simple format. **Download a sample file** shows that format, so clips from any other app can be moved in by writing them in it. Whoever has full access can import, into a stash that takes notes.
+- Each Clipper folder is a tick box, so some can be left out (**Select all** and **Select none** help with a long list). **Make folders into tags** turns each folder into a tag on its clips: a folder called "Work notes" becomes `work-notes`.
+- Clips keep the date they were made and whether they were pinned. Empty clips, and ones bigger than a note can be on this server, are left out and counted.
+- A lone carriage return in a clip (some Android apps write one) becomes a normal line break. A tag from the file is made to fit: lower case, `-` for other characters, 24 characters, 8 per clip.
+- **Stash size:** when the stash keeps only the last N clips, a popup says how many older ones the import would delete and offers to raise it to the next size that holds everything (or keep everything), or to import anyway. Only the owner can raise it. The server's own limit on clips in a stash (1000 by default) can not be raised from here: when a file has more, the newest that fit are imported and the popup says so.
+- A big file is read in the page and sent in pieces, with a progress bar. An empty stash also has an **Or import clips from a file** link.
+- The simple format is a JSON object with an `items` list (or just a list). Each item needs `text`; `title`, `folder`, `tags`, `pinned` and `createdAt` (a date, or milliseconds since 1970) are optional.
+
+### 📤 Export
+
+- **Clipper backup (.json)** (or `GET /api/stashes/NAME/export/clipper`) writes the notes in the format Clipper for Android reads. Each tag is a folder; a clip goes in the folder of its first tag, and a clip with no tag in a folder named after the stash. Files and burn-after-reading notes are left out. A backup made here can be imported again, and the folders come back as tags.
+- **Everything (.zip)** (or `GET /api/stashes/NAME/export`, or `stashly export NAME`) downloads the whole stash as `NAME.zip` for full and read-only access (a drop-box link cannot read, so it cannot export).
 - The zip holds `stash.json` (the stash and a list of its items, each with its id, kind, title, dates, pin and the path of its entry), `notes/<id>-<title>.txt` for every note and `files/<id>-<file name>` for every file, exactly as uploaded (image thumbnails are not exported: they are only small copies of images the zip holds in full).
 - **Burn-after-reading notes are never exported**, because reading one uses it up; `stash.json` only says that one was skipped.
 - Secret notes are exported.

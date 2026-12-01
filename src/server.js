@@ -136,6 +136,8 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
         if (/\/files(\/\d+\/thumb)?$/.test(req.path)) return next();
         // ...and so is a piece of a resumable upload, whatever Content-Type it claims
         if (req.method === 'PATCH' && /\/uploads\/[^/]+$/.test(req.path)) return next();
+        // ...and an import brings many clips at once, so its route reads its own, bigger body
+        if (req.method === 'POST' && /^\/stashes\/[^/]+\/import$/.test(req.path)) return next();
         express.json({ limit: `${Math.ceil((config.maxNoteBytes * 2) / 1024) + 4}kb` })(req, res, next);
     });
 

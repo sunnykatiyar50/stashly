@@ -437,6 +437,10 @@
         ['keep', 'danger', 'rename', 'content', 'filetypes', 'tags'].forEach(function (name) {
             document.querySelector('[data-option="' + name + '"]').classList.toggle('hidden', !manage);
         });
+        // Import: anyone with full access, when the stash takes notes. Export: anyone who can read it.
+        document.querySelector('[data-option="import"]').classList.toggle('hidden', !(full && stashContent() !== 'files'));
+        document.querySelector('[data-option="export"]').classList.toggle('hidden', !(full || role() === 'view'));
+        if (P.paintImportExport) P.paintImportExport();
         // Any stash of yours can have a display name
         document.querySelector('[data-option="displayname"]').classList.toggle('hidden', !(manage && state.stash.owned));
         $('displayNameInput').value = (state.stash && state.stash.label) || '';
@@ -853,6 +857,8 @@
     P.leaveStash = leaveStash;
     P.closePasswordForm = closePasswordForm;
     P.renderOptions = renderOptions;
+    P.KEEP_CHOICES = KEEP_CHOICES;
+    P.openOptions = openOptions;
     P.updateOptionSections = updateOptionSections;
     P.selectOptionGroup = selectGroup;
     P.restoreContentChoice = restoreContentChoice;

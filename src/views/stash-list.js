@@ -356,6 +356,14 @@
         empty.textContent = filtersActive()
             ? 'No clips match your search or filters.'
             : 'Nothing here yet. Add a note or drop a file.';
+        // An empty stash can be filled from a file (a Clipper backup, say), for whoever may add clips
+        if (n === 0 && !filtersActive() && P.role() === 'full' && P.stashContent() !== 'files' && P.openOptions) {
+            var importLink = make('button', 'link-button', 'Or import clips from a file');
+            importLink.type = 'button';
+            importLink.addEventListener('click', function () { P.openOptions('import'); });
+            empty.appendChild(document.createElement('br'));
+            empty.appendChild(importLink);
+        }
         $('filterToggle').classList.toggle('active', Boolean(state.filters.startDate || state.filters.endDate));
         updateMore();
         // Every change to the list passes here: clips that left it are dropped from the ticked ones

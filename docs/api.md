@@ -47,6 +47,8 @@ Everything the web page does goes through this API, so scripts can do it too. Se
 | POST | `/api/stashes/:slug/extend` | extend the stash (full access; for a stash with an owner, the owner only: `403` for anyone else, an admin included). No body restarts the timer for the stash's own length; `{ ttl }` (one of the keys in `/api/config` `ttlOptions`, `never` when allowed) sets a new length counted from now and must end later than it ends now (`409` otherwise, `400` for an unknown key or a stash that never expires). Answers `{ expiresAt, canExtend, extendChoices }`; the stash listing carries `canExtend` and `extendChoices` (`key`, `label`, `ms`, `restart`, `never`) for someone who may |
 | DELETE | `/api/stashes/:slug` | delete the stash |
 | GET | `/api/stashes/:slug/export` | the whole stash as `<slug>.zip` (full and read-only access; burn-after-reading notes are left out) |
+| GET | `/api/stashes/:slug/export/clipper` | the notes as a Clipper for Android backup (`<slug>-clipper.json`): each tag a folder, files and burn notes left out (full and read-only access) |
+| POST | `/api/stashes/:slug/import` | `{items: [{text, title?, tags?, pinned?, createdAt?}]}` (1 to 500 per call) adds notes, keeping their dates; answers `{added, skipped: {empty, tooLong, full}, items}` (full access) |
 | GET | `/api/stashes/:slug/events` | live stream |
 | GET | `/health`, `/api/config` | liveness; expiry options and limits |
 | GET | `/metrics` | Prometheus metrics; only when `METRICS_TOKEN` is set, with `Authorization: Bearer <token>` |
