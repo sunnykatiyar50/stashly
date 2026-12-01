@@ -5,7 +5,7 @@
     var KEY = 'sl_sidebar_collapsed';
     var VERSION_KEY = 'sl_version';
 
-    // One request for the server's public config, shared with the page script that needs it (home.js), started as soon
+    // One request for the server's public config, shared with the page script that needs it (home-actions.js), started as soon
     // as this script runs instead of after the page has drawn. Resolves to { ok, status, body }.
     var configRequest = null;
     function getConfig() {

@@ -222,12 +222,11 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
         res.type('text/markdown; charset=utf-8').sendFile(path.join(docsDir, req.params.name + '.md'), err => { if (err && !res.headersSent) next(); });
     });
     app.get('/admin', page.send('admin.html'));
-    // Sign in, and the stashes you follow
-    app.get('/account', page.send('account.html'));
+    // The home page: your stashes (or the sign-in, or the stashes opened on this device), the Open box and Add stash. It is
+    // also at /account, which older links and the reset email use.
+    app.get(['/', '/index.html', '/account'], page.send('account.html'));
     // Your own details and settings
     app.get('/settings', page.send('settings.html'));
-    // The home page
-    app.get(['/', '/index.html'], page.send('index.html'));
     // The page's scripts, styles and icons: compressed, and revalidated instead of re-downloaded on every click
     app.use(gzipAssets(viewsDir));
     app.use(express.static(viewsDir, { index: 'index.html', setHeaders: revalidate }));

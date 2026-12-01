@@ -755,14 +755,14 @@ test('the pages carry the account parts: Users in admin, the Follow button on a 
     assert.equal(scripts[scripts.length - 1], '/stash.js');
 
     const home = unversion((await request(ctx.app).get('/').expect(200)).text);
-    assert.match(home, /id="accountLink"/);
+    assert.match(home, /id="addStashButton"/);
     assert.match(home, /id="loginNotice"/);
 
     for (const html of [admin, stash, home]) {
         assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i);
         assert.doesNotMatch(html, /<style|\sstyle=|\sonclick=/i);
     }
-    for (const file of ['/stash-account.js', '/account.js', '/admin.js', '/home.js']) {
+    for (const file of ['/stash-account.js', '/account.js', '/admin.js', '/home-actions.js']) {
         const res = await request(ctx.app).get(file).expect(200);
         assert.match(res.headers['content-type'], /javascript/);
     }

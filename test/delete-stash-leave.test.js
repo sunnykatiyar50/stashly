@@ -30,7 +30,7 @@ test('the next page shows what happened once, and a stash that is gone is droppe
     assert.match(common, /sessionStorage\.removeItem\(FLASH_KEY\);\s*toast\(message\);/);
     // My stashes and home show it
     assert.match(await page(ctx, '/account.js'), /show\('account'\);\s*U\.showFlash\(\);/);
-    assert.match(await page(ctx, '/home.js'), /window\.StashlyUtil\.showFlash\(\);/);
+    assert.match(await page(ctx, '/home-actions.js'), /U\.showFlash\(\);/);
     const pwa = await page(ctx, '/pwa.js');
     assert.match(pwa, /window\.StashlyForget = function \(slug\) \{/);
     assert.match(pwa, /filter\(function \(name\) \{ return name !== slug; \}\)/);
