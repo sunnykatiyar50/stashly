@@ -238,6 +238,8 @@ body.sidebar-collapsed .theme-switch .label { display: none; }
 .version-hint { padding: 1px 8px; border-radius: 999px; background: rgba(79, 140, 255, 0.22); color: #b9d2ff; font-size: 11px; }
 .sidebar-footer { margin-top: auto; display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid #1f2937; }
 .sidebar-footer #signInLink, .sidebar-footer #settingsLink { order: 0; }
+/* Docs, and on the Docs page its own pages, sit just above Settings */
+.sidebar-footer #docsNavLink, .sidebar-footer #docsTabs { order: -1; }
 
 .content { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 .view { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 10px 14px 12px; gap: 8px; overflow: auto; }
