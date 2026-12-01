@@ -91,7 +91,8 @@
         label.className = 'label';
         label.textContent = 'Docs';
         link.appendChild(label);
-        nav.appendChild(link);
+        // On the Docs page its own pages are listed under the link
+        nav.insertBefore(link, document.getElementById('docsTabs'));
     }
     addDocsLink();
 
