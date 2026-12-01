@@ -76,9 +76,9 @@
         }).catch(function () { /* no version label this time */ });
     }
 
-    // A Docs link in the menu of every page, below the page's own links
+    // A Docs link in the menu of every page, at the bottom of the menu just above Settings
     function addDocsLink() {
-        var nav = document.querySelector('.sidebar-nav');
+        var nav = document.querySelector('.sidebar-footer') || document.querySelector('.sidebar-nav');
         if (!nav || document.getElementById('docsNavLink')) return;
         var link = document.createElement('a');
         link.id = 'docsNavLink';
@@ -92,7 +92,7 @@
         label.textContent = 'Docs';
         link.appendChild(label);
         // On the Docs page its own pages are listed under the link
-        nav.insertBefore(link, document.getElementById('docsTabs'));
+        nav.insertBefore(link, document.getElementById('docsTabs') || nav.firstChild);
     }
     addDocsLink();
 
