@@ -28,7 +28,8 @@
 
     var ICON = '<svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
 
-    // What to show for a user: the display name (or the username), under it the username (when it is not the name already), and the role
+    // What to show for a user: the display name (or the username) and the role. The username (when it is not the name already)
+    // is not on the card: it is in the tooltip of the name and picture.
     function describe(user) {
         var name = user.displayName || user.username;
         var role = user.role === 'admin' ? 'Admin' : 'User';
@@ -67,12 +68,9 @@
         text.className = 'nav-user-text label';
         var name = document.createElement('span');
         name.className = 'nav-user-name';
-        var handle = document.createElement('span');
-        handle.className = 'nav-user-handle';
         var sub = document.createElement('span');
         sub.className = 'nav-user-sub';
         text.appendChild(name);
-        text.appendChild(handle);
         text.appendChild(sub);
         who.appendChild(avatar);
         who.appendChild(text);
@@ -105,7 +103,7 @@
 
         group.appendChild(who);
         group._settings = settings;
-        group._parts = { who: who, avatar: avatar, name: name, handle: handle, sub: sub };
+        group._parts = { who: who, avatar: avatar, name: name, sub: sub };
         return group;
     }
 
@@ -120,8 +118,6 @@
         }
         var parts = block._parts;
         parts.name.textContent = info.name;
-        parts.handle.textContent = info.handle || '';
-        parts.handle.hidden = !info.handle;
         parts.sub.textContent = info.sub;
         parts.avatar.textContent = Array.from(info.name)[0] || '?';
         parts.who.title = 'Signed in as ' + info.name + (info.handle ? ' ' + info.handle : '') + (info.sub ? ' (' + info.sub + ')' : '');
