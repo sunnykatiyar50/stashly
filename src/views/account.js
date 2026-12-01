@@ -210,16 +210,18 @@
         var nameClass = stash.label ? 'follow-name' : 'mono follow-name';
         if (stash.needsPassword) {
             // Opening it would only ask for the password: Enter password (below) is the way back in
-            id.appendChild(make('span', nameClass, shown));
+            var plain = make('span', nameClass, shown);
+            plain.title = stash.slug;
+            id.appendChild(plain);
         } else {
             // The name opens the stash. Its click area covers the whole row (CSS), so a tap anywhere on it opens it too.
             var open = make('a', nameClass + ' row-link', shown);
             open.href = '/s/' + encodeURIComponent(stash.slug);
             open.dataset.action = 'open';
+            // Only the display name is shown; the stash's own name appears on hover
+            open.title = stash.slug;
             id.appendChild(open);
         }
-        // A display name covers the name people open the stash by, so that is shown small beside it
-        if (stash.label) id.appendChild(make('span', 'mono muted follow-key', stash.slug));
         if (stash.needsPassword) {
             id.appendChild(make('span', 'chip warn', 'Needs the password'));
         } else {

@@ -132,8 +132,10 @@
                 updateSendLabel();
             });
             label.appendChild(box);
-            label.appendChild(U.make('span', target.label ? 'share-target-name' : 'share-target-name mono', target.label || target.slug));
-            if (target.label) label.appendChild(U.make('span', 'mono muted share-target-key', target.slug));
+            var shownName = U.make('span', target.label ? 'share-target-name' : 'share-target-name mono', target.label || target.slug);
+            // Only the display name is shown; the stash's own name appears on hover
+            shownName.title = target.slug;
+            label.appendChild(shownName);
             if (target.sent) label.appendChild(U.make('span', 'chip share-sent-chip', 'Sent'));
             item.appendChild(label);
             list.appendChild(item);
