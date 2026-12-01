@@ -224,3 +224,14 @@ test('a live "item-added" event says which page added it, and rejects odd ids', 
     // The id is only for the live event: it is not stored or listed
     assert.ok(!('origin' in (await request(ctx.app).get(base)).body.items[0]));
 });
+
+test('"Keep only the last" offers 50 to 5000 items, never above the server limit, and still shows a number a stash already uses', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const js = fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 'stash-options.js'), 'utf8');
+    assert.ok(js.includes('var KEEP_CHOICES = [50, 100, 200, 500, 1000, 2000, 5000];'));
+    // The ceiling is the server's items-per-stash limit (the API itself still takes any whole number from 1 up to it)
+    assert.ok(js.includes('state.stash.limits.maxItemsPerStash'));
+    assert.ok(js.includes('KEEP_CHOICES.filter(function (n) { return !cap || n <= cap; })'));
+    assert.ok(js.includes('choices.indexOf(current) === -1'));
+});

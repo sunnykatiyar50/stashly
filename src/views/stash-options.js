@@ -419,7 +419,10 @@
 
     var NOTIFY_HINT = $('notifyHint').textContent;
 
-    var KEEP_CHOICES = [5, 10, 20, 50, 100, 200, 500];
+    // The sizes offered for "Keep only the last". The server's own limit on items per stash is the ceiling, so a size above it
+    // is not offered (the admin raises that limit in Settings, and the larger sizes appear). A stash that already keeps some
+    // other number still shows it.
+    var KEEP_CHOICES = [50, 100, 200, 500, 1000, 2000, 5000];
 
     function renderOptions() {
         // Start with the delete confirmation closed, so it always has to be asked for again
@@ -477,14 +480,15 @@
         $('notifyHint').textContent = !ready ? 'Notifications need a secure address (https or localhost), so they are off here.'
             : denied ? 'Notifications are blocked for this site in the browser settings.' : NOTIFY_HINT;
         var current = state.stash && state.stash.keepLast;
-        var choices = KEEP_CHOICES.slice();
+        var cap = state.stash && state.stash.limits && state.stash.limits.maxItemsPerStash;
+        var choices = KEEP_CHOICES.filter(function (n) { return !cap || n <= cap; });
         if (current && choices.indexOf(current) === -1) { choices.push(current); choices.sort(function (a, b) { return a - b; }); }
         var select = $('keepSelect');
         select.textContent = '';
         var all = make('option', null, 'everything (no limit)');
         all.value = '';
         select.appendChild(all);
-        choices.forEach(function (n) { var el = make('option', null, n + ' items'); el.value = String(n); select.appendChild(el); });
+        choices.forEach(function (n) { var el = make('option', null, n.toLocaleString() + ' items'); el.value = String(n); select.appendChild(el); });
         select.value = current ? String(current) : '';
         updateOptionSections();
     }
