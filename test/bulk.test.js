@@ -164,3 +164,25 @@ test('only someone with full access can use bulk actions', async () => {
     await viewer.post(`${base}/items/bulk`).send({ action: 'pin', ids: [note.body.id] }).expect(403);
     assert.equal((await owner.get(base).expect(200)).body.items.length, 1);
 });
+
+// ---- secret ----
+
+test('a bulk secret masks the named notes, leaves files alone and skips what is gone', async () => {
+    const ctx = makeApp();
+    const base = await stash(ctx);
+    const a = await addNote(ctx, base, 'first');
+    const b = await addNote(ctx, base, 'second');
+    const file = await addFile(ctx, base);
+    const published = [];
+    ctx.events.publish = (slug, event, data) => published.push({ event, id: data.id });
+
+    const res = await bulk(ctx, base, 'secret', [a.body.id, b.body.id, file.body.id, 99999]).expect(200);
+    assert.deepEqual(res.body.items.map(i => i.id), [a.body.id, b.body.id]);
+    assert.ok(res.body.items.every(i => i.secret === true));
+    assert.deepEqual(res.body.skipped, [file.body.id]);
+    assert.deepEqual(res.body.missing, [99999]);
+    assert.deepEqual(published.map(p => p.event), ['item-updated', 'item-updated']);
+    const items = (await listed(ctx, base)).items;
+    assert.equal(items.find(i => i.id === a.body.id).secret, true);
+    assert.equal(items.find(i => i.id === file.body.id).secret, false);
+});

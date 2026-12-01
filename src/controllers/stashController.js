@@ -1139,8 +1139,8 @@ class StashController {
         const stash = req.stash;
         const action = req.body && req.body.action;
         const ids = req.body && req.body.ids;
-        if (!['delete', 'restore', 'pin', 'unpin', 'tag', 'untag'].includes(action)) {
-            return res.status(400).json({ error: 'Say what to do: delete, restore, pin, unpin, tag or untag.' });
+        if (!['delete', 'restore', 'pin', 'unpin', 'tag', 'untag', 'secret'].includes(action)) {
+            return res.status(400).json({ error: 'Say what to do: delete, restore, pin, unpin, tag, untag or secret.' });
         }
         if (!Array.isArray(ids) || !ids.length || ids.length > MAX_BULK || !ids.every(id => Number.isInteger(id) && id > 0)) {
             return res.status(400).json({ error: `Send between 1 and ${MAX_BULK} clip ids.` });
@@ -1200,6 +1200,25 @@ class StashController {
                 this.events.publish(stash.slug, 'item-updated', item);
             });
             return res.json({ items, missing, full });
+        }
+
+        if (action === 'secret') {
+            // Notes become secret (masked in the page). Files cannot be, so they are reported in `skipped`, not changed.
+            const items = [];
+            const missing = [];
+            const skipped = [];
+            unique.forEach(id => {
+                const row = this.model.getLiveItem(stash.id, id, now);
+                if (!row) { missing.push(id); return; }
+                if (row.kind !== 'note') { skipped.push(id); return; }
+                const updated = this.model.setSecret(stash.id, id);
+                if (!updated) { missing.push(id); return; }
+                const item = this.presentItem(stash.slug, updated);
+                items.push(item);
+                this.events.publish(stash.slug, 'item-updated', item);
+            });
+            if (items.length) this.audit('items.secret', { req, stash, detail: { count: items.length } });
+            return res.json({ items, missing, skipped });
         }
 
         const pinned = action === 'pin';
