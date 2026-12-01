@@ -11,9 +11,6 @@ Everything the web page does goes through this API, so scripts can do it too. Se
 | GET | `/api/stashes/:slug` | the stash and its items (`search` (a `#tag` word in it filters by that tag), `tag` (a tag name, repeat it for several: a clip must have all of them), `startDate`, `endDate`, `tz`; `limit` for only 1-200 items and `offset` (0 or more) to skip that many first, to read a long list in pages; `total` still counts every match and `hasMore` says whether items remain after this page; a bad `limit` or `offset` is a `400`). The answer has `canManage` (the owner, or anyone with full access on a guest's stash), and every item has `tags` (a list); the answer has `tags`: `[{ name, count }]`, every tag in use in the stash, most used first) |
 | POST | `/api/stashes/:slug/query` | the same, with those fields in the body so search words stay out of addresses |
 | GET | `/api/stashes/:slug/items/:id` | one item in full (a note's whole text) |
-
-Add `preview` (`true` in the body, or `?preview=1`) to a listing and notes longer than 2000 characters come back cut to their first 2000, with `truncated: true` and `textLength`; fetch the rest from `items/:id`. The web page does this so a stash of large notes loads quickly. Without `preview`, text is always complete.
-| POST | `/api/stashes/:slug/unlock` | `{password}` sets the cookie |
 | POST | `/api/stashes/:slug/notes` | `{title?, text}` (or a plain-text body, which gets an automatic title) |
 | POST | `/api/stashes/:slug/files` | raw body, `X-File-Name` header, optional `X-Title` header (both URI-encoded) |
 | PUT | `/api/stashes/:slug/items/:id` | a note: `{title?, text}`, or `{title}` alone to change only the title and keep the text (empty clears it); a file: `{title}` (empty goes back to the file name). Optional `baseEditedAt` (the item's `editedAt` you started from, `null` if never edited): if the item was edited since, nothing changes and the answer is `409 { error, conflict: true, item }` with the current item in full. Leave it out to skip the check (last write wins) |
@@ -73,6 +70,8 @@ Add `preview` (`true` in the body, or `?preview=1`) to a listing and notes longe
 | POST | `/api/admin/users/:id/password` | admin: `{password}` resets it and ends every session of that user |
 | POST | `/api/admin/users/:id/sign-out` | admin: ends every session of that user |
 | DELETE | `/api/admin/users/:id` | admin: deletes the user and their follows (not their stashes); refused for your own account |
+
+Add `preview` (`true` in the body, or `?preview=1`) to a listing and notes longer than 2000 characters come back cut to their first 2000, with `truncated: true` and `textLength`; fetch the rest from `items/:id`. The web page does this so a stash of large notes loads quickly. Without `preview`, text is always complete.
 
 ### Resumable uploads
 

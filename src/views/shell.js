@@ -76,6 +76,25 @@
         }).catch(function () { /* no version label this time */ });
     }
 
+    // A Docs link in the menu of every page, below the page's own links
+    function addDocsLink() {
+        var nav = document.querySelector('.sidebar-nav');
+        if (!nav || document.getElementById('docsNavLink')) return;
+        var link = document.createElement('a');
+        link.id = 'docsNavLink';
+        link.className = 'nav-link' + (location.pathname === '/docs' ? ' active' : '');
+        link.href = '/docs';
+        link.title = 'Docs';
+        if (location.pathname === '/docs') link.setAttribute('aria-current', 'page');
+        link.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
+        var label = document.createElement('span');
+        label.className = 'label';
+        label.textContent = 'Docs';
+        link.appendChild(label);
+        nav.appendChild(link);
+    }
+    addDocsLink();
+
     // The phone's slide-over menu: the menu button opens it; the dimmed page, Esc, or choosing a link closes it
     function setupDrawer() {
         var button = document.querySelector('.drawer-button');

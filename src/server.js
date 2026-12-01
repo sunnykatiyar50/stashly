@@ -25,6 +25,9 @@ const crypto = require('crypto');
 const { version } = require('../package.json');
 
 const viewsDir = path.join(__dirname, 'views');
+// The Markdown docs that the /docs page shows (the rest of the docs folder is for whoever runs the server)
+const docsDir = path.join(__dirname, '..', 'docs');
+const PUBLIC_DOCS = ['features', 'api', 'mcp'];
 
 // Builds the Express app. Kept separate from app.js so tests can create it with their own config and database.
 // logOut and auditOut receive the access-log and audit-log lines (default: stdout); tests pass a collector.
@@ -209,6 +212,14 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
         for (const key of ['title', 'text', 'url']) if (typeof body[key] === 'string' && body[key]) params.set(key, body[key]);
         const fragment = params.toString();
         res.redirect(303, fragment ? `/share#${fragment}` : '/share');
+    });
+    // The docs page, and the Markdown files it draws. Only the listed ones are served, by name, so nothing else in the folder
+    // (or outside it) can be asked for.
+    app.get('/docs', page.send('docs.html'));
+    app.get('/docs/content/:name.md', (req, res, next) => {
+        if (!PUBLIC_DOCS.includes(req.params.name)) return next();
+        res.set('Cache-Control', 'no-cache');
+        res.type('text/markdown; charset=utf-8').sendFile(path.join(docsDir, req.params.name + '.md'), err => { if (err && !res.headersSent) next(); });
     });
     app.get('/admin', page.send('admin.html'));
     // Sign in, and the stashes you follow

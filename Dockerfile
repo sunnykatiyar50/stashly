@@ -4,6 +4,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY src ./src
+# The Markdown docs the /docs page shows (features, api, mcp)
+COPY docs ./docs
 
 # The entrypoint makes sure the data directory belongs to the node user, then runs the app as node.
 # Stripping \r keeps it working when the file was checked out on Windows with CRLF line endings.
