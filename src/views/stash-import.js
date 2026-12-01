@@ -26,6 +26,8 @@
 
     var current = null;                    // { fileName, kind, groups: [{ name, tag, history, clips, box }], blank, long, existing }
     var busy = false;
+    var mode = 'tags';                     // 'tags': into this stash with the folders as tags; 'stashes': each folder its own new stash
+    var doneMode = false;                  // after "each folder in its own stash" has run: the button only closes
 
     function limits() { return (state.stash && state.stash.limits) || {}; }
     function cap() { return limits().maxItemsPerStash || null; }
@@ -169,7 +171,25 @@
         renderFolders();
         $('importGo').disabled = true;
         busy = false;
+        doneMode = false;
+        $('importTitle').textContent = 'Import clips';
+        $('importCancel').classList.remove('hidden');
+        $('importModeRow').classList.add('hidden');
+        document.querySelector('input[name="importMode"][value="tags"]').checked = true;
+        $('importStashPassword').value = '';
+        setMode('tags');
         openDialog(dialog);
+        // One stash per folder is for someone signed in who may make stashes, with more than one folder to bring in
+        api('/api/config').then(function (res) {
+            if (!current || !res.ok) return;
+            current.config = res.body;
+            var several = current.groups.filter(function (group) { return group.clips.length; }).length > 1;
+            $('importModeRow').classList.toggle('hidden', !(several && P.signedIn() && res.body.canCreate));
+            $('importStashHint').textContent = (neverAllowed()
+                ? 'The new stashes never expire (you can change that in each stash\'s Options). '
+                : 'This server does not allow stashes that never expire, so they last for your usual time. ')
+                + 'The name is the lock on a stash without a password, so it ends in random letters: keep them.';
+        }, function () { /* the other way is still there */ });
         // How many clips are in the stash now (the whole stash, whatever the list is filtered to)
         api(base + '?limit=1').then(function (res) {
             if (!current) return;
@@ -206,10 +226,23 @@
             input.disabled = group.clips.length === 0;
             input.addEventListener('change', paint);
             group.box = input;
+            if (!group.stashName) group.stashName = suggestName(group.name);
             row.appendChild(input);
             row.appendChild(make('span', 'import-folder-name', group.name));
             if (group.history) row.appendChild(make('span', 'chip', 'clipboard history'));
             row.appendChild(make('span', 'muted import-folder-count', group.clips.length.toLocaleString() + (group.clips.length === 1 ? ' clip' : ' clips')));
+            var nameBox = make('span', 'import-folder-stash');
+            var nameInput = make('input');
+            nameInput.type = 'text';
+            nameInput.value = group.stashName;
+            nameInput.maxLength = 64;
+            nameInput.autocomplete = 'off';
+            nameInput.spellcheck = false;
+            nameInput.setAttribute('aria-label', 'Stash name for ' + group.name);
+            nameInput.addEventListener('input', function () { nameInput.classList.remove('invalid'); });
+            group.nameInput = nameInput;
+            nameBox.appendChild(nameInput);
+            row.appendChild(nameBox);
             box.appendChild(row);
         });
     }
@@ -249,8 +282,82 @@
         return result;
     }
 
+    // ---- each folder in its own new stash (signed in only) ----
+
+    // Whether the server lets a stash never expire (the "Never" choice exists only then)
+    function neverAllowed() {
+        var options = (current && current.config && current.config.ttlOptions) || [];
+        return options.some(function (option) { return option.key === 'never'; });
+    }
+
+    // "Work notes" becomes work-notes-x7k2pq: the folder's name, and random letters, because without a password the name is the
+    // only lock (long enough, too, for what the server asks of an open stash)
+    var LETTERS = 'abcdefghijklmnopqrstuvwxyz234567';
+    function randomLetters(n) {
+        var bytes = new Uint8Array(n);
+        crypto.getRandomValues(bytes);
+        var out = '';
+        for (var i = 0; i < n; i++) out += LETTERS[bytes[i] % LETTERS.length];
+        return out;
+    }
+
+    function suggestName(folder) {
+        var word = folder.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/g, '') || 'folder';
+        var name = word + '-' + randomLetters(6);
+        var min = (current && current.config && current.config.minOpenNameLength) || 10;
+        while (name.length < min) name += randomLetters(1);
+        return name;
+    }
+
+    function nameProblem(name, password) {
+        var min = (current.config && current.config.minOpenNameLength) || 0;
+        if (name.length < 4) return 'That name is too short.';
+        if (name.length > 64) return 'The name can be at most 64 characters.';
+        if (!/^[a-z0-9_-]+$/.test(name)) return 'Use only letters, numbers, dashes and underscores.';
+        if (!password && min && name.length < min) return 'Without a password the name must be at least ' + min + ' characters.';
+        return '';
+    }
+
+    function setMode(next) {
+        mode = next;
+        var stashes = mode === 'stashes';
+        $('importFolders').classList.toggle('import-as-stashes', stashes);
+        $('importStashFields').classList.toggle('hidden', !stashes);
+        $('importTagRow').classList.toggle('hidden', stashes || !(current && current.groups.some(function (group) { return group.tag; })));
+        if (current) paint();
+    }
+
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="importMode"]'), function (input) {
+        input.addEventListener('change', function () { if (input.checked) setMode(input.value); });
+    });
+
+    // The folders that will become stashes, the clips that go in, and how many a stash on this server cannot take
+    function stashPlan() {
+        var max = cap();
+        var result = { folders: 0, clips: 0, cut: 0 };
+        current.groups.forEach(function (group) {
+            if (!group.box || !group.box.checked || !group.clips.length) return;
+            result.folders++;
+            var count = max ? Math.min(group.clips.length, max) : group.clips.length;
+            result.clips += count;
+            result.cut += group.clips.length - count;
+        });
+        return result;
+    }
+
     function paint() {
-        if (!current || current.existing === null) return;
+        if (!current) return;
+        if (mode === 'stashes') {
+            var sp = stashPlan();
+            var capBox = $('importCapacity');
+            capBox.textContent = '';
+            capBox.classList.toggle('hidden', !sp.cut);
+            if (sp.cut) capBox.appendChild(make('p', 'import-note', 'A stash on this server holds at most ' + cap().toLocaleString() + ' clips. A folder with more has its newest ' + cap().toLocaleString() + ' imported, and ' + sp.cut.toLocaleString() + ' older clips are left out.'));
+            $('importGo').textContent = sp.folders ? 'Create ' + sp.folders + (sp.folders === 1 ? ' stash' : ' stashes') + ' and import ' + sp.clips.toLocaleString() + (sp.clips === 1 ? ' clip' : ' clips') : 'Import';
+            $('importGo').disabled = busy || !sp.folders;
+            return;
+        }
+        if (current.existing === null) return;
         var p = plan();
         var box = $('importCapacity');
         box.textContent = '';
@@ -339,8 +446,127 @@
         if (added) load(true);
     }
 
+    // Makes a stash for each ticked folder and imports the folder into it. A folder that cannot be made is reported, the others go on.
+    function goStashes() {
+        var picked = current.groups.filter(function (group) { return group.box.checked && group.clips.length; });
+        var password = $('importStashPassword').value;
+        var config = current.config || {};
+        $('importError').textContent = '';
+        if (!P.signedIn()) { $('importError').textContent = 'Sign in to make a stash for each folder.'; return; }
+        if (password && config.minPasswordLength && password.length < config.minPasswordLength) {
+            $('importError').textContent = 'The password must be at least ' + config.minPasswordLength + ' characters, or leave it empty.';
+            return;
+        }
+        var seen = {};
+        var first = null;
+        picked.forEach(function (group) {
+            var name = group.nameInput.value.trim().toLowerCase();
+            group.chosen = name;
+            var problem = nameProblem(name, password) || (seen[name] ? 'Two folders have the same name.' : '');
+            seen[name] = true;
+            group.nameInput.classList.toggle('invalid', Boolean(problem));
+            if (problem && !first) first = group.name + ': ' + problem;
+        });
+        if (first) { $('importError').textContent = first; return; }
+
+        busy = true;
+        $('importGo').disabled = true;
+        $('importCancel').disabled = true;
+        var total = picked.reduce(function (sum, group) { return sum + Math.min(group.clips.length, cap() || Infinity); }, 0);
+        var progress = $('importProgress');
+        progress.max = total;
+        progress.value = 0;
+        progress.classList.remove('hidden');
+        var results = [];
+
+        function send(url, clips) {
+            var list = pieces(clips);
+            var added = 0;
+            function next(index) {
+                if (index >= list.length) return Promise.resolve({ added: added });
+                return api(url, { method: 'POST', body: { items: list[index] } }).then(function (res) {
+                    if (!res.ok) return { added: added, error: (res.body && res.body.error) || 'Could not import those clips.' };
+                    added += res.body.added;
+                    progress.value = Math.min(total, progress.value + list[index].length);
+                    return next(index + 1);
+                }, function () { return { added: added, error: 'Could not reach the server.' }; });
+            }
+            return next(0);
+        }
+
+        function one(index) {
+            if (index >= picked.length) return finishStashes(results);
+            var group = picked[index];
+            var clips = group.clips.map(function (clip) { return { text: clip.text, title: clip.title, tags: clip.tags, pinned: clip.pinned, createdAt: clip.createdAt }; });
+            if (cap() && clips.length > cap()) {
+                clips.sort(function (a, b) { return (b.createdAt || '9') < (a.createdAt || '9') ? -1 : (b.createdAt || '9') > (a.createdAt || '9') ? 1 : 0; });
+                clips = clips.slice(0, cap());
+            }
+            // The new stashes never expire (when the server allows that); otherwise they get the usual time
+            var body = { slug: group.chosen };
+            if (neverAllowed()) body.ttl = 'never';
+            if (password) body.password = password;
+            return api('/api/stashes', { method: 'POST', body: body }).then(function (res) {
+                if (!res.ok) {
+                    results.push({ folder: group.name, error: (res.body && res.body.error) || 'Could not make that stash.' });
+                    // Not allowed to make more, or the server is full: the next folders would fail the same way
+                    if (res.status === 403 || res.status === 503) return finishStashes(results);
+                    return one(index + 1);
+                }
+                return send('/api/stashes/' + encodeURIComponent(group.chosen) + '/import', clips).then(function (out) {
+                    results.push({ folder: group.name, slug: group.chosen, added: out.added, error: out.error || '' });
+                    return one(index + 1);
+                });
+            }, function () {
+                results.push({ folder: group.name, error: 'Could not reach the server.' });
+                return finishStashes(results);
+            });
+        }
+        return one(0);
+    }
+
+    // What was made: a link to each new stash, and what went wrong for any that were not
+    function finishStashes(results) {
+        busy = false;
+        doneMode = true;
+        var made = results.filter(function (item) { return item.slug; });
+        var clips = made.reduce(function (sum, item) { return sum + item.added; }, 0);
+        $('importProgress').classList.add('hidden');
+        $('importModeRow').classList.add('hidden');
+        $('importStashFields').classList.add('hidden');
+        $('importCapacity').classList.add('hidden');
+        $('importTagRow').classList.add('hidden');
+        $('importTitle').textContent = 'Import done';
+        $('importSummary').textContent = made.length + (made.length === 1 ? ' stash' : ' stashes') + ' made, with ' + clips.toLocaleString() + (clips === 1 ? ' clip' : ' clips') + '. They are under My stashes too.';
+        var box = $('importFolders');
+        box.classList.remove('import-as-stashes');
+        box.textContent = '';
+        var list = make('ul', 'import-results');
+        results.forEach(function (item) {
+            var li = make('li');
+            if (item.slug) {
+                var link = make('a', null, item.slug);
+                link.href = '/s/' + encodeURIComponent(item.slug);
+                li.appendChild(link);
+                li.appendChild(make('span', 'muted', item.folder + ': ' + item.added.toLocaleString() + (item.added === 1 ? ' clip' : ' clips')));
+            } else {
+                li.appendChild(make('strong', null, item.folder));
+            }
+            if (item.error) li.appendChild(make('span', 'bad', item.error));
+            list.appendChild(li);
+        });
+        box.appendChild(list);
+        $('importCancel').classList.add('hidden');
+        $('importCancel').disabled = false;
+        $('importGo').disabled = false;
+        $('importGo').textContent = 'Done';
+        return null;
+    }
+
     $('importGo').addEventListener('click', function () {
+        if (doneMode) { dialog.close(); return; }
         if (busy || !current) return;
+        if (mode === 'stashes') return goStashes();
         var p = plan();
         if (!p.count) return;
         var clips = clipsToSend(p);

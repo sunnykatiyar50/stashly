@@ -328,7 +328,16 @@
         <div class="qr-body share-body">
             <h2 id="importTitle">Import clips</h2>
             <p class="muted" id="importSummary"></p>
+            <div id="importModeRow" class="import-mode hidden" role="radiogroup" aria-label="Where the clips go">
+                <label class="opt"><input type="radio" name="importMode" value="tags" checked /> <span>Into this stash, folders as tags</span></label>
+                <label class="opt"><input type="radio" name="importMode" value="stashes" /> <span>Each folder in its own new stash</span></label>
+            </div>
             <div id="importFolders" class="import-folders"></div>
+            <div id="importStashFields" class="import-stash-fields hidden">
+                <label for="importStashPassword">Password for the new stashes <span class="optional">optional</span></label>
+                <input type="password" id="importStashPassword" autocomplete="new-password" maxlength="200" />
+                <small class="field-hint" id="importStashHint"></small>
+            </div>
             <label class="opt" id="importTagRow"><input type="checkbox" id="importAsTags" checked /> <span id="importTagLabel">Make folders into tags</span></label>
             <div id="importCapacity" class="import-capacity hidden" role="group" aria-label="This stash's size"></div>
             <progress id="importProgress" class="hidden" max="100" value="0"></progress>
