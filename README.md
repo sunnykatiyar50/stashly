@@ -6,7 +6,7 @@ Stashly is self-hosted: you run it on your own machine or server, and your notes
 
 ## Using it
 
-1. **Open or create a stash.** The home page has two cards. **Open a stash** takes a name, or a link you were given: press **Open**. **Create a stash** takes a name — press **Use a random name**, or leave the box empty and press **Create** — plus an optional password and how long it lives. A stash lives at `/s/<name>`.
+1. **Open or create a stash.** The home page (**My stashes**) has an **Open a stash** box that takes a name, or a link you were given, and an **Add stash** button at the top right. **Add stash** opens a popup with a name — press **Use a random name**, or leave the box empty and press **Create** — plus an optional password and how long it lives (30 days to start with when you are signed in, 1 day otherwise). A stash lives at `/s/<name>`.
 2. **Open the same link on your other machine** (the **QR code** button in the header opens it on a phone).
 3. **Add things.** Type a note, add files with the paperclip, drag them onto the page, or paste a screenshot (Ctrl+V).
 4. **Copy them on the other side.** Items appear live, with no refresh. Press **Copy latest** (or **Alt+C**) for the newest note, or the copy button on any note.
@@ -94,7 +94,7 @@ docker run -d --name stashly --restart unless-stopped -p 3000:3000 \
 ### Once it is running
 
 - **Put it behind HTTPS** if it leaves your home or office network. Installing the phone app and "Copy image" both need it. Behind a reverse proxy, set `TRUST_PROXY=1`.
-- **Turn on the admin area** by setting `ADMIN_PASSWORD` and restarting. Sign in at `/account`, then open `/admin` to see stashes, create users, change limits (no restart needed) and download a backup. Use a long random password.
+- **Turn on the admin area** by setting `ADMIN_PASSWORD` and restarting. Sign in on the home page, then open `/admin` to see stashes, create users, change limits (no restart needed) and download a backup. Use a long random password.
 - **Back up** the database and the `files` folder together (or use **Admin > Stashes > Download backup**).
 
 ## Keep in mind

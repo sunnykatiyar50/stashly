@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
-    <title>My stashes · Stashly</title>
+    <title>Stashly</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/icons/icon-180.png">
@@ -14,6 +14,8 @@
          between pages swaps the whole page at once instead of showing it bare and filling it in. Browsers without it ignore it. -->
     <link rel="expect" href="#pageReady" blocking="render">
     <script src="/theme.js"></script>
+    <!-- When the installed app is launched, go straight to the last stash (before anything is drawn) -->
+    <script src="/launch.js"></script>
 </head>
 <body class="app">
     <!-- Phone only: the top bar, with the button that slides the left menu in (shell.js) -->
@@ -40,13 +42,9 @@
             </button>
         </div>
         <nav class="sidebar-nav" aria-label="Main">
-            <a href="/" class="nav-link" title="Home">
+            <a href="/" class="nav-link active" title="Home" aria-current="page">
                 <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
                 <span class="label">Home</span>
-            </a>
-            <a href="/account" class="nav-link active" title="My stashes" aria-current="page">
-                <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                <span class="label">My stashes</span>
             </a>
         </nav>
         <div class="sidebar-footer">
@@ -59,17 +57,50 @@
     </aside>
 
     <main class="content">
+        <!-- The top of the home page, in every state: the title (and who is signed in), the Add stash button at the right, and
+             the box that opens a stash by name or link (home-actions.js) -->
+        <div class="view home-top">
+            <header class="view-header">
+                <div class="view-title">
+                    <h1 id="homeTitle">Stashly</h1>
+                    <span id="whoInfo" class="muted"></span>
+                    <span id="roleChip" class="chip hidden"></span>
+                </div>
+                <div class="header-actions">
+                    <button type="button" id="logoutButton" class="ghost small hidden">Sign out</button>
+                    <button type="button" id="addStashButton" class="primary add-stash" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Add stash</span></button>
+                </div>
+            </header>
+
+            <div id="adminNotice" class="card notice hidden">
+                Only admins can create stashes on this server. <a href="/account">Sign in</a> to create one.
+                You can still open a stash you have the link to.
+            </div>
+            <div id="loginNotice" class="card notice hidden">
+                You need to sign in to create stashes on this server. Sign in below to create one.
+                You can still open a stash you have the link to.
+            </div>
+
+            <!-- One box for both: a name is looked up, anything holding /s/ opens as it is, so a read-only or drop-box link
+                 keeps its access -->
+            <form id="openForm" class="card home-open" aria-label="Open a stash" novalidate>
+                <label for="openInput" class="home-open-label">Open a stash</label>
+                <div class="input-row intent-row">
+                    <input type="text" id="openInput" class="mono intent-input" autocomplete="off" autocapitalize="off" spellcheck="false"
+                           maxlength="300" placeholder="Stash name or a link you were given" aria-describedby="openError" />
+                    <button type="submit" id="openButton" class="primary">Open</button>
+                </div>
+                <small class="field-error" id="openError" role="alert"></small>
+                <p id="openStatus" class="form-status" role="status"></p>
+            </form>
+        </div>
+
         <section id="stateLoading" class="view">
             <div class="state-card card"><p>Loading...</p></div>
         </section>
 
-        <section id="stateDisabled" class="view hidden">
-            <div class="state-card card">
-                <h2>Accounts are not enabled</h2>
-                <p>Accounts follow the admin area: set <code>ADMIN_PASSWORD</code> in the server's environment and restart Stashly, then create users under Admin.</p>
-                <a class="button-link" href="/">Back to Stashly</a>
-            </div>
-        </section>
+        <!-- No accounts on this server (no ADMIN_PASSWORD): nothing to sign in to, so just the stashes opened on this device -->
+        <section id="stateDisabled" class="view hidden"></section>
 
         <section id="stateLogin" class="view hidden">
             <form id="loginForm" class="state-card card" novalidate>
@@ -106,17 +137,6 @@
         </section>
 
         <section id="viewAccount" class="view hidden">
-            <header class="view-header">
-                <div class="view-title">
-                    <h1>My stashes</h1>
-                    <span id="whoInfo" class="muted"></span>
-                    <span id="roleChip" class="chip"></span>
-                </div>
-                <div class="header-actions">
-                    <button type="button" id="logoutButton" class="ghost small">Sign out</button>
-                </div>
-            </header>
-
             <!-- Your numbers at a glance, worked out from the list below (account.js) -->
             <div class="stats user-stats hidden" id="userStats" aria-label="Your stashes at a glance">
                 <div class="stat card user-stat" data-tone="blue">
@@ -163,10 +183,65 @@
                 <h2 id="lockedTitle" class="group-title">Needs the password <span id="lockedCount" class="group-count"></span></h2>
                 <ul id="lockedList" class="follow-list" aria-label="Stashes that need the password again"></ul>
             </section>
-            <p id="followEmpty" class="empty-state hidden">You are not following any stash yet. Open or create a stash on the <a href="/">New stash</a> page and it appears here by itself.</p>
+            <div id="followEmpty" class="card empty-guide hidden">
+                <h2>Nothing here yet</h2>
+                <p>Press <b>Add stash</b> to make one, or open one above by its name. Stashes you make or open while signed in show up here by themselves.</p>
+                <ol class="empty-steps">
+                    <li><b>Open the same link</b> on your other machine (or scan the stash's QR code on a phone).</li>
+                    <li><b>Add a note, a file or a screenshot</b> with the note box, the paperclip, drag and drop, or paste.</li>
+                    <li><b>Copy it on the other side.</b> It appears straight away.</li>
+                </ol>
+                <p class="muted">More in the <a href="/docs">docs</a>.</p>
+            </div>
             <p id="refreshInfo" class="muted refresh-info"></p>
         </section>
+        <!-- Not signed in (or no accounts): the stashes opened on this device, from this browser's own memory (home-actions.js) -->
+        <section id="recentGroup" class="view stash-group hidden" aria-labelledby="recentTitle">
+            <h2 id="recentTitle" class="group-title">Opened on this device <span id="recentCount" class="group-count"></span></h2>
+            <ul id="recentList" class="follow-list" aria-label="Stashes opened on this device"></ul>
+            <p id="recentEmpty" class="empty-state hidden">Stashes you open here are listed so you can find them again. Nothing yet: open one above, or press <b>Add stash</b>.</p>
+        </section>
     </main>
+
+    <!-- Add stash: the create form, in a popup (home-actions.js) -->
+    <dialog id="createDialog" class="qr-dialog share-dialog" aria-labelledby="createTitle">
+        <form id="createForm" class="qr-body share-body" novalidate>
+            <h2 id="createTitle">Add a stash</h2>
+            <p class="muted">A name, and anything you want to lock it with.</p>
+            <div id="createFields">
+                <div class="field">
+                    <label for="slugInput">Stash name</label>
+                    <div class="input-row intent-row">
+                        <input type="text" id="slugInput" class="mono intent-input" autocomplete="off" autocapitalize="off" spellcheck="false"
+                               maxlength="64" aria-describedby="slugHint slugError" />
+                        <button type="button" id="regenerateButton" class="link-button random-name" title="Fill in a new random name">
+                            <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                            Use a random name
+                        </button>
+                    </div>
+                    <small class="field-hint" id="slugHint">Anyone with the name can open it. Letters, numbers, - and _.</small>
+                    <small class="field-error" id="slugError" role="alert"></small>
+                </div>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="passwordInput">Password <span class="optional">optional</span></label>
+                        <input type="password" id="passwordInput" autocomplete="new-password" maxlength="200" aria-describedby="passwordError" />
+                        <small class="field-error" id="passwordError" role="alert"></small>
+                    </div>
+                    <div class="field">
+                        <label for="ttlSelect">Delete after</label>
+                        <select id="ttlSelect"></select>
+                        <small class="field-error" id="ttlError" role="alert"></small>
+                    </div>
+                </div>
+            </div>
+            <p id="createStatus" class="form-status" role="status"></p>
+            <div class="qr-actions">
+                <button type="button" id="createCancel" class="ghost">Cancel</button>
+                <button type="submit" id="createButton" class="primary">Create</button>
+            </div>
+        </form>
+    </dialog>
 
     <dialog id="forgotDialog" class="qr-dialog share-dialog" aria-labelledby="forgotTitle">
         <form id="forgotForm" class="qr-body share-body" novalidate>
@@ -203,12 +278,14 @@
 
     <div id="toast" class="toast hidden" role="status"></div>
     <script src="/common.js"></script>
+    <script src="/pwa.js"></script>
     <script src="/back.js"></script>
     <script src="/shell.js"></script>
     <script src="/account-nav.js"></script>
     <script src="/admin-nav.js"></script>
     <script src="/clipboard.js"></script>
     <script src="/account.js"></script>
+    <script src="/home-actions.js"></script>
     <div id="pageReady" hidden></div>
 </body>
 </html>

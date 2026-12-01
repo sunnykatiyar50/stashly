@@ -19,12 +19,12 @@ test('the admin section of the left menu is added by one shared script, only for
     assert.ok(script.includes('StashlyAdminNav'));
 
     // The pages with the main menu load it; none of them has a standalone Admin link any more
-    for (const page of ['index.html', 'account.html', 'stash.html']) {
+    for (const page of ['account.html', 'stash.html']) {
         const html = view(page);
         assert.ok(html.includes('src="/admin-nav.js"'), `${page} loads admin-nav.js`);
         assert.doesNotMatch(html, /href="\/admin"/, `${page} has no standalone Admin link`);
     }
-    assert.ok(!view('home.js').includes('/api/admin/status'));
+    assert.ok(!view('home-actions.js').includes('/api/admin/status'));
     assert.ok(!view('account.js').includes("'adminLink'"));
     // The sign-in page asks the menu to update once someone has signed in or out
     assert.ok(view('account.js').includes('StashlyAdminNav.refresh'));
@@ -54,18 +54,17 @@ test('the admin page keeps Create user and Backup behind buttons', () => {
     assert.match(tag(html, 'backupToggle'), /aria-expanded="false"/);
 });
 
-test('opening a stash follows it by itself: no follow form, no extra note, and My stashes stays in the main menu', () => {
-    const home = view('index.html');
+test('opening a stash follows it by itself: no follow form, no extra note, and Home is My stashes', () => {
+    const home = view('account.html');
     // The home page has neither the follow form nor the note under the title
     assert.doesNotMatch(home, /id="followForm"/);
     assert.doesNotMatch(home, /createFollowNote/);
-    // Signed in, "My stashes" is in the main menu (the sidebar nav), not only in the footer
+    // The main menu has one entry for it, Home, which is the page the signed-in user's stashes are on
     const nav = home.slice(home.indexOf('<nav class="sidebar-nav"'), home.indexOf('</nav>'));
-    assert.match(nav, /id="accountNavLink"/);
-    assert.match(tag(home, 'accountNavLink'), /class="[^"]*\bhidden\b/);
-    assert.match(view('home.js'), /accountNavLink/);
-    // The home page does not list stashes: My stashes is in the menu
-    assert.ok(!view('home.js').includes('/api/me/stashes'));
+    assert.match(nav, /title="Home"/);
+    assert.doesNotMatch(nav, /id="accountNavLink"/);
+    // The open and create code does not read the stash list: that is account.js's
+    assert.ok(!view('home-actions.js').includes('/api/me/stashes'));
 
     // The stash page adds the stash by itself, and respects "stop following" in the same tab
     const script = view('stash-account.js');

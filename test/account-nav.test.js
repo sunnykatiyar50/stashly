@@ -6,7 +6,7 @@ const path = require('node:path');
 const view = name => fs.readFileSync(path.join(__dirname, '..', 'src', 'views', name), 'utf8');
 
 test('who is signed in, and Sign out, are shown at the bottom of the left menu on every page that has one', () => {
-    for (const page of ['index.html', 'stash.html', 'account.html', 'admin.html']) {
+    for (const page of ['stash.html', 'account.html', 'admin.html']) {
         const html = view(page);
         assert.ok(html.includes('src="/account-nav.js"'), `${page} loads account-nav.js`);
         // after shell.js, which the script's page needs, and with a footer to put the block in

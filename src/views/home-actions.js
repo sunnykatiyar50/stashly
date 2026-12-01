@@ -1,48 +1,39 @@
-// The home page: two cards, one intent each — open a stash (by name or by a link you were given),
-// or create a new one (a name, a password if you want one, and how long it lives)
+// The home page's actions, for everyone: open a stash (by name or by a link you were given), add a stash (the create form,
+// in a popup), and for people who are not signed in the list of stashes opened on this device. The list of a signed-in
+// user's stashes is account.js's job.
 (function () {
     'use strict';
 
     var MIN = 4;
     var GENERATED = 12;
+    var RECENT_KEY = 'sl_recent_stashes';
     var minOpen = 0; // from the server: the shortest name allowed without a password
     var minPassword = 10; // from the server: the shortest password accepted
     var canCreate = true; // from the server: whether this visitor may create stashes
     var suggestion = ''; // a random name, shown as the placeholder and used when Create is pressed with the box empty
     var $ = function (id) { return document.getElementById(id); };
+    var U = window.StashlyUtil;
+    var api = U.api;
+    var make = U.make;
 
     var openInput = $('openInput');
+    var openButton = $('openButton');
+    var openStatus = $('openStatus');
+    var addButton = $('addStashButton');
+    var dialog = $('createDialog');
     var slugInput = $('slugInput');
     var passwordInput = $('passwordInput');
     var ttlSelect = $('ttlSelect');
     var createButton = $('createButton');
-    var openButton = $('openButton');
-    var openStatus = $('openStatus');
     var createStatus = $('createStatus');
     var slugHint = $('slugHint');
     var DEFAULT_HINT = slugHint.textContent;
-
     var errors = { open: $('openError'), slug: $('slugError'), password: $('passwordError'), ttl: $('ttlError') };
-
-    // Each card clears its own messages: what you type in one says nothing about the other
-    function clearOpen() {
-        errors.open.textContent = '';
-        openStatus.textContent = '';
-        openStatus.classList.remove('error');
-    }
-
-    function clearCreate() {
-        ['slug', 'password', 'ttl'].forEach(function (key) { errors[key].textContent = ''; });
-        createStatus.textContent = '';
-        createStatus.classList.remove('error');
-    }
 
     function say(status, message, isError) {
         status.textContent = message;
         status.classList.toggle('error', Boolean(isError));
     }
-
-    var api = window.StashlyUtil.api;
 
     function validateName(value) {
         var slug = value.trim().toLowerCase();
@@ -51,6 +42,8 @@
         if (!/^[a-z0-9_-]+$/.test(slug)) return 'Use only letters, numbers, dashes and underscores.';
         return '';
     }
+
+    // ---- the server's rules: who may create, and the choices in the form ----
 
     // Without a password the name is the only lock. The server refuses a name shorter than minOpen; shorter than a
     // generated name is still easy to guess, so nudge towards a password.
@@ -69,73 +62,31 @@
         }
     }
 
-    function suggest() {
-        return api('/api/stashes/suggest').then(function (res) {
-            if (res.ok) {
-                suggestion = res.body.slug;
-                slugInput.placeholder = suggestion;
-            }
+    // When creating is limited (to the admin, or to signed-in users) the Add stash button is switched off and a notice says
+    // why. Opening a stash still works. A sign-in on this page can lift the limit, so this runs again after it.
+    function applyConfig(body) {
+        canCreate = Boolean(body.canCreate);
+        minOpen = Number(body.minOpenNameLength) || 0;
+        minPassword = Number(body.minPasswordLength) || minPassword;
+        $('adminNotice').classList.toggle('hidden', canCreate || body.createRule !== 'admin');
+        $('loginNotice').classList.toggle('hidden', canCreate || body.createRule !== 'login');
+        addButton.disabled = !canCreate;
+        addButton.title = canCreate ? '' : 'You cannot create stashes on this server';
+        // The expiry choices, and the one to start on (it can differ for someone who is signed in)
+        var keep = ttlSelect.value;
+        ttlSelect.textContent = '';
+        body.ttlOptions.forEach(function (option) {
+            var el = document.createElement('option');
+            el.value = option.key;
+            el.textContent = option.label;
+            ttlSelect.appendChild(el);
         });
-    }
-
-    // When creating is limited (to the admin, or to signed-in users), a visitor gets a notice, and the whole create
-    // card is switched off. Opening a stash still works.
-    function lockCreate(rule) {
-        canCreate = false;
-        $(rule === 'login' ? 'loginNotice' : 'adminNotice').classList.remove('hidden');
-        createButton.disabled = true;
-        createButton.title = 'You cannot create stashes on this server';
-        Array.prototype.forEach.call($('createFields').querySelectorAll('input, select, button'), function (el) { el.disabled = true; });
-    }
-
-    // ---- the signed-in account: "My stashes" in the menu and on this page ----
-
-    var SIGNED_IN_KEY = 'sl_signed_in';
-    function rememberedSignedIn() {
-        try { return localStorage.getItem(SIGNED_IN_KEY) === '1'; } catch (e) { return false; }
-    }
-    function rememberSignedIn(value) {
-        try { localStorage.setItem(SIGNED_IN_KEY, value ? '1' : '0'); } catch (e) { /* not remembered */ }
-    }
-    // Someone who was signed in last time sees "My stashes" in the menu straight away (the check below confirms it),
-    // instead of the menu changing after the page has drawn
-    if (rememberedSignedIn()) $('accountNavLink').classList.remove('hidden');
-
-    function showAccountLink() {
-        if (!rememberedSignedIn()) $('accountLink').classList.remove('hidden');
-        api('/api/me').then(function (res) {
-            var user = res.ok && res.body && res.body.user;
-            rememberSignedIn(Boolean(user));
-            if (!user) {
-                $('accountNavLink').classList.add('hidden');
-                $('accountLink').classList.remove('hidden');
-                return;
-            }
-            // Signed in: "My stashes" joins the main menu and the footer's "Sign in" goes away
-            $('accountNavLink').classList.remove('hidden');
-            $('accountNavLink').title = 'My stashes, signed in as ' + user.username;
-            $('accountLink').classList.add('hidden');
-        }).catch(function () { /* keeps saying "Sign in" */ });
+        ttlSelect.value = keep && Array.prototype.some.call(ttlSelect.options, function (o) { return o.value === keep; }) ? keep : body.defaultTtl;
+        updateHint();
     }
 
     function loadConfig() {
-        // shell.js has already asked for the config; reuse that answer instead of asking again
-        return (window.StashlyConfig ? window.StashlyConfig() : api('/api/config')).then(function (res) {
-            if (!res.ok) return;
-            if (!res.body.canCreate) lockCreate(res.body.createRule);
-            if (res.body.accountsEnabled) showAccountLink();
-            minOpen = Number(res.body.minOpenNameLength) || 0;
-            minPassword = Number(res.body.minPasswordLength) || minPassword;
-            updateHint();
-            ttlSelect.textContent = '';
-            res.body.ttlOptions.forEach(function (option) {
-                var el = document.createElement('option');
-                el.value = option.key;
-                el.textContent = option.label;
-                if (option.key === res.body.defaultTtl) el.selected = true;
-                ttlSelect.appendChild(el);
-            });
-        });
+        return api('/api/config').then(function (res) { if (res.ok && res.body) applyConfig(res.body); }).catch(function () { /* keeps what it had */ });
     }
 
     // ---- opening ----
@@ -146,23 +97,17 @@
         return found ? found[0] : null;
     }
 
-    function openLink(text) {
-        var target = addressOf(text);
-        if (!target) return false;
-        window.location.href = target;
-        return true;
-    }
-
     function openStash() {
-        clearOpen();
+        errors.open.textContent = '';
+        say(openStatus, '', false);
         var raw = openInput.value.trim();
         if (!raw) {
             errors.open.textContent = 'Type the name of a stash, or paste a link to one.';
             openInput.focus();
             return;
         }
-        // Someone pasted a whole address into the box
-        if (openLink(raw)) return;
+        var target = addressOf(raw);
+        if (target) { window.location.href = target; return; }
         var name = raw.toLowerCase();
         var problem = validateName(name);
         if (problem) {
@@ -178,7 +123,9 @@
             if (res.ok) {
                 window.location.href = '/s/' + encodeURIComponent(name);
             } else if (res.status === 404) {
-                pointToCreate(name);
+                // Not a stash yet: offer to make it
+                if (canCreate) openCreate(name, 'There is no stash called "' + name + '". Create it now?');
+                else errors.open.textContent = 'There is no stash called "' + name + '".';
             } else {
                 say(openStatus, (res.body && res.body.error) || 'Something went wrong. Try again.', true);
             }
@@ -188,16 +135,36 @@
         });
     }
 
-    // The name is not a stash. Making one is the other card's job, so this says so and points there
-    function pointToCreate(name) {
-        errors.open.textContent = 'There is no stash called "' + name + '" — create it in the card beside this one.';
-        var card = $('createForm');
-        card.classList.add('point');
-        card.scrollIntoView({ block: 'nearest' });
-        setTimeout(function () { card.classList.remove('point'); }, 2500);
+    // ---- adding ----
+
+    function suggest() {
+        return api('/api/stashes/suggest').then(function (res) {
+            if (res.ok) {
+                suggestion = res.body.slug;
+                slugInput.placeholder = suggestion;
+            }
+        });
     }
 
-    // ---- creating ----
+    function clearCreate() {
+        ['slug', 'password', 'ttl'].forEach(function (key) { errors[key].textContent = ''; });
+        say(createStatus, '', false);
+    }
+
+    function openCreate(name, message) {
+        if (!canCreate) return;
+        clearCreate();
+        slugInput.value = name || '';
+        passwordInput.value = '';
+        updateHint();
+        if (message) say(createStatus, message, false);
+        // A fresh answer: someone who just signed in may start on another expiry, and the limits may have changed
+        loadConfig();
+        suggest();
+        createButton.disabled = false;
+        U.openDialog(dialog);
+        slugInput.focus();
+    }
 
     function createStash() {
         clearCreate();
@@ -245,34 +212,50 @@
         });
     }
 
-    $('openForm').addEventListener('submit', function (event) {
-        event.preventDefault();
-        openStash();
-    });
+    // ---- the stashes opened on this device (for anyone who is not signed in) ----
 
-    $('createForm').addEventListener('submit', function (event) {
-        event.preventDefault();
-        createStash();
-    });
+    function recent() {
+        try {
+            var list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+            return Array.isArray(list) ? list.filter(function (name) { return typeof name === 'string' && /^[a-z0-9_-]{4,64}$/.test(name); }) : [];
+        } catch (e) { return []; }
+    }
 
+    function paintRecent() {
+        var list = $('recentList');
+        var names = recent();
+        list.textContent = '';
+        names.forEach(function (name) {
+            var li = make('li', 'stash-row card');
+            var id = make('div', 'stash-id');
+            var link = make('a', 'mono follow-name row-link', name);
+            link.href = '/s/' + encodeURIComponent(name);
+            id.appendChild(link);
+            li.appendChild(id);
+            list.appendChild(li);
+        });
+        $('recentCount').textContent = names.length ? String(names.length) : '';
+        $('recentEmpty').classList.toggle('hidden', names.length > 0);
+    }
+
+    // ---- wiring ----
+
+    $('openForm').addEventListener('submit', function (event) { event.preventDefault(); openStash(); });
+    openInput.addEventListener('input', function () { errors.open.textContent = ''; });
+    addButton.addEventListener('click', function () { openCreate('', ''); });
+    $('createForm').addEventListener('submit', function (event) { event.preventDefault(); createStash(); });
+    $('createCancel').addEventListener('click', function () { dialog.close(); });
+    U.closeOnBackdrop(dialog);
     $('regenerateButton').addEventListener('click', function () {
         suggest().then(function () { slugInput.value = suggestion; updateHint(); });
         slugInput.focus();
     });
     slugInput.addEventListener('input', function () { errors.slug.textContent = ''; updateHint(); });
     passwordInput.addEventListener('input', function () { errors.password.textContent = ''; updateHint(); });
-    openInput.addEventListener('input', function () { errors.open.textContent = ''; });
 
-    $('curlExample').textContent =
-        '# send a note\n' +
-        'curl -d "text to share" -H "Content-Type: text/plain" ' + location.origin + '/api/stashes/NAME/notes\n\n' +
-        '# send a file\n' +
-        'curl -X POST ' + location.origin + '/api/stashes/NAME/files -H "X-File-Name: report.pdf" -H "Content-Type: application/octet-stream" --data-binary @report.pdf\n\n' +
-        '# read the newest note\n' +
-        'curl ' + location.origin + '/api/stashes/NAME/latest';
+    window.StashlyHome = { paintRecent: paintRecent, refresh: loadConfig };
 
-    window.StashlyUtil.showFlash();
-    loadConfig();
-    suggest();
-    openInput.focus();
+    U.showFlash();
+    // shell.js has already asked for the config; reuse that answer instead of asking again
+    (window.StashlyConfig ? window.StashlyConfig() : api('/api/config')).then(function (res) { if (res.ok && res.body) applyConfig(res.body); }).catch(function () { /* the button stays on */ });
 })();

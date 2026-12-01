@@ -28,7 +28,7 @@ test('the footer of the menu shows the version with a "What is new" link, below 
     assert.match(css, /\.sidebar-footer \.theme-switch \{ order: 1;/);
     assert.match(css, /\.version-btn \{ order: 20;/);
     assert.match(css, /\.nav-account \{ order: 10;/);
-    for (const page of ['index', 'stash', 'account', 'admin', 'settings']) {
+    for (const page of ['stash', 'account', 'admin', 'settings']) {
         const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'views', page + '.html'), 'utf8');
         assert.equal((html.match(/data-theme-set="/g) || []).length, 3, page);
     }

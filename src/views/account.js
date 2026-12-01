@@ -19,8 +19,17 @@
     var openDialog = U.openDialog;
     var closeOnBackdrop = U.closeOnBackdrop;
 
+    // The page is the home page: the same top for everyone, then the sign-in (when accounts are on and nobody is signed in),
+    // the lists of a signed-in user, or, for guests, the stashes opened on this device
     function show(name) {
         Object.keys(states).forEach(function (key) { states[key].classList.toggle('hidden', key !== name); });
+        var signedIn = name === 'account';
+        $('homeTitle').textContent = signedIn ? 'My stashes' : 'Stashly';
+        document.title = signedIn ? 'My stashes · Stashly' : 'Stashly';
+        ['whoInfo', 'roleChip', 'logoutButton'].forEach(function (id) { $(id).classList.toggle('hidden', !signedIn); });
+        var guest = name === 'disabled' || name === 'login';
+        $('recentGroup').classList.toggle('hidden', !guest);
+        if (guest && window.StashlyHome) window.StashlyHome.paintRecent();
     }
 
     // Static markup from this file (never from the server)
@@ -531,6 +540,7 @@
             refreshAdminNav();
             show('account');
             U.showFlash();
+            if (window.StashlyHome) window.StashlyHome.refresh();
             paintClipboard();
             loadList();
             startRefresh();
