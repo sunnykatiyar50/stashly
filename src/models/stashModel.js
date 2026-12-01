@@ -604,6 +604,13 @@ class StashModel {
         return changed ? this.getItem(stashId, id) : null;
     }
 
+    // Makes a note secret (its text is masked in the page). Only notes can be secret, so a file gives null, as does a clip that
+    // is gone. Editing is not involved, so the edited time stays.
+    setSecret(stashId, id) {
+        const changed = this.db.prepare("UPDATE items SET secret = 1 WHERE stash_id = ? AND id = ? AND kind = 'note'").run(stashId, id).changes;
+        return changed ? this.getItem(stashId, id) : null;
+    }
+
     // Replaces a clip's tags (a list the caller has checked). Tagging is not an edit, so the edited time stays.
     setTags(stashId, id, tags) {
         const changed = this.db.prepare('UPDATE items SET tags = ? WHERE stash_id = ? AND id = ?').run(serializeTags(tags), stashId, id).changes;

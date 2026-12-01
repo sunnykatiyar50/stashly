@@ -119,7 +119,7 @@
 
     function isMenuOpen() { return Boolean(openMenu); }
 
-    // items: [{ label, onClick, danger, ariaLabel }]. A null entry draws a divider. Choosing an item closes the menu and gives
+    // items: [{ label, onClick, danger, ariaLabel }], or a function returning that list. A null entry draws a divider. Choosing an item closes the menu and gives
     // the focus back to the button (a dialog the item opens takes it from there).
     function menuButton(items, label) {
         var button = document.createElement('button');
@@ -148,7 +148,8 @@
             var menu = document.createElement('div');
             menu.className = 'row-menu';
             menu.setAttribute('role', 'menu');
-            items.forEach(function (item) {
+            // A function gives the entries as they are right now (a menu whose choices depend on what is ticked)
+            (typeof items === 'function' ? items() : items).forEach(function (item) {
                 if (!item) {
                     var rule = document.createElement('div');
                     rule.className = 'row-menu-rule';

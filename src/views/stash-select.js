@@ -1,5 +1,5 @@
 // The stash page: select mode. A button above the list turns on a tick box on every clip; the bar that appears then pins,
-// unpins or deletes the ticked clips together (the server does it in one request: POST /items/bulk). A delete is one
+// unpins, moves, tags, makes secret or deletes the ticked clips together (the server does it in one request: POST /items/bulk). A delete is one
 // Undo away, for all of them at once. Only for someone with full access.
 (function () {
     'use strict';
@@ -37,6 +37,38 @@
         return n === 1 ? '1 clip' : n + ' clips';
     }
 
+    // Whether Move to... is offered: whoever manages the stash and is signed in (it goes to a stash of theirs)
+    // (canMove is defined further down)
+
+    // The entries of the Actions menu, for what is ticked right now: only what would change something is offered
+    function bulkMenuItems() {
+        var ids = pickedIds();
+        var items = ids.map(findItem).filter(Boolean);
+        var pinnedCount = items.filter(function (item) { return item.pinned; }).length;
+        var list = [];
+        if (pinnedCount < items.length) list.push({ label: 'Pin', onClick: function () { setPinnedMany(true); } });
+        if (pinnedCount) list.push({ label: 'Unpin', onClick: function () { setPinnedMany(false); } });
+        if (canMove()) list.push({ label: 'Move to...', onClick: function () { openMove(); } });
+        list.push({ label: 'Add tag...', onClick: function () { tagManyAsk(true); } });
+        if (items.some(function (item) { return (item.tags || []).length; })) list.push({ label: 'Remove tag...', onClick: function () { tagManyAsk(false); } });
+        // Only notes can be secret, and a note that already is has nothing to change
+        if (items.some(function (item) { return item.kind === 'note' && !item.secret; })) list.push({ label: 'Make secret', onClick: secretMany });
+        list.push(null);
+        list.push({ label: 'Delete', danger: true, onClick: deleteMany });
+        return list;
+    }
+
+    // The one button that holds the actions (a "..." menu), made once and put in the bar
+    var bulkMenu = P.menuButton ? P.menuButton(bulkMenuItems, 'Actions for the selected clips') : null;
+    if (bulkMenu) {
+        bulkMenu.classList.add('bulk-menu');
+        var menuText = document.createElement('span');
+        menuText.textContent = 'Actions';
+        bulkMenu.insertBefore(menuText, bulkMenu.firstChild);
+        bulkMenu.disabled = true;
+        $('bulkMenuSlot').appendChild(bulkMenu);
+    }
+
     // Brings the rows, the count and the buttons in line with what is ticked
     function updateBulk() {
         if (!state.selecting) return;
@@ -46,21 +78,12 @@
         });
         var ids = pickedIds();
         var items = ids.map(findItem).filter(Boolean);
-        var pinnedCount = items.filter(function (item) { return item.pinned; }).length;
         $('bulkCount').textContent = ids.length ? ids.length + ' selected' : 'Nothing selected';
         var all = state.items.length > 0 && ids.length === state.items.length;
         $('bulkAll').textContent = all ? 'Clear' : 'Select all';
         $('bulkAll').title = state.hasMore ? 'Selects the clips loaded so far' : '';
         $('bulkAll').disabled = !state.items.length;
-        // Pin is offered when a ticked clip is not pinned, Unpin when one is
-        $('bulkPin').disabled = items.length === 0 || pinnedCount === items.length;
-        $('bulkUnpin').disabled = pinnedCount === 0;
-        // Move to... is for whoever manages the stash and is signed in (it goes to a stash of theirs)
-        $('bulkMove').classList.toggle('hidden', !canMove());
-        $('bulkMove').disabled = items.length === 0;
-        $('bulkTag').disabled = items.length === 0;
-        $('bulkUntag').disabled = !items.some(function (item) { return (item.tags || []).length; });
-        $('bulkDelete').disabled = items.length === 0;
+        if (bulkMenu) bulkMenu.disabled = items.length === 0;
         Array.prototype.forEach.call($('items').children, function (el) {
             if (!el.dataset.id) return;
             var on = Boolean(state.picked[el.dataset.id]);
@@ -185,9 +208,22 @@
         anchorId = null;
         updateBulk();
     });
-    $('bulkPin').addEventListener('click', function () { setPinnedMany(true); });
-    $('bulkUnpin').addEventListener('click', function () { setPinnedMany(false); });
-    $('bulkDelete').addEventListener('click', deleteMany);
+
+    // Makes the ticked notes secret (masked in the page). Files stay as they are.
+    function secretMany() {
+        var ids = pickedIds().filter(function (id) {
+            var item = findItem(id);
+            return item && item.kind === 'note' && !item.secret;
+        });
+        if (!ids.length) return;
+        if (!window.confirm('Make ' + noun(ids.length) + ' secret? Their text will be hidden until someone reveals it.')) return;
+        send('secret', ids, 'Could not do that.').then(function (body) {
+            if (!body) return;
+            body.items.forEach(onItemUpdated);
+            clearPicks();
+            toast('Made ' + noun(body.items.length) + ' secret');
+        });
+    }
 
     // Adds one tag to the ticked clips, or takes one off. The name is asked for; the tags the ticked clips already
     // have are offered when taking one off.
@@ -271,7 +307,6 @@
 
     $('moveCancel').addEventListener('click', function () { moveDialog.close(); });
     closeOnBackdrop(moveDialog);
-    $('bulkMove').addEventListener('click', function () { openMove(); });
     $('moveForm').addEventListener('submit', function (event) {
         event.preventDefault();
         var ids = moveIds.slice();
@@ -301,8 +336,6 @@
         }).catch(function () { $('moveSave').disabled = false; $('moveError').textContent = 'Could not reach the server.'; });
     });
 
-    $('bulkTag').addEventListener('click', function () { tagManyAsk(true); });
-    $('bulkUntag').addEventListener('click', function () { tagManyAsk(false); });
     // Escape leaves select mode (when the keyboard is in the clip list or its bar)
     $('items').closest('.clip-pane').addEventListener('keydown', function (event) {
         if (event.key === 'Escape' && state.selecting) {

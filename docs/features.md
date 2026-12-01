@@ -118,7 +118,7 @@ _Options > Organize > Tags._
 _Full access._
 
 - The check button above the list turns on a tick box on every clip.
-- Tap rows to tick them (Shift-click ticks a range), then **Pin**, **Unpin**, **Tag**, **Untag** or **Delete** them together (**Tag** asks for one tag and adds it to every ticked clip); **Select all** ticks every clip loaded so far.
+- Tap rows to tick them (Shift-click ticks a range), then open the **Actions** menu to **Pin**, **Unpin**, **Move to...**, **Add tag...**, **Remove tag...**, **Make secret** or **Delete** them together (a tag action asks for one tag; **Make secret** masks the ticked notes, files are left alone, and it cannot be undone from here); **Select all** ticks every clip loaded so far.
 - Deleting pinned clips asks first, and one **Undo** brings back everything a bulk delete removed.
 - Escape or **Done** leaves select mode.
 
