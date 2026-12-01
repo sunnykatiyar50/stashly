@@ -36,13 +36,18 @@ test('the account block asks who is signed in, shows the name, the username and 
     assert.ok(view('admin.js').includes('StashlyAccountNav.refresh'));
 });
 
-test('the theme switch sits above the account card, and the version below it', () => {
+test('the footer reads Settings, the theme switch, the account card with its sign-out icon at the right, then the version', () => {
     const script = view('account-nav.js');
     assert.ok(script.includes('footer.appendChild(block)'));
     assert.ok(!script.includes('footer.insertBefore(block, footer.firstChild)'));
     // Settings and Sign out at the top of the footer, the card with the name last; the footer order is theme switch, account, version
     assert.match(view('styles.css'), /\.nav-account\s*\{[^}]*order: 10;[^}]*border-radius: 10px/);
-    assert.ok(script.includes('footer.appendChild(block._signOut)'));
+    assert.ok(script.includes('footer.appendChild(block._settings)'));
+    // Sign out is an icon button at the right end of the name row, inside the card, not a row of its own in the footer
+    assert.ok(script.includes('who.appendChild(out)'));
+    assert.ok(!script.includes('_signOut'));
+    assert.ok(script.includes("out.setAttribute('aria-label', 'Sign out')"));
+    assert.match(view('styles.css'), /\.nav-signout\s*\{[^}]*margin-left: auto/);
 });
 
 test('the admin page does not show two Sign out buttons once the account block is there', () => {
