@@ -63,6 +63,8 @@ function createStashRoutes({ controller, config }) {
     const textBody = (req, res, next) => express.text({ type: 'text/plain', limit: config.maxNoteBytes })(req, res, next);
 
     // A thumbnail is raw image bytes whatever Content-Type is claimed; anything over the limit is refused with a 413
+    // 500 clips of up to a note's size each would be a lot more than a real backup; the limit is what a piece of a big file needs
+    const importBody = (req, res, next) => express.json({ limit: Math.max(config.maxNoteBytes * 20, 8 * 1048576) })(req, res, next);
     const thumbBody = (req, res, next) => express.raw({ type: () => true, limit: config.maxThumbBytes })(req, res, next);
 
     router.get('/suggest', readLimiter, c.suggest);
@@ -84,6 +86,9 @@ function createStashRoutes({ controller, config }) {
     router.post('/:slug/session', ...anyRole, c.setSession);
     // The whole stash as a zip (not for drop-box links, which cannot read)
     router.get('/:slug/export', readLimiter, ...read, c.files.exportZip);
+    router.get('/:slug/export/clipper', readLimiter, ...read, c.imports.exportClipper);
+    // Clips brought in from a file: the page sends them in pieces of up to 500, so this body is bigger than a note's
+    router.post('/:slug/import', postLimiter, ...full, importBody, c.imports.importClips);
     router.get('/:slug/events', readLimiter, ...read, c.stream);
     // GET never changes anything. POST also reads a burn-after-reading note, which deletes it.
     router.get('/:slug/latest', readLimiter, ...read, c.latest);

@@ -323,6 +323,22 @@
             </div>
         </div>
     </dialog>
+    <!-- Import clips: what is in the file, which folders to bring in, and what that does to the stash (stash-import.js) -->
+    <dialog id="importDialog" class="qr-dialog share-dialog import-dialog" aria-labelledby="importTitle">
+        <div class="qr-body share-body">
+            <h2 id="importTitle">Import clips</h2>
+            <p class="muted" id="importSummary"></p>
+            <div id="importFolders" class="import-folders"></div>
+            <label class="opt" id="importTagRow"><input type="checkbox" id="importAsTags" checked /> <span id="importTagLabel">Make folders into tags</span></label>
+            <div id="importCapacity" class="import-capacity hidden" role="group" aria-label="This stash's size"></div>
+            <progress id="importProgress" class="hidden" max="100" value="0"></progress>
+            <small class="field-error" id="importError" role="alert"></small>
+            <div class="qr-actions">
+                <button type="button" id="importCancel" class="ghost">Cancel</button>
+                <button type="button" id="importGo" class="primary">Import</button>
+            </div>
+        </div>
+    </dialog>
     <dialog id="optionsDialog" class="qr-dialog share-dialog" aria-labelledby="optionsTitle">
         <div class="qr-body share-body">
             <h2 id="optionsTitle">Options</h2>
@@ -331,6 +347,7 @@
             <nav class="opt-nav" role="tablist" aria-label="Groups of options" aria-orientation="vertical">
                 <button type="button" class="opt-nav-item" role="tab" id="optNav-general" data-group="general" aria-controls="optSection-general" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg><span>General</span></button>
                 <button type="button" class="opt-nav-item" role="tab" id="optNav-organize" data-group="organize" aria-controls="optSection-organize" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>Organize</span></button>
+                <button type="button" class="opt-nav-item" role="tab" id="optNav-import" data-group="import" aria-controls="optSection-import" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg><span><span class="opt-long">Import / Export</span><span class="opt-short">Data</span></span></button>
                 <button type="button" class="opt-nav-item" role="tab" id="optNav-access" data-group="access" aria-controls="optSection-access" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Access</span></button>
                 <button type="button" class="opt-nav-item" role="tab" id="optNav-device" data-group="device" aria-controls="optSection-device" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span><span class="opt-long">This device</span><span class="opt-short">Device</span></span></button>
                 <button type="button" class="opt-nav-item danger" role="tab" id="optNav-danger" data-group="danger" aria-controls="optSection-danger" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg><span><span class="opt-long">Danger zone</span><span class="opt-short">Danger</span></span></button>
@@ -417,6 +434,27 @@
                 <strong>Keep only the last</strong>
                 <label class="opt"><select id="keepSelect"></select></label>
                 <span class="muted" data-more="So the stash works like a rolling clipboard. Pinned items are never deleted by this.">Older items are deleted as new ones arrive.</span>
+            </div>
+            </section>
+            <section class="opt-section hidden" id="optSection-import" data-section="import" role="tabpanel" aria-labelledby="optNav-import">
+                <h3 id="optHead-import" class="offscreen">Import and export</h3>
+            <div class="share-row hidden" data-option="import">
+                <strong>Import clips from a file</strong>
+                <span class="muted" data-more="Works with a backup from Clipper for Android (each folder becomes a tag) and with Stashly's own simple format, so you can bring clips from another app. You choose which folders to bring in before anything is added. Nothing is deleted unless this stash is set to keep only the last few clips, and you are told before that.">A Clipper backup (.json), or a simple file of your own.</span>
+                <div class="share-actions">
+                    <button type="button" id="importChoose" class="ghost small">Choose a file...</button>
+                    <button type="button" id="importSample" class="link-button">Download a sample file</button>
+                    <input type="file" id="importFile" class="hidden" accept=".json,application/json" />
+                </div>
+                <small class="field-error" id="importFileError" role="alert"></small>
+            </div>
+            <div class="share-row hidden" data-option="export">
+                <strong>Export</strong>
+                <span class="muted" data-more="The Clipper backup holds the notes only: each tag becomes a folder (a clip with several tags goes in the folder of its first one), and files and burn-after-reading notes are left out. The zip holds everything, files included, and a stash.json with the tags and titles.">Take the clips out of this stash.</span>
+                <div class="share-actions">
+                    <a id="exportClipper" class="button-link ghost small" download>Clipper backup (.json)</a>
+                    <a id="exportZip" class="button-link ghost small" download>Everything (.zip)</a>
+                </div>
             </div>
             </section>
             <section class="opt-section hidden" id="optSection-access" data-section="access" role="tabpanel" aria-labelledby="optNav-access">
@@ -628,6 +666,7 @@
     <script src="/stash-live.js"></script>
     <script src="/stash-options.js"></script>
     <script src="/stash-tags-manage.js"></script>
+    <script src="/stash-import.js"></script>
     <script src="/stash-people.js"></script>
     <script src="/stash-share.js"></script>
     <script src="/stash-account.js"></script>

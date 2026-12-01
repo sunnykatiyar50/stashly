@@ -18,21 +18,22 @@ const sectionOf = (dialog, key) => {
 };
 const rowsIn = text => [...text.matchAll(/data-option="([a-z]+)"/g)].map(m => m[1]);
 
-test('Options has five groups as a side list of tabs, one panel each, and the rows are where they belong', () => {
+test('Options has six groups as a side list of tabs, one panel each, and the rows are where they belong', () => {
     const html = src('stash.html');
     const dialog = dialogOf(html);
     assert.match(dialog, /<div class="opt-layout" id="optLayout">\s*<nav class="opt-nav" role="tablist"[^>]*aria-orientation="vertical"/);
     const tabs = [...dialog.matchAll(/class="opt-nav-item[^"]*" role="tab" id="optNav-([a-z]+)" data-group="([a-z]+)" aria-controls="optSection-\1"/g)].map(m => m[2]);
-    assert.deepEqual(tabs, ['general', 'organize', 'access', 'device', 'danger']);
+    assert.deepEqual(tabs, ['general', 'organize', 'import', 'access', 'device', 'danger']);
     const panels = [...dialog.matchAll(/id="optSection-([a-z]+)"[^>]*role="tabpanel" aria-labelledby="optNav-\1"/g)].map(m => m[1]);
     assert.deepEqual(panels, tabs);
     // The two long labels have a short form for a phone
     assert.match(dialog, /<span class="opt-long">This device<\/span><span class="opt-short">Device<\/span>/);
     assert.match(dialog, /<span class="opt-long">Danger zone<\/span><span class="opt-short">Danger<\/span>/);
     // Panels start hidden; the script shows the one that is open
-    assert.equal((dialog.match(/class="opt-section[^"]* hidden"/g) || []).length, 5);
+    assert.equal((dialog.match(/class="opt-section[^"]* hidden"/g) || []).length, 6);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'general')), ['rename', 'displayname', 'expiry', 'owner']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'organize')), ['tags', 'move', 'content', 'filetypes', 'keep']);
+    assert.deepEqual(rowsIn(sectionOf(dialog, 'import')), ['import', 'export']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'access')), ['people', 'private', 'session']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'device')), ['list', 'tab', 'notify']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'danger')), ['danger']);

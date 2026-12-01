@@ -12,6 +12,7 @@ const { noopMetrics } = require('../utils/metrics');
 const { grantRole, normalizeUsername } = require('../models/userModel');
 const { ClipShareController } = require('./stash/clipShareController');
 const { TagController } = require('./stash/tagController');
+const { ImportController } = require('./stash/importController');
 const { MemberController } = require('./stash/memberController');
 const { FileController } = require('./stash/fileController');
 const { MAX_BULK, CONTENT_KINDS, contentOf, FILE_MODES, fileTypesOf } = require('./stash/shared');
@@ -78,6 +79,7 @@ class StashController {
         // The rest of the stash routes, each a controller of its own that reads this one's helpers (see stash/part.js)
         this.clips = new ClipShareController(this);
         this.tags = new TagController(this);
+        this.imports = new ImportController(this);
         this.members = new MemberController(this);
         this.files = new FileController(this);
     }
