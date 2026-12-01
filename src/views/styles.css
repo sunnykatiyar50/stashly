@@ -1142,7 +1142,8 @@ body:not(.stash-open) .in-topbar { display: none; }
 .nav-sub a.active { background: var(--sidebar-active); color: #fff; border-left-color: #fff; font-weight: 600; }
 body.sidebar-collapsed .nav-sub { display: none; }
 .docs-layout { display: flex; flex-direction: column; gap: 14px; }
-.docs-nav { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; padding: 12px 14px; }
+.docs-layout > * { min-width: 0; }
+.docs-nav { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; padding: 12px 14px; }
 .docs-toc { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; max-height: 96px; overflow: auto; }
 .docs-toc a { display: block; padding: 3px 10px; border-radius: 999px; background: var(--surface-alt); color: var(--text-soft); font-size: 12.5px; text-decoration: none; }
 .docs-toc a:hover { background: var(--blue-soft); color: var(--blue); }
