@@ -53,3 +53,13 @@ test('every page has the Docs link in its menu, and the Docker image carries the
     // The built-in pages that show it
     assert.ok(read('src', 'views', 'docs.js').includes('/docs/content/'));
 });
+
+test('on the Docs page the Docs link opens and closes the list of its pages, just above Settings', () => {
+    const shell = read('src', 'views', 'shell.js');
+    assert.match(shell, /link\.addEventListener\('click', function \(event\) \{\s*event\.preventDefault\(\);\s*closed = !closed;/);
+    assert.ok(shell.includes("'aria-expanded'") && shell.includes("tabs.classList.toggle('hidden', shut)"));
+    const html = read('src', 'views', 'docs.html');
+    const footer = html.slice(html.indexOf('<div class="sidebar-footer">'));
+    assert.ok(footer.indexOf('id="docsTabs"') > -1 && footer.indexOf('id="docsTabs"') < footer.indexOf('id="themeSwitch"'));
+    assert.match(read('src', 'views', 'styles.css'), /\.sidebar-footer #docsNavLink, \.sidebar-footer #docsTabs \{ order: -1; \}/);
+});

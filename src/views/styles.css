@@ -1159,6 +1159,11 @@ body:not(.stash-open) .in-topbar { display: none; }
 .nav-sub a:hover { background: var(--sidebar-hover); color: #fff; }
 .nav-sub a.active { background: var(--sidebar-active); color: #fff; border-left-color: #fff; font-weight: 600; }
 body.sidebar-collapsed .nav-sub { display: none; }
+.nav-sub.hidden { display: none; }
+/* A link that opens a list below it shows a small arrow at the right, turned when the list is open */
+.nav-link.has-sub::after { content: ''; margin-left: auto; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translate(-2px, -2px); transition: transform 0.15s; opacity: 0.7; }
+.nav-link.has-sub.collapsed::after { transform: rotate(-45deg); }
+body.sidebar-collapsed .nav-link.has-sub::after { display: none; }
 .docs-layout { display: flex; flex-direction: column; gap: 14px; }
 .docs-layout > * { min-width: 0; }
 .docs-nav { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; padding: 12px 14px; }

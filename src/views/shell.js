@@ -92,7 +92,28 @@
         label.textContent = 'Docs';
         link.appendChild(label);
         // On the Docs page its own pages are listed under the link
-        nav.insertBefore(link, document.getElementById('docsTabs') || nav.firstChild);
+        var tabs = document.getElementById('docsTabs');
+        nav.insertBefore(link, tabs || nav.firstChild);
+        // On the Docs page the link also opens and closes the list of its pages (open to start with, and remembered)
+        if (tabs && location.pathname === '/docs') {
+            var KEY = 'sl_docs_menu_closed';
+            var closed = false;
+            try { closed = localStorage.getItem(KEY) === '1'; } catch (e) { /* not remembered */ }
+            var set = function (shut) {
+                tabs.classList.toggle('hidden', shut);
+                link.classList.toggle('collapsed', shut);
+                link.setAttribute('aria-expanded', shut ? 'false' : 'true');
+            };
+            link.setAttribute('aria-controls', 'docsTabs');
+            link.classList.add('has-sub');
+            set(closed);
+            link.addEventListener('click', function (event) {
+                event.preventDefault();
+                closed = !closed;
+                set(closed);
+                try { localStorage.setItem(KEY, closed ? '1' : '0'); } catch (e) { /* not remembered */ }
+            });
+        }
     }
     addDocsLink();
 
