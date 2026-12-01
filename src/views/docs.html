@@ -43,6 +43,13 @@
                 <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
                 <span class="label">Home</span>
             </a>
+            <!-- The Docs link is added above this list by shell.js; the four pages sit under it in the menu -->
+            <ul id="docsTabs" class="nav-sub" aria-label="Docs pages">
+                <li><a href="#start" data-doc="start">Getting started</a></li>
+                <li><a href="#features" data-doc="features">Features</a></li>
+                <li><a href="#api" data-doc="api">API and scripts</a></li>
+                <li><a href="#mcp" data-doc="mcp">AI assistants (MCP)</a></li>
+            </ul>
         </nav>
         <div class="sidebar-footer">
             <div id="themeSwitch" class="theme-switch" role="group" aria-label="Theme">
@@ -63,16 +70,12 @@
             </header>
 
             <div class="docs-layout">
-                <nav class="docs-nav card" aria-label="Docs">
-                    <ul id="docsTabs" class="docs-tabs">
-                        <li><a href="#start" data-doc="start">Getting started</a></li>
-                        <li><a href="#features" data-doc="features">Features</a></li>
-                        <li><a href="#api" data-doc="api">API and scripts</a></li>
-                        <li><a href="#mcp" data-doc="mcp">AI assistants (MCP)</a></li>
-                    </ul>
+                <nav class="docs-nav card" aria-label="On this page">
                     <input type="search" id="docsSearch" class="docs-search" placeholder="Search this page" aria-label="Search this page" autocomplete="off" />
-                    <p class="docs-toc-title muted">On this page</p>
-                    <ul id="docsToc" class="docs-toc"></ul>
+                    <div class="docs-toc-wrap">
+                        <p class="docs-toc-title muted">On this page</p>
+                        <ul id="docsToc" class="docs-toc"></ul>
+                    </div>
                 </nav>
 
                 <article id="docsBody" class="docs-body card" aria-live="polite"></article>
