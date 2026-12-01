@@ -391,6 +391,12 @@
             if (item.kind === 'file') actions.appendChild(button('Edit', 'ghost', function () { editFileTitle(item); }));
             var shareBtn = P.clipShareButton ? P.clipShareButton(item) : null;
             if (shareBtn) actions.appendChild(shareBtn);
+            // Move this one clip to another stash of yours (the same dialog as Select clips > Move to..., for one clip)
+            if (P.canMove && P.canMove() && !(item.kind === 'note' && item.burn)) {
+                var moveBtn = button('Move', 'ghost', function () { P.moveClip(item); });
+                moveBtn.title = 'Move or copy this clip to another stash of yours';
+                actions.appendChild(moveBtn);
+            }
             actions.appendChild(button(item.pinned ? 'Unpin' : 'Pin', 'ghost', function () { setPinned(item, !item.pinned); }));
             actions.appendChild(button('Delete', 'danger-ghost', function () { removeItem(item); }));
         }
