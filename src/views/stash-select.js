@@ -251,6 +251,7 @@
                 var option = document.createElement('option');
                 option.value = entry.slug;
                 option.textContent = entry.label || entry.slug;
+                option.title = entry.slug;
                 select.appendChild(option);
             });
             select.disabled = false;

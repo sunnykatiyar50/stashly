@@ -110,9 +110,8 @@
         <section id="stateMain" class="view view-stash hidden">
             <header class="view-header">
                 <div class="view-title">
-                    <h1 id="stashTitle" class="mono"></h1>
-                    <!-- The stash's name (what it is opened by), shown small when it has a display name -->
-                    <span id="stashKey" class="muted mono stash-key hidden"></span>
+                    <!-- Only the display name when there is one; the stash's name (what it is opened by) shows on hover and is copied on click -->
+                    <h1 id="stashTitle" class="mono stash-title-copy" tabindex="0" role="button"></h1>
                     <!-- A padlock right after the name instead of the word "Password" -->
                     <span id="lockChip" class="chip lock-chip hidden" title="Password protected" role="img" aria-label="Password protected">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>

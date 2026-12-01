@@ -66,9 +66,9 @@
         $('navStashName').textContent = shown;
         $('stashTitle').textContent = shown;
         $('stashTitle').classList.toggle('mono', !label);
-        // A display name sits above the stash's own name, which stays on screen (it is what people open the stash by)
-        $('stashKey').textContent = slug;
-        $('stashKey').classList.toggle('hidden', !label);
+        // The stash's own name is not shown beside a display name: it appears on hover, and a click copies it
+        $('stashTitle').title = slug + ' (click to copy the name)';
+        $('stashTitle').setAttribute('aria-label', shown + ', the name is ' + slug + '. Press to copy the name.');
         if ($('deleteStashSlug')) $('deleteStashSlug').textContent = shown;
     }
 
@@ -76,6 +76,15 @@
     document.body.classList.add('stash-page');
 
     $('thisStashLink').href = location.pathname;
+
+    // Clicking the title copies the stash's name (the name people open it by), whatever the title shows
+    function copyStashName() {
+        Promise.resolve(copyText(slug)).then(function (ok) { toast(ok ? 'Copied the stash name: ' + slug : 'Could not copy the name', !ok); });
+    }
+    $('stashTitle').addEventListener('click', copyStashName);
+    $('stashTitle').addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); copyStashName(); }
+    });
 
     paintName();
 

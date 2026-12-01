@@ -203,7 +203,7 @@
             var link = document.createElement('a');
             link.className = 'nav-link nav-pin' + (stash.slug === here ? ' active' : '');
             link.href = '/s/' + encodeURIComponent(stash.slug);
-            link.title = (stash.label || stash.slug) + (stash.newItems ? ' (' + stash.newItems + ' new)' : '');
+            link.title = (stash.label ? stash.label + ' (' + stash.slug + ')' : stash.slug) + (stash.newItems ? ' (' + stash.newItems + ' new)' : '');
             link.appendChild(pinIcon());
             var label = document.createElement('span');
             label.className = 'label';

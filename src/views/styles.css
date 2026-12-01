@@ -1074,7 +1074,6 @@ body:not(.stash-open) .in-topbar { display: none; }
 .share-target label:has(input:checked) { border-color: var(--blue); }
 .share-target input[type="checkbox"] { width: 18px; height: 18px; flex: none; }
 .share-target-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.share-target-key { font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip.share-sent-chip { margin-left: auto; flex: none; background: var(--success-soft); color: var(--success); }
 .share-add { display: flex; gap: 8px; }
 .share-add input { flex: 1; min-width: 0; }
@@ -1110,8 +1109,9 @@ body:not(.stash-open) .in-topbar { display: none; }
 .extend-note { margin: 2px 0 0; font-size: 12.5px; }
 
 /* A stash with a label (the Clipboard stash) hides what would show its key: nobody but the owner can open it anyway */
-.stash-key { font-size: 13px; align-self: center; }
-.follow-key { font-size: 12.5px; margin-left: 8px; }
+.stash-title-copy { cursor: copy; }
+.stash-title-copy:hover { text-decoration: underline dotted; text-underline-offset: 4px; }
+.stash-title-copy:focus-visible { outline: 3px solid var(--blue-soft); border-radius: 4px; }
 .nav-guest { text-decoration: none; cursor: pointer; }
 .nav-guest:hover { background: rgba(255, 255, 255, 0.1); }
 .nav-guest .nav-avatar { background: linear-gradient(135deg, #64748b, #94a3b8); }

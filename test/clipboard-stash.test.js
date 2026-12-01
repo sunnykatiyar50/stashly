@@ -284,3 +284,24 @@ test('the pages name the two directions "Auto-copy new notes" and "Save my clipb
     // No page talks about a "Clipboard stash" any more
     for (const name of ['account.html', 'account.js', 'stash-core.js', 'stash-options.js', 'clipboard.js']) assert.doesNotMatch(read(name), /Clipboard stash/, name);
 });
+
+// ---- only the display name is shown; the stash's name is on hover and copied on click ----
+
+test('a stash with a display name shows only that name: its own name is on hover, and a click on the stash title copies it', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const read = name => fs.readFileSync(path.join(__dirname, '..', 'src', 'views', name), 'utf8');
+    // No second, small copy of the name next to the display name on any page
+    assert.doesNotMatch(read('stash.html'), /id="stashKey"/);
+    for (const name of ['stash-core.js', 'account.js', 'share.js']) assert.doesNotMatch(read(name), /stashKey|follow-key|share-target-key/, name);
+    // The stash page: the title carries the name as its tooltip and copies it on click or Enter
+    const core = read('stash-core.js');
+    assert.ok(core.includes("$('stashTitle').title = slug"));
+    assert.ok(core.includes("$('stashTitle').addEventListener('click', copyStashName)"));
+    assert.ok(core.includes('copyText(slug)'));
+    assert.match(read('stash.html'), /id="stashTitle"[^>]*tabindex="0" role="button"/);
+    // Lists and the share page: the name is the tooltip of the display name
+    assert.ok(read('account.js').includes('open.title = stash.slug'));
+    assert.ok(read('share.js').includes('shownName.title = target.slug'));
+    assert.ok(read('account-nav.js').includes("stash.label + ' (' + stash.slug + ')'"));
+});
