@@ -18,17 +18,36 @@ test('the web app manifest is served with a share target that reaches the share 
     assert.ok(manifest.share_target.action.startsWith(manifest.scope));
 });
 
-test('every icon the manifest lists is served as a PNG', async () => {
+test('every icon the manifest lists is served (PNG files, and the logo as SVG), with their own full-bleed files for maskable use', async () => {
     const { app } = makeApp();
     const manifest = JSON.parse((await request(app).get('/manifest.webmanifest')).text);
     const sizes = new Set(manifest.icons.map(icon => icon.sizes));
     assert.ok(sizes.has('192x192') && sizes.has('512x512'));
     for (const icon of manifest.icons) {
         const res = await request(app).get(icon.src).expect(200);
+        if (icon.type === 'image/svg+xml') { assert.match(res.headers['content-type'], /svg/, icon.src); continue; }
         assert.equal(res.headers['content-type'], 'image/png', icon.src);
         assert.ok(res.body.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])), `${icon.src} is a PNG`);
     }
+    // Maskable icons are their own files (the logo smaller, on a full square), never the same file as the "any" ones
+    const any = new Set(manifest.icons.filter(icon => icon.purpose === 'any').map(icon => icon.src));
+    const maskable = manifest.icons.filter(icon => icon.purpose === 'maskable');
+    assert.ok(maskable.length >= 2);
+    for (const icon of maskable) assert.ok(!any.has(icon.src), icon.src);
+    assert.equal(manifest.id, '/');
     await request(app).get('/icons/icon-180.png').expect(200);
+});
+
+test('every page links the manifest and the icons, so the app can be installed from any of them with its logo', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const dir = path.join(__dirname, '..', 'src', 'views');
+    for (const file of fs.readdirSync(dir).filter(name => name.endsWith('.html'))) {
+        const html = fs.readFileSync(path.join(dir, file), 'utf8');
+        assert.ok(html.includes('<link rel="manifest" href="/manifest.webmanifest">'), `${file} links the manifest`);
+        assert.ok(html.includes('<link rel="apple-touch-icon" href="/icons/icon-180.png">'), `${file} has the touch icon`);
+        assert.ok(html.includes('name="theme-color"'), `${file} has the theme colour`);
+    }
 });
 
 test('the service worker is served from the root as JavaScript and caches nothing', async () => {
