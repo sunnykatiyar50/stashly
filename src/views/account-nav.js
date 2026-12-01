@@ -80,16 +80,15 @@
         var out = document.createElement('button');
         out.type = 'button';
         out.id = 'signOutButton';
-        out.className = 'nav-link';
+        // An icon at the right end of the name row (the word is its tooltip and its accessible name)
+        out.className = 'nav-signout';
         out.title = 'Sign out';
+        out.setAttribute('aria-label', 'Sign out');
         var holder = document.createElement('span');
         holder.innerHTML = ICON; // constant markup from this file only
         out.appendChild(holder.firstChild);
-        var label = document.createElement('span');
-        label.className = 'label';
-        label.textContent = 'Sign out';
-        out.appendChild(label);
         out.addEventListener('click', signOut);
+        who.appendChild(out);
 
         // Your own details and settings, on every page: its own link at the top of the footer, lit while Settings is open
         var settings = document.createElement('a');
@@ -106,7 +105,6 @@
 
         group.appendChild(who);
         group._settings = settings;
-        group._signOut = out;
         group._parts = { who: who, avatar: avatar, name: name, handle: handle, sub: sub };
         return group;
     }
@@ -114,10 +112,9 @@
     function paint(info) {
         if (!block) {
             block = build();
-            // Last in the footer, so the theme switch and the version sit above the account
-            // Settings, then Sign out, at the top of the footer; the card with the name is last
+            // Footer, top to bottom: Settings, the theme switch (CSS order), the card with the name and its sign-out icon,
+            // then the version
             footer.appendChild(block._settings);
-            footer.appendChild(block._signOut);
             footer.appendChild(block);
             document.body.classList.add('has-account-nav');
         }
@@ -266,7 +263,7 @@
         rememberPins([]);
         setOpenStashVisible(true);
         document.body.classList.remove('pins-new');
-        if (block) { block._settings.remove(); block._signOut.remove(); block.remove(); }
+        if (block) { block._settings.remove(); block.remove(); }
         block = null;
         document.body.classList.remove('has-account-nav');
     }
