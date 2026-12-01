@@ -223,19 +223,28 @@
         return document.querySelector('input[name="moveMode"]:checked').value;
     }
 
+    // The clips the dialog is about: the ticked ones, or the one clip it was opened for
+    var moveIds = [];
+    var moveSingle = false;
+
     function paintMoveButton() {
         $('moveSave').textContent = moveMode() === 'copy' ? 'Copy' : 'Move';
-        $('moveTitle').textContent = (moveMode() === 'copy' ? 'Copy ' : 'Move ') + noun(pickedIds().length);
+        $('moveTitle').textContent = (moveMode() === 'copy' ? 'Copy ' : 'Move ') + noun(moveIds.length);
     }
 
     Array.prototype.forEach.call(document.querySelectorAll('input[name="moveMode"]'), function (input) { input.addEventListener('change', paintMoveButton); });
 
-    function openMove() {
-        var ids = pickedIds();
-        if (!ids.length || !canMove()) return;
+    // ids: one clip's id for the Move button on a clip; left out for the ticked clips
+    function openMove(ids) {
+        var single = Array.isArray(ids);
+        moveIds = single ? ids : pickedIds();
+        moveSingle = single;
+        $('moveWord').textContent = single ? 'Move it' : 'Move them';
+        $('copyWord').textContent = single ? 'Copy it (it stays here too)' : 'Copy them (they stay here too)';
+        if (!moveIds.length || !canMove()) return;
         document.querySelector('input[name="moveMode"][value="move"]').checked = true;
         paintMoveButton();
-        $('moveIntro').textContent = 'The ticked clips go to another stash of yours. A moved clip keeps its tags and title, and a link made to it ends.';
+        $('moveIntro').textContent = (single ? 'This clip goes' : 'The ticked clips go') + ' to another stash of yours. A moved clip keeps its tags and title, and a link made to it ends.';
         $('moveError').textContent = '';
         var select = $('moveTarget');
         select.textContent = '';
@@ -262,10 +271,10 @@
 
     $('moveCancel').addEventListener('click', function () { moveDialog.close(); });
     closeOnBackdrop(moveDialog);
-    $('bulkMove').addEventListener('click', openMove);
+    $('bulkMove').addEventListener('click', function () { openMove(); });
     $('moveForm').addEventListener('submit', function (event) {
         event.preventDefault();
-        var ids = pickedIds();
+        var ids = moveIds.slice();
         var to = $('moveTarget').value;
         var copy = moveMode() === 'copy';
         if (!ids.length || !to) return;
@@ -276,7 +285,8 @@
             if (res.ok) {
                 moveDialog.close();
                 (res.body.moved || []).forEach(function (id) { onItemDeleted(id); });
-                clearPicks();
+                // Moving one clip from its own page leaves any ticked clips as they were
+                if (!moveSingle) clearPicks();
                 var done = copy ? res.body.copied.length : res.body.moved.length;
                 var skipped = res.body.skipped.length;
                 var reasons = { gone: 'no longer there', burn: 'burn-after-reading notes are not copied', kind: 'that stash does not take them' };
@@ -301,6 +311,8 @@
         }
     });
 
+    P.canMove = canMove;
+    P.moveClip = function (item) { openMove([item.id]); };
     P.togglePick = togglePick;
     P.setSelecting = setSelecting;
     P.updateBulk = updateBulk;

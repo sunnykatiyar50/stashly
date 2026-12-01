@@ -251,3 +251,19 @@ test('tag changes, moves and copies are audited by kind and count, with no stash
     const all = audit.join('\n');
     assert.ok(!all.includes('audit-set') && !all.includes('secret-tag') && !all.includes('other-tag'));
 });
+
+test('a single clip has its own Move button, which opens the same dialog for just that clip', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const read = name => fs.readFileSync(path.join(__dirname, '..', 'src', 'views', name), 'utf8');
+    const detail = read('stash-detail.js');
+    assert.ok(detail.includes("button('Move', 'ghost', function () { P.moveClip(item); })"));
+    // Not for a burn-after-reading note, and only where Move to... is allowed (owner, signed in)
+    assert.ok(detail.includes('P.canMove && P.canMove() && !(item.kind === \'note\' && item.burn)'));
+    const select = read('stash-select.js');
+    assert.ok(select.includes('P.moveClip = function (item) { openMove([item.id]); }'));
+    assert.ok(select.includes('var ids = moveIds.slice();'));
+    // Ticked clips are left alone when one clip is moved from its own page
+    assert.ok(select.includes('if (!moveSingle) clearPicks();'));
+    assert.ok(read('stash-core.js').includes("if (label === 'Move') return ACTION_ICONS.move;"));
+});
