@@ -206,17 +206,16 @@ body.sidebar-collapsed .nav-section { margin-top: 8px; padding-top: 8px; border-
 .nav-link .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Footer of the left menu, top to bottom: Settings, the theme switch, the account card (name, role, and a sign-out icon at its right), then the version */
 /* Who is signed in: a card with the name and role, and the sign-out icon at the right */
-.nav-account { order: 10; display: flex; flex-direction: column; gap: 6px; padding: 12px 10px; margin-top: 10px; border-top: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.06); }
+.nav-account { order: 10; display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 8px 10px; margin-top: 10px; border-top: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.06); }
 .nav-user { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 0; }
 .nav-avatar { width: 30px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #06b6d4); color: #fff; font-size: 13px; font-weight: 700; text-transform: uppercase; }
-.nav-user-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1.2; }
-.nav-user-handle { max-width: 100%; color: #9aa6b6; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-user-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; line-height: 1.2; }
 .nav-user-name { max-width: 100%; color: #fff; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-user-sub { max-width: 100%; padding: 1px 8px; border-radius: 999px; background: rgba(79, 140, 255, 0.22); color: #b9d2ff; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body.sidebar-collapsed .nav-account { padding: 6px 0; background: none; }
 body.sidebar-collapsed .nav-user { flex-direction: column; justify-content: center; gap: 6px; }
-.nav-signout { flex: none; margin-left: auto; width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px; background: rgba(255, 255, 255, 0.05); color: #c8d0dc; cursor: pointer; }
-.nav-signout svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nav-signout { flex: none; margin-left: auto; width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px; background: rgba(255, 255, 255, 0.05); color: #c8d0dc; cursor: pointer; }
+.nav-signout svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .nav-signout:hover, .nav-signout:focus-visible { background: rgba(239, 90, 80, 0.28); border-color: rgba(239, 90, 80, 0.5); color: #fff; }
 body.sidebar-collapsed .nav-signout { margin-left: 0; }
 /* The admin page's own Sign out is replaced by this one */
