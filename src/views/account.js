@@ -21,7 +21,22 @@
 
     // The page is the home page: the same top for everyone, then the sign-in (when accounts are on and nobody is signed in),
     // the lists of a signed-in user, or, for guests, the stashes opened on this device
+    // What the page looked like last time, kept in this tab only (sessionStorage; it goes when the tab closes, and signing out
+    // replaces it), so moving between pages paints the page at once instead of "Loading..." and then the lists popping in.
+    // The server is still asked every time, and its answer replaces this.
+    var SNAP_KEY = 'sl_home_snapshot';
+    function saveSnapshot(snap) {
+        try { sessionStorage.setItem(SNAP_KEY, JSON.stringify(snap)); } catch (e) { /* not kept */ }
+    }
+    function readSnapshot() {
+        try {
+            var snap = JSON.parse(sessionStorage.getItem(SNAP_KEY) || 'null');
+            return snap && typeof snap.kind === 'string' ? snap : null;
+        } catch (e) { return null; }
+    }
+
     function show(name) {
+        if (name === 'login' || name === 'disabled') saveSnapshot({ kind: name });
         Object.keys(states).forEach(function (key) { states[key].classList.toggle('hidden', key !== name); });
         var signedIn = name === 'account';
         $('homeTitle').textContent = signedIn ? 'My stashes' : 'Stashly';
@@ -108,6 +123,7 @@
                 return null;
             }
             renderList(res.body.stashes);
+            if (me) saveSnapshot({ kind: 'account', me: me, stashes: res.body.stashes });
             $('refreshInfo').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '. Refreshes by itself while this page is open.';
             return null;
         }).catch(function () { /* the next refresh tries again */ }).then(function () {
@@ -526,7 +542,23 @@
     // Something changed (saving turned on or off, another stash chosen): the rows follow
     window.addEventListener('stashly-clipboard', function () { paintClipboard(); loadList(); });
 
+    // The signed-in header: who it is and the role chip
+    function paintMe(user) {
+        $('whoInfo').textContent = user.displayName ? user.displayName + ' (' + user.username + ')' : user.username;
+        $('roleChip').textContent = user.role === 'admin' ? 'Admin' : 'User';
+    }
+
     function start(justSignedIn) {
+        // Paint from the last visit while the server answers (not when someone has just signed in, or is resetting a password)
+        var snap = !justSignedIn && !resetToken ? readSnapshot() : null;
+        if (snap && snap.kind === 'account' && snap.me && Array.isArray(snap.stashes)) {
+            me = snap.me;
+            paintMe(me);
+            show('account');
+            renderList(snap.stashes);
+        } else if (snap && (snap.kind === 'login' || snap.kind === 'disabled')) {
+            show(snap.kind);
+        }
         api('/api/me').then(function (res) {
             if (!res.ok) return toast('Could not reach the server.', true);
             if (!res.body.enabled) return show('disabled');
@@ -535,8 +567,7 @@
             if (!res.body.user) { me = null; refreshAdminNav(); show('login'); $('loginUsername').focus(); return null; }
             me = res.body.user;
             if (justSignedIn && me.role === 'admin' && nextTarget(location.search)) { location.href = nextTarget(location.search); return null; }
-            $('whoInfo').textContent = me.displayName ? me.displayName + ' (' + me.username + ')' : me.username;
-            $('roleChip').textContent = me.role === 'admin' ? 'Admin' : 'User';
+            paintMe(me);
             refreshAdminNav();
             show('account');
             U.showFlash();

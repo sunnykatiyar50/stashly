@@ -76,44 +76,60 @@
         }).catch(function () { /* no version label this time */ });
     }
 
-    // A Docs link in the menu of every page, at the bottom of the menu just above Settings
+    // A Docs link in the menu of every page, at the bottom of the menu just above Settings. It has a small arrow: pressing it opens
+    // and closes the list of the docs pages under it (open on the Docs page, closed elsewhere, and remembered once you choose).
+    var DOCS_PAGES = [['start', 'Getting started'], ['features', 'Features'], ['api', 'API and scripts'], ['mcp', 'AI assistants (MCP)']];
     function addDocsLink() {
         var nav = document.querySelector('.sidebar-footer') || document.querySelector('.sidebar-nav');
         if (!nav || document.getElementById('docsNavLink')) return;
+        var onDocs = location.pathname === '/docs';
         var link = document.createElement('a');
         link.id = 'docsNavLink';
-        link.className = 'nav-link' + (location.pathname === '/docs' ? ' active' : '');
+        link.className = 'nav-link has-sub' + (onDocs ? ' active' : '');
         link.href = '/docs';
         link.title = 'Docs';
-        if (location.pathname === '/docs') link.setAttribute('aria-current', 'page');
+        if (onDocs) link.setAttribute('aria-current', 'page');
+        link.setAttribute('aria-controls', 'docsTabs');
         link.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
         var label = document.createElement('span');
         label.className = 'label';
         label.textContent = 'Docs';
         link.appendChild(label);
-        // On the Docs page its own pages are listed under the link
-        var tabs = document.getElementById('docsTabs');
-        nav.insertBefore(link, tabs || nav.firstChild);
-        // On the Docs page the link also opens and closes the list of its pages (open to start with, and remembered)
-        if (tabs && location.pathname === '/docs') {
-            var KEY = 'sl_docs_menu_closed';
-            var closed = false;
-            try { closed = localStorage.getItem(KEY) === '1'; } catch (e) { /* not remembered */ }
-            var set = function (shut) {
-                tabs.classList.toggle('hidden', shut);
-                link.classList.toggle('collapsed', shut);
-                link.setAttribute('aria-expanded', shut ? 'false' : 'true');
-            };
-            link.setAttribute('aria-controls', 'docsTabs');
-            link.classList.add('has-sub');
-            set(closed);
-            link.addEventListener('click', function (event) {
-                event.preventDefault();
-                closed = !closed;
-                set(closed);
-                try { localStorage.setItem(KEY, closed ? '1' : '0'); } catch (e) { /* not remembered */ }
-            });
+
+        var tabs = document.createElement('ul');
+        tabs.id = 'docsTabs';
+        tabs.className = 'nav-sub';
+        tabs.setAttribute('aria-label', 'Docs pages');
+        DOCS_PAGES.forEach(function (page) {
+            var li = document.createElement('li');
+            var a = document.createElement('a');
+            a.href = '/docs#' + page[0];
+            a.dataset.doc = page[0];
+            a.textContent = page[1];
+            li.appendChild(a);
+            tabs.appendChild(li);
+        });
+        nav.insertBefore(tabs, nav.firstChild);
+        nav.insertBefore(link, tabs);
+
+        var KEY = 'sl_docs_menu';
+        var open = onDocs;
+        try {
+            var saved = localStorage.getItem(KEY);
+            if (saved) open = saved === 'open';
+        } catch (e) { /* not remembered */ }
+        function set(on) {
+            tabs.classList.toggle('hidden', !on);
+            link.classList.toggle('collapsed', !on);
+            link.setAttribute('aria-expanded', on ? 'true' : 'false');
         }
+        set(open);
+        link.addEventListener('click', function (event) {
+            event.preventDefault();
+            open = !open;
+            set(open);
+            try { localStorage.setItem(KEY, open ? 'open' : 'closed'); } catch (e) { /* not remembered */ }
+        });
     }
     addDocsLink();
 

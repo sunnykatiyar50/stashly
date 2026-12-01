@@ -13,7 +13,10 @@ test('/docs is a page anyone can open, with the four docs listed', async () => {
     const { app } = makeApp();
     const res = await request(app).get('/docs').expect(200);
     assert.match(res.headers['content-type'], /html/);
-    for (const name of ['start', 'features', 'api', 'mcp']) assert.ok(res.text.includes(`data-doc="${name}"`), name);
+    // The four pages are listed in the menu by shell.js (on every page), so the page itself only has the search and the body
+    const shell = read('src', 'views', 'shell.js');
+    for (const name of ['start', 'features', 'api', 'mcp']) assert.ok(shell.includes(`['${name}', `), name);
+    assert.ok(!res.text.includes('id="docsTabs"'));
     assert.ok(res.text.includes('id="docsSearch"'));
     assert.ok(res.text.includes('id="curlExample"'), 'the curl example moved here from the home page');
 });
@@ -54,12 +57,24 @@ test('every page has the Docs link in its menu, and the Docker image carries the
     assert.ok(read('src', 'views', 'docs.js').includes('/docs/content/'));
 });
 
-test('on the Docs page the Docs link opens and closes the list of its pages, just above Settings', () => {
+test('the Docs link has an arrow on every page: it opens and closes the list of the docs pages, just above Settings', () => {
     const shell = read('src', 'views', 'shell.js');
-    assert.match(shell, /link\.addEventListener\('click', function \(event\) \{\s*event\.preventDefault\(\);\s*closed = !closed;/);
-    assert.ok(shell.includes("'aria-expanded'") && shell.includes("tabs.classList.toggle('hidden', shut)"));
-    const html = read('src', 'views', 'docs.html');
-    const footer = html.slice(html.indexOf('<div class="sidebar-footer">'));
-    assert.ok(footer.indexOf('id="docsTabs"') > -1 && footer.indexOf('id="docsTabs"') < footer.indexOf('id="themeSwitch"'));
+    assert.ok(shell.includes("className = 'nav-link has-sub'"));
+    assert.match(shell, /link\.addEventListener\('click', function \(event\) \{\s*event\.preventDefault\(\);\s*open = !open;/);
+    assert.ok(shell.includes("'aria-expanded'") && shell.includes("tabs.classList.toggle('hidden', !on)"));
+    // Open on the Docs page, closed elsewhere, until the choice is made
+    assert.ok(shell.includes("var open = onDocs;"));
+    // In the footer, ahead of Settings and the theme switch
+    assert.ok(shell.includes("document.querySelector('.sidebar-footer')"));
     assert.match(read('src', 'views', 'styles.css'), /\.sidebar-footer #docsNavLink, \.sidebar-footer #docsTabs \{ order: -1; \}/);
+});
+
+test('the features page is grouped in categories with a heading each, and the contents list shows only the categories', () => {
+    const md = read('docs', 'features.md');
+    const cats = md.match(/^## .+$/gm);
+    assert.ok(cats.length >= 6, 'categories');
+    assert.ok(md.match(/^### /gm).length > 12);
+    // no bullet is a wall of text any more
+    for (const line of md.split(/\r?\n/)) assert.ok(line.length < 700, 'a short line: ' + line.slice(0, 60));
+    assert.match(read('src', 'views', 'docs.js'), /var many = body\.querySelectorAll\('h3'\)\.length > 12;/);
 });

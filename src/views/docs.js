@@ -26,8 +26,12 @@
     function buildToc() {
         toc.textContent = '';
         var taken = {};
-        Array.prototype.forEach.call(body.querySelectorAll('h2, h3'), function (heading) {
+        var headings = body.querySelectorAll('h2, h3');
+        // A long page (the features) would make a wall of chips, so when there are many sub-headings only the main ones are listed
+        var many = body.querySelectorAll('h3').length > 12;
+        Array.prototype.forEach.call(headings, function (heading) {
             heading.id = 'sec-' + slugOf(heading.textContent, taken);
+            if (many && heading.tagName === 'H3') return;
             var li = document.createElement('li');
             li.className = heading.tagName === 'H3' ? 'docs-toc-sub' : '';
             var a = document.createElement('a');
