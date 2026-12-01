@@ -1140,7 +1140,13 @@ body:not(.stash-open) .in-topbar { display: none; }
 .sidebar-nav #accountLink { display: none; }
 
 /* The home page: Add stash at the top right, the Open box under the title, and a short guide when there is nothing yet */
-.home-top { flex: none; overflow: visible; display: flex; flex-direction: column; gap: 12px; padding-bottom: 2px; }
+/* The top of the home page lines up with the lists under it: the same side space and the same widest width */
+.home-top { flex: none; overflow: visible; display: flex; flex-direction: column; gap: 12px; padding: 28px clamp(16px, 4vw, 56px) 0; }
+.home-top > *, #recentGroup > * { width: 100%; max-width: 1100px; margin-inline: auto; }
+#recentGroup { padding-inline: clamp(16px, 4vw, 56px); }
+.home-top .view-header { gap: 12px 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.home-top .view-title h1 { font-size: 26px; }
+.home-top + #viewAccount, .home-top ~ #viewAccount { padding-top: 18px; }
 #stateLogin, #stateReset { flex: none; overflow: visible; }
 #stateDisabled { flex: none; padding: 0; }
 #recentGroup .empty-state { margin: 0; }
@@ -1179,6 +1185,12 @@ body.sidebar-collapsed .nav-link.has-sub::after { display: none; }
 .docs-body h2 { margin: 28px 0 10px; padding-top: 6px; font-size: 20px; scroll-margin-top: 12px; }
 .docs-body h2:first-child, .docs-body .docs-section:first-child h2 { margin-top: 0; }
 .docs-body h3 { margin: 22px 0 8px; font-size: 16px; scroll-margin-top: 12px; }
+/* Category headings (second level) get a rule and a tinted blurb under them; the features inside are smaller, with their lists tight */
+.docs-body h2 { padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.docs-body h2 + p { margin-top: 0; }
+.docs-body h3 { padding-top: 4px; }
+.docs-body ul { margin: 6px 0 12px; padding-left: 22px; }
+.docs-body li { margin: 3px 0; }
 .docs-body p, .docs-body li { font-size: 14px; }
 .docs-body table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 10px 0; font-size: 13px; }
 .docs-body th, .docs-body td { padding: 6px 10px; border: 1px solid var(--border); text-align: left; vertical-align: top; }

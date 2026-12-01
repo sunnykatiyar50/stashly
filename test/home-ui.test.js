@@ -94,3 +94,19 @@ test('the installed app still opens the last stash when launched, and the Docs l
     assert.ok(html.includes('src="/pwa.js"'));
     assert.ok(view('shell.js').includes('addDocsLink();'));
 });
+
+test('the Open box lines up with the lists under it: same side space and widest width', () => {
+    const css = view('styles.css');
+    assert.match(css, /\.home-top \{[^}]*padding: 28px clamp\(16px, 4vw, 56px\) 0;/);
+    assert.match(css, /\.home-top > \*, #recentGroup > \* \{ width: 100%; max-width: 1100px; margin-inline: auto; \}/);
+    assert.match(css, /#viewAccount > \* \{ width: 100%; max-width: 1100px; margin-inline: auto; \}/);
+});
+
+test('the home page paints from the last visit (this tab only) while the server answers, so it does not go blank and fill in', () => {
+    const js = view('account.js');
+    assert.ok(js.includes("var SNAP_KEY = 'sl_home_snapshot';") && js.includes('sessionStorage'));
+    // read before the request, replaced by the answer, and signing out leaves a sign-in snapshot (no stash names)
+    assert.ok(js.indexOf('var snap = !justSignedIn && !resetToken ? readSnapshot() : null;') < js.indexOf("api('/api/me').then"));
+    assert.ok(js.includes("if (name === 'login' || name === 'disabled') saveSnapshot({ kind: name });"));
+    assert.ok(js.includes("saveSnapshot({ kind: 'account', me: me, stashes: res.body.stashes })"));
+});
