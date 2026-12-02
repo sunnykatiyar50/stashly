@@ -1,19 +1,30 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { linkTokenMatches } = require('../utils/token');
+const { hashLinkToken } = require('../utils/token');
 const { createServer, StashlyApi } = require('../utils/mcp');
 
 // The server's own MCP endpoint, POST /mcp (the "Streamable HTTP" transport, answering every request with plain JSON). It is
-// only mounted when the MCP server is switched on in Admin > Settings > MCP when Stashly starts. Every request needs the access
-// token made there (Authorization: Bearer <token>); only its hash is stored. The tools are the same ones bin/stashly-mcp.js
-// offers, and they reach Stashly through its own HTTP API, on the very connection address the request arrived at, so every
-// limit and rule of the server applies to them as to any other visitor.
-function createMcpRoutes({ model, config, audit }) {
+// only mounted when the MCP server is switched on in Admin > Settings > MCP when Stashly starts.
+//
+// Every request needs an access token (Authorization: Bearer <token>). A token belongs to a user, who makes it under My account
+// (only its hash is stored), and the request acts as that user: the tools reach Stashly's own API signed in as them, on the very
+// connection address the request arrived at, so every limit and rule of the server applies, and so do the user's own rights
+// (stashes they own or were given, private ones included). On top of that a stash has to be switched on for MCP by its owner
+// (Options > Access): any other stash is answered as if it did not exist. The tools are the same ones bin/stashly-mcp.js offers.
+function createMcpRoutes({ model, users, userAuth, config, audit, now = () => new Date() }) {
     const router = express.Router();
 
-    // One client for the whole run: it keeps the unlock cookies and the passwords of stashes it made, so a stash made by one
-    // call can be used by the next. The address it talks to is set from each request (below).
-    const api = new StashlyApi('http://127.0.0.1', '');
+    // One client per user: it keeps the unlock cookies and the passwords of stashes that user's assistants made, so a stash made by
+    // one call can be used by the next, and nothing one user unlocked is ever used for another
+    const clients = new Map();
+    const clientFor = user => {
+        let api = clients.get(user.id);
+        if (!api) {
+            api = new StashlyApi('http://127.0.0.1', '');
+            clients.set(user.id, api);
+        }
+        return api;
+    };
 
     // Only wrong or missing tokens count towards it (a correct request never adds to the count); an address that has tried too
     // many has to wait before anything it sends is looked at, so tokens cannot be guessed at speed
@@ -35,11 +46,12 @@ function createMcpRoutes({ model, config, audit }) {
     });
 
     const authorize = (req, res, next) => {
-        const stored = model.getMcpToken();
         const unauthorized = error => res.status(401).set('WWW-Authenticate', 'Bearer').json({ error });
-        if (!stored) return unauthorized('The MCP server has no access token yet. Make one in Admin > Settings > MCP.');
         const match = /^Bearer (.+)$/i.exec(req.get('authorization') || '');
-        if (!match || !linkTokenMatches(match[1].trim(), stored.hash)) return unauthorized('A valid access token is needed (Authorization: Bearer <token>).');
+        const found = match ? users.findMcpTokenByHash(hashLinkToken(match[1].trim())) : null;
+        if (!found) return unauthorized('A valid access token is needed (Authorization: Bearer <token>). Make one under My account > AI assistants.');
+        users.touchMcpToken(found.token_id, now());
+        req.mcp = { user: found, tokenId: found.token_id };
         next();
     };
 
@@ -58,13 +70,30 @@ function createMcpRoutes({ model, config, audit }) {
         if (!message || typeof message !== 'object' || Array.isArray(message)) {
             return res.status(400).json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Send one JSON-RPC message as application/json.' } });
         }
-        // This request's own view of the shared client: its own addresses, the unlock cookies and remembered passwords shared. The
-        // links given back use the server's public address when it is set (Admin > Settings > Email > Address of this server),
-        // else the host the client called; the caller holds the access token, so that is not a visitor's input to distrust.
-        const scoped = Object.create(api);
+        const user = req.mcp.user;
+        // This request's own view of the user's client: its own addresses and sign-in. The links given back use the server's public
+        // address when it is set (Admin > Settings > Email > Address of this server), else the host the client called; the caller
+        // holds the access token, so that is not a visitor's input to distrust.
+        const scoped = Object.create(clientFor(user));
         scoped.base = localBase(req);
         scoped.publicBase = config.publicUrl || `${req.protocol}://${req.get('host')}`;
-        const mcp = createServer({ api: scoped, onTool: (tool, failed) => audit('mcp.tool_called', { req, actor: 'mcp', detail: { tool, failed: Boolean(failed) } }) });
+        scoped.userCookie = userAuth.internalCookie(user);
+        // Whether the stash is switched on for assistants. A stash that is not there passes (the call says so), and a stash that is
+        // off is described exactly like one that is not there.
+        scoped.policy = async name => {
+            const stash = model.findBySlug(name);
+            if (!stash) return { allowed: true, hideSensitive: true };
+            return { allowed: Boolean(stash.mcp_access), hideSensitive: Boolean(stash.mcp_hide_sensitive) };
+        };
+        // A stash an assistant makes is its user's own: switched on for assistants, with the secret and burn notes kept from them
+        scoped.created = async name => {
+            const stash = model.findBySlug(name);
+            if (stash) model.setMcp(stash.id, { access: true, hideSensitive: true });
+        };
+        const mcp = createServer({
+            api: scoped,
+            onTool: (tool, failed) => audit('mcp.tool_called', { req, actor: 'mcp', detail: { tool, failed: Boolean(failed), user: user.id, token: req.mcp.tokenId } }),
+        });
         try {
             const reply = await mcp.handle(message);
             // A notification (no id) gets no body

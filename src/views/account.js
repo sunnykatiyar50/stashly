@@ -222,6 +222,7 @@
     }
 
     // Constant markup from this file only
+    var CLIPBOARD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>';
     var PIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l-1 7 4 3v2H6v-2l4-3z"/></svg>';
 
     // One compact row: the name (it opens the stash), its tags, a line of facts, and the "..." menu with everything else
@@ -270,9 +271,24 @@
                 id.appendChild(pinned);
             }
             if (stash.newItems > 0) id.appendChild(make('span', 'chip new-chip', stash.newItems + ' new'));
-            // The stash your copied text is saved to says so, on a line of its own under the name
+            // A stash of yours that AI assistants may use says so
+            if (mcpRunning && stash.owned && stash.mcpAccess) {
+                var ai = make('span', 'chip', 'AI');
+                ai.title = 'AI assistants (MCP) can use this stash';
+                id.appendChild(ai);
+            }
+            // The stash your copied text is saved to wears a clipboard icon (green while this browser is saving to it), and says so on a
+            // line of its own under the name
             var note = clipboardNote(stash);
-            if (note) id.appendChild(note);
+            if (note) {
+                var clip = make('span', 'chip clip-chip' + (savingHere(stash) ? ' on' : ''));
+                clip.title = savingHere(stash) ? 'Your clipboard is being saved to this stash' : 'Your clipboard goes to this stash (off in this browser)';
+                clip.setAttribute('role', 'img');
+                clip.setAttribute('aria-label', clip.title);
+                clip.innerHTML = CLIPBOARD_ICON;
+                id.appendChild(clip);
+                id.appendChild(note);
+            }
         }
         li.appendChild(id);
 
@@ -340,6 +356,14 @@
                 onClick: function () { pinStash(stash, !stash.pinned); },
             });
         }
+        // AI assistants (MCP): switched on or off for a stash you own, when this server runs MCP
+        if (mcpRunning && stash.owned && !stash.needsPassword) {
+            items.push({
+                label: stash.mcpAccess ? 'Stop AI assistants using this' : 'Let AI assistants use this',
+                ariaLabel: (stash.mcpAccess ? 'Stop AI assistants using ' : 'Let AI assistants use ') + shown,
+                onClick: function () { setStashMcp(stash, !stash.mcpAccess); },
+            });
+        }
         if (clipboardAllowed && canTakeClipboard(stash)) {
             items.push(savingHere(stash)
                 ? { label: 'Stop saving my clipboard here', onClick: function () { stopSavingClipboard(stash); } }
@@ -351,6 +375,39 @@
         }
         return items;
     }
+
+    // Switches a stash of yours on or off for AI assistants. Switching on keeps its secret and burn-after-reading notes from them
+    // unless its Options say otherwise (the stash's own choice is not touched here).
+    function setStashMcp(stash, access) {
+        api('/api/stashes/' + encodeURIComponent(stash.slug) + '/mcp', { method: 'PUT', body: { access: access } }).then(function (res) {
+            if (res.status === 401) return sessionEnded();
+            if (!res.ok) { toast((res.body && res.body.error) || 'Could not change that.', true); return null; }
+            toast(access ? 'AI assistants can use "' + (stash.label || stash.slug) + '"' : 'AI assistants can no longer use "' + (stash.label || stash.slug) + '"');
+            loadList();
+            return null;
+        }).catch(function () { toast('Could not reach the server.', true); });
+    }
+
+    // The option above the lists: new stashes start switched on for AI assistants (only when the server runs MCP)
+    var mcpRunning = false;
+    function loadMcpDefault() {
+        api('/api/me/mcp-default').then(function (res) {
+            if (!res.ok) return null;
+            mcpRunning = Boolean(res.body.running);
+            $('mcpDefaultRow').classList.toggle('hidden', !mcpRunning);
+            $('mcpDefaultToggle').checked = Boolean(res.body.enabled);
+            if (lastStashes.length && !U.isMenuOpen()) renderList(lastStashes);
+            return null;
+        }).catch(function () { /* the option stays hidden */ });
+    }
+    $('mcpDefaultToggle').addEventListener('change', function () {
+        var box = $('mcpDefaultToggle');
+        var wanted = box.checked;
+        api('/api/me/mcp-default', { method: 'PUT', body: { enabled: wanted } }).then(function (res) {
+            if (res.ok) toast(wanted ? 'New stashes you make can be used by AI assistants' : 'New stashes you make are off for AI assistants');
+            else { box.checked = !wanted; toast((res.body && res.body.error) || 'Could not change that.', true); }
+        }, function () { box.checked = !wanted; toast('Could not reach the server.', true); });
+    });
 
     function pinStash(stash, pinned) {
         api('/api/me/stashes/' + encodeURIComponent(stash.slug) + '/pin', { method: pinned ? 'PUT' : 'DELETE' }).then(function (res) {
@@ -573,6 +630,7 @@
             U.showFlash();
             if (window.StashlyHome) window.StashlyHome.refresh();
             paintClipboard();
+            loadMcpDefault();
             loadList();
             startRefresh();
             return null;

@@ -4,7 +4,11 @@
 // the protocol (JSON-RPC) and four tools that let an assistant create a stash for a topic, push notes into it and read
 // them back. The tools talk to Stashly through its normal HTTP API, so every limit and rule of the server applies to them.
 //
-// It never deletes anything: the tools create stashes, add notes and read. See docs/mcp.md.
+// It never deletes anything: the tools create stashes, add and tag notes, change a title, and read. See docs/mcp.md.
+//
+// Who may use which stash is not decided here: StashlyApi.policy(name) says whether assistants may use a stash and whether they
+// are kept from its secret and burn-after-reading notes. The server's /mcp endpoint answers it from the stash's own settings (and
+// acts as the user whose token was used); the stdio program, which is only a visitor, allows everything a visitor can do.
 const crypto = require('crypto');
 const { version } = require('../../package.json');
 
@@ -35,6 +39,26 @@ function stashName(raw) {
     return name;
 }
 
+// The policy for a stash, or the refusal the model sees. One message for "no such stash" and "MCP is off for it", so a stash that
+// is private to someone else is not given away by being asked about.
+async function usable(api, name) {
+    const policy = await api.policy(name);
+    if (!policy.allowed) fail(`There is no stash called ${name}, or its owner has not switched on MCP access for it (the stash's Options > Access).`);
+    return policy;
+}
+
+const stamp = iso => `${String(iso).slice(0, 16).replace('T', ' ')} UTC`;
+
+// The facts about one note, a line each
+function detailsOf(item) {
+    const lines = [`Tags: ${item.tags && item.tags.length ? item.tags.join(', ') : '(none)'}`, `Created: ${stamp(item.createdAt)}`];
+    if (item.editedAt) lines.push(`Edited: ${stamp(item.editedAt)}`);
+    lines.push(`Expires: ${item.expiresAt ? stamp(item.expiresAt) : 'never (it lasts as long as its stash)'}`);
+    if (item.pinned) lines.push('Pinned: yes');
+    if (item.secret) lines.push('Secret: yes (masked on the page)');
+    return lines.join('\n');
+}
+
 const clip = (text, length) => {
     const one = String(text || '').replace(/\s+/g, ' ').trim();
     return one.length > length ? `${one.slice(0, length - 1)}…` : one;
@@ -47,7 +71,15 @@ class StashlyApi {
         this.fetch = fetchImpl;
         this.cookies = new Map(); // stash name -> cookie header, kept for this run only
         this.passwords = new Map(); // stash name -> the password it was created with in this run
+        this.userCookie = '';       // a sign-in cookie to send with every call (the HTTP endpoint acts as the user whose token it got)
     }
+
+    // May assistants use this stash, and are they kept from its secret and burn-after-reading notes? A stash that does not exist
+    // is "allowed": the call that follows says so. Overridden by the HTTP endpoint, which knows the stash's settings.
+    async policy() { return { allowed: true, hideSensitive: false }; }
+
+    // Told when a stash was made through the tools (the HTTP endpoint switches MCP on for it: its maker is the one using it)
+    async created() {}
 
     // The link people open. publicBase is set when the server is reached through another address than the one the tools call
     // (the HTTP endpoint calls back on its own local address, which no one else could use).
@@ -57,7 +89,8 @@ class StashlyApi {
         const headers = {};
         let body;
         if (json !== undefined) { body = JSON.stringify(json); headers['Content-Type'] = 'application/json'; }
-        if (cookie) headers.Cookie = cookie;
+        const cookies = [this.userCookie, cookie].filter(Boolean).join('; ');
+        if (cookies) headers.Cookie = cookies;
         let res;
         try {
             // A redirect could carry the cookie to another server, so none is followed
@@ -105,6 +138,7 @@ class StashlyApi {
         const res = await this.raw('POST', '/api/stashes', { json: body });
         const made = await this.answer(res, body.slug);
         if (body.password) this.passwords.set(made.slug || body.slug, body.password);
+        await this.created(made.slug || body.slug);
         return made;
     }
 }
@@ -155,6 +189,7 @@ const TOOLS = [
         },
         async run(api, args) {
             const name = stashName(args.stash);
+            await usable(api, name);
             if (typeof args.text !== 'string' || !args.text.trim()) fail('The note is empty.');
             const note = { text: args.text };
             if (args.title) note.title = args.title;
@@ -185,7 +220,7 @@ const TOOLS = [
     },
     {
         name: 'list_notes',
-        description: 'List what is in a stash, newest first (pinned first): id, date, title, tags and the start of each note. Filter with a search word or a tag. Use read_note for a whole note.',
+        description: 'List what is in a stash, newest first (pinned first): id, date, title, tags, expiry and the start of each note. Filter with a search word or a tag. Use read_note for a whole note.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -199,17 +234,26 @@ const TOOLS = [
         },
         async run(api, args) {
             const name = stashName(args.stash);
+            const policy = await usable(api, name);
             const limit = Math.min(Math.max(Number.isInteger(args.limit) ? args.limit : 20, 1), 100);
             const query = { limit, preview: true, tz: '0' };
             if (args.search) query.search = args.search;
             if (args.tag) query.tag = [args.tag];
             const stash = await api.request(name, 'POST', '/query', { json: query, password: args.password });
-            if (!stash.items.length) return args.search || args.tag ? 'No notes match.' : `${name} has no notes yet.`;
-            const lines = stash.items.map(item => {
+            // When the stash keeps assistants from secret and burn-after-reading notes, they are not listed at all: no title, no
+            // count, no tag, so nothing about them can be told
+            const items = policy.hideSensitive ? stash.items.filter(item => !(item.kind === 'note' && (item.secret || item.burn))) : stash.items;
+            if (!items.length) return args.search || args.tag ? 'No notes match.' : `${name} has no notes yet.`;
+            const lines = items.map(item => {
                 const kind = item.kind === 'file' ? `file ${item.fileName} (${item.fileSize} bytes)` : item.burn ? '(burn after reading: not shown)' : item.secret ? '(secret: not shown)' : clip(item.text, 120);
                 const tags = item.tags && item.tags.length ? ` [${item.tags.join(', ')}]` : '';
-                return `#${item.id} ${item.createdAt.slice(0, 16).replace('T', ' ')} "${clip(item.title, 60)}"${tags}: ${kind}`;
+                const extra = `${item.pinned ? ' (pinned)' : ''}${item.expiresAt ? ` (expires ${stamp(item.expiresAt)})` : ''}`;
+                return `#${item.id} ${item.createdAt.slice(0, 16).replace('T', ' ')} "${clip(item.title, 60)}"${tags}${extra}: ${kind}`;
             });
+            if (policy.hideSensitive) {
+                const maybe = stash.total > stash.items.length ? '\n…there may be more (raise limit, or search).' : '';
+                return `${items.length} item(s) in ${name}:\n${lines.join('\n')}${maybe}`;
+            }
             const more = stash.total > stash.items.length ? `\n…and ${stash.total - stash.items.length} more (raise limit, or search).` : '';
             const tagLine = stash.tags && stash.tags.length ? `\nTags in this stash: ${stash.tags.map(t => `${t.name} (${t.count})`).join(', ')}` : '';
             return `${stash.total} item(s) in ${name}:\n${lines.join('\n')}${more}${tagLine}`;
@@ -217,7 +261,7 @@ const TOOLS = [
     },
     {
         name: 'read_note',
-        description: 'Read one note in full, by the id that list_notes or add_note gave.',
+        description: 'Read one note in full, by the id that list_notes or add_note gave. Also tells its tags, dates and when it expires.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -229,13 +273,107 @@ const TOOLS = [
         },
         async run(api, args) {
             const name = stashName(args.stash);
+            const policy = await usable(api, name);
             if (!Number.isInteger(args.id) || args.id < 1) fail('The id is the number list_notes shows.');
             const item = await api.request(name, 'GET', `/items/${args.id}`, { password: args.password });
+            // A secret or burn-after-reading note in a stash that hides them is answered exactly like a note that is not there
+            if (policy.hideSensitive && item.kind === 'note' && (item.secret || item.burn)) fail(`${name} has no note ${args.id}.`);
             if (item.kind === 'file') return `#${item.id} is a file (${item.fileName}, ${item.fileSize} bytes); only notes can be read here.`;
             // A burn-after-reading note is used up by reading it, so it is never fetched this way
             if (item.burn) return `#${item.id} burns after reading; it is left alone.`;
-            const tags = item.tags && item.tags.length ? `\nTags: ${item.tags.join(', ')}` : '';
-            return `#${item.id} "${item.title}"${tags}\n\n${item.text}`;
+            return `#${item.id} "${item.title}"\n${detailsOf(item)}\n\n${item.text}`;
+        },
+    },
+    {
+        name: 'get_stash',
+        description: 'Tell the details of a stash: when it was made, when it expires (or that it never does), whether it has a password, what it holds, how full it is, the tags in use, and what you may do in it.',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                stash: { type: 'string', description: 'The stash name, or its link.' },
+                password: { type: 'string', description: 'Only for a password-protected stash.' },
+            },
+            required: ['stash'],
+        },
+        async run(api, args) {
+            const name = stashName(args.stash);
+            const policy = await usable(api, name);
+            const stash = await api.request(name, 'POST', '/query', { json: { limit: 1, preview: true, tz: '0' }, password: args.password });
+            const left = stash.expiresAt ? Date.parse(stash.expiresAt) - Date.now() : null;
+            let when = '';
+            if (left !== null) {
+                when = left <= 0 ? ' (about to expire)'
+                    : left < 36e5 ? ` (in ${Math.max(1, Math.round(left / 6e4))} minutes)`
+                    : left < 864e5 ? ` (in ${Math.round(left / 36e5)} hours)`
+                    : ` (in ${Math.round(left / 864e5)} days)`;
+            }
+            const usage = stash.usage || {};
+            const limits = stash.limits || {};
+            const holds = { all: 'notes and files', notes: 'notes only', files: 'files only' }[stash.content] || stash.content;
+            const lines = [
+                `Stash "${name}"${stash.label ? ` (shown as "${stash.label}")` : ''}`,
+                `Link: ${api.link(name)}`,
+                `Created: ${stamp(stash.createdAt)}`,
+                `Expires: ${stash.expiresAt ? `${stamp(stash.expiresAt)}${when}` : 'never'}`,
+                `Password protected: ${stash.hasPassword ? 'yes' : 'no (open to anyone with the link)'}`,
+                `Holds: ${holds}`,
+                `Items: ${usage.items || 0}${limits.maxItemsPerStash ? ` of at most ${limits.maxItemsPerStash}` : ''}${usage.files ? `, ${usage.files} of them files` : ''}`,
+                `Keeps only the newest: ${stash.keepLast || 'no limit'}`,
+                `Your access: ${stash.role === 'full' ? 'read and write' : stash.role}${stash.owned ? ' (you made it)' : ''}`,
+            ];
+            if (policy.hideSensitive) lines.push('Secret and burn-after-reading notes are kept from assistants: they are not listed or readable here.');
+            else if (stash.tags && stash.tags.length) lines.push(`Tags in use: ${stash.tags.map(t => `${t.name} (${t.count})`).join(', ')}`);
+            return lines.join('\n');
+        },
+    },
+    {
+        name: 'update_note',
+        description: 'Edit a note in a stash: change its text, its title and/or its tags (a file only takes a title and tags). Text replaces the whole note, so read it first and send the full new text. Tags replace the old ones: pass the full list you want, or an empty list to clear them. An empty title goes back to the first words of the note. Nothing is deleted, and an edit is refused if someone changed the note since it was read.',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                stash: { type: 'string', description: 'The stash name, or its link.' },
+                id: { type: 'integer', description: 'The note id, from list_notes or add_note.' },
+                text: { type: 'string', description: 'The new full text of the note (Markdown is rendered by Stashly). Replaces what is there.' },
+                title: { type: 'string', description: 'The new title (150 characters at most). Empty: back to the automatic title.' },
+                tags: { type: 'array', items: { type: 'string' }, description: 'The tags the note should have: up to 8 short words (letters, numbers, - and _). Replaces the current tags.' },
+                password: { type: 'string', description: 'Only for a password-protected stash.' },
+            },
+            required: ['stash', 'id'],
+        },
+        async run(api, args) {
+            const name = stashName(args.stash);
+            const policy = await usable(api, name);
+            if (!Number.isInteger(args.id) || args.id < 1) fail('The id is the number list_notes shows.');
+            if (args.title === undefined && args.tags === undefined && args.text === undefined) fail('Give a new text, title or tags.');
+            if (args.text !== undefined && (typeof args.text !== 'string' || !args.text.trim())) fail('The new text is empty; a note cannot be empty.');
+            if (args.title !== undefined && typeof args.title !== 'string') fail('The title is text.');
+            if (args.tags !== undefined && !Array.isArray(args.tags)) fail('The tags are a list of words.');
+            const item = await api.request(name, 'GET', `/items/${args.id}`, { password: args.password });
+            if (policy.hideSensitive && item.kind === 'note' && (item.secret || item.burn)) fail(`${name} has no note ${args.id}.`);
+            if (item.burn) fail(`#${item.id} burns after reading; it is left alone.`);
+            const lines = [];
+            if (args.text !== undefined && item.kind === 'file') fail("A file's content cannot be edited, only its title and tags.");
+            if (args.text !== undefined) {
+                // The text goes with the title (as it is now unless a new one is given), and with the version it was read at, so an
+                // edit made by someone else in the meantime is never overwritten
+                const title = args.title !== undefined ? args.title : item.hasTitle ? item.title : null;
+                const changed = await api.request(name, 'PUT', `/items/${args.id}`, { json: { text: args.text, title, baseEditedAt: item.editedAt || null }, password: args.password });
+                lines.push(`Text: replaced (${args.text.length} characters)`);
+                lines.push(`Title: "${clip(changed.title, 80)}"`);
+            } else if (args.title !== undefined) {
+                const changed = await api.request(name, 'PUT', `/items/${args.id}`, { json: { title: args.title }, password: args.password });
+                lines.push(`Title: "${clip(changed.title, 80)}"`);
+            }
+            if (args.tags !== undefined) {
+                try {
+                    const tagged = await api.request(name, 'PUT', `/items/${args.id}/tags`, { json: { tags: args.tags }, password: args.password });
+                    lines.push(`Tags: ${tagged.tags.join(', ') || '(none)'}`);
+                } catch (err) {
+                    lines.push(`The tags were not changed: ${err.message}`);
+                }
+            }
+            return `Updated #${args.id} in ${name}.\n${lines.join('\n')}`;
         },
     },
 ];
@@ -263,7 +401,7 @@ function createServer({ url = 'http://localhost:3000', password = '', fetchImpl,
                     protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
                     capabilities: { tools: {} },
                     serverInfo: { name: 'stashly', version },
-                    instructions: 'Stashly holds notes in "stashes", each at its own link. Create one stash per topic with create_stash, save things with add_note, find them again with list_notes and read_note.',
+                    instructions: 'Stashly holds notes in "stashes", each at its own link. Create one stash per topic with create_stash, save things with add_note, find them again with list_notes and read_note, use get_stash for a stash\'s expiry and other details, and update_note to retitle or tag a note. Only stashes whose owner switched MCP on can be used.',
                 });
             }
             case 'ping': return notification ? null : ok(id, {});
@@ -289,4 +427,4 @@ function createServer({ url = 'http://localhost:3000', password = '', fetchImpl,
     return { handle, api };
 }
 
-module.exports = { createServer, stashNameFor, stashName, TOOLS, StashlyApi };
+module.exports = { createServer, stashNameFor, stashName, TOOLS, StashlyApi, ToolError };

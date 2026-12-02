@@ -501,7 +501,7 @@ test('the dashboard shows counts, files, new items, latest activity and expiry, 
     list = await dashboard(ctx.sam);
     assert.deepEqual(list.map(s => s.slug), ['busy-stash-one', 'quiet-stash-one']);
     const busy = list[0];
-    assert.deepEqual(Object.keys(busy).sort(), ['addedAt', 'clipboardTarget', 'expiresAt', 'files', 'hasPassword', 'items', 'label', 'latestAt', 'needsPassword', 'newItems', 'owned', 'pinned', 'role', 'shared', 'slug']);
+    assert.deepEqual(Object.keys(busy).sort(), ['addedAt', 'clipboardTarget', 'expiresAt', 'files', 'hasPassword', 'items', 'label', 'latestAt', 'mcpAccess', 'needsPassword', 'newItems', 'owned', 'pinned', 'role', 'shared', 'slug']);
     assert.equal(busy.items, 3);
     assert.equal(busy.files, 1);
     assert.equal(busy.newItems, 3);

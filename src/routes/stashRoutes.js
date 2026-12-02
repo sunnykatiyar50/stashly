@@ -129,6 +129,7 @@ function createStashRoutes({ controller, config }) {
     router.put('/:slug/content', ...manage, c.setContent);
     router.put('/:slug/file-types', ...manage, c.setFileTypes);
     router.put('/:slug/private', ...manage, c.setPrivate);
+    router.put('/:slug/mcp', ...manage, c.setMcp);
     router.get('/:slug/members', ...manage, c.members.listMembers);
     router.put('/:slug/members', ...manage, c.members.setMember);
     router.delete('/:slug/members/:username', ...manage, c.members.removeMember);

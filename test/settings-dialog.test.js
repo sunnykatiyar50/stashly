@@ -34,7 +34,7 @@ test('Options has six groups as a side list of tabs, one panel each, and the row
     assert.deepEqual(rowsIn(sectionOf(dialog, 'general')), ['rename', 'displayname', 'expiry', 'owner']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'organize')), ['tags', 'move', 'content', 'filetypes', 'keep']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'import')), ['import', 'export']);
-    assert.deepEqual(rowsIn(sectionOf(dialog, 'access')), ['people', 'private', 'session']);
+    assert.deepEqual(rowsIn(sectionOf(dialog, 'access')), ['people', 'private', 'mcp', 'session']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'device')), ['list', 'tab', 'notify']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'danger')), ['danger']);
     for (const id of ['renameInput', 'renameSave', 'optExtendButton', 'ownerToggle', 'tagManager', 'optSelectClips', 'keepSelect', 'changePasswordToggle', 'signOutOthers', 'logoutNow', 'contentLinesInput', 'autoCopyInput', 'notifyInput', 'deleteStashButton', 'optionsClose']) {

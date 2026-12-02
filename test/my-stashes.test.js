@@ -135,3 +135,13 @@ test('the Options dialog keeps one size whichever group is open: fixed width and
     // The same on a phone
     assert.match(css, /\.opt-scroll \{ height: min\(64vh, 520px\); \}/);
 });
+
+test('the stash your clipboard is saved to wears a clipboard icon, green while this browser is saving to it', async () => {
+    const ctx = makeApp({ adminPassword: 'admin-pass-123' });
+    const js = await page(ctx, '/account.js');
+    assert.match(js, /var CLIPBOARD_ICON = '<svg/);
+    assert.match(js, /make\('span', 'chip clip-chip' \+ \(savingHere\(stash\) \? ' on' : ''\)\)/);
+    assert.match(js, /clip\.innerHTML = CLIPBOARD_ICON;\s*id\.appendChild\(clip\);\s*id\.appendChild\(note\);/);
+    const css = await page(ctx, '/styles.css');
+    assert.match(css, /\.chip\.clip-chip\.on \{ background: var\(--success-soft\); color: var\(--success\); \}/);
+});

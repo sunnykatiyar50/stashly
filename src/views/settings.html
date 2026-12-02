@@ -154,6 +154,38 @@
                             </div>
                         </form>
                     </section>
+
+                    <section class="card settings-section hidden" id="mcpSection" aria-labelledby="mcpTitle">
+                        <h2 id="mcpTitle">AI assistants</h2>
+                        <p class="muted">A token lets an AI assistant (Claude Code, Codex, opencode, VS Code, Antigravity and others) act as you. It only reaches stashes whose Options have &ldquo;Let AI assistants use this stash&rdquo; switched on. Name each token after where it is used; the last four characters help you match it to the one in a client.</p>
+                        <ul id="mcpTokenList" class="mcp-tokens" aria-label="Your tokens"></ul>
+                        <form id="mcpTokenForm" novalidate>
+                            <div class="field">
+                                <label for="mcpTokenName">Name for a new token</label>
+                                <input type="text" id="mcpTokenName" maxlength="40" autocomplete="off" placeholder="Claude Code on my laptop" />
+                                <small class="field-error" id="mcpTokenError" role="alert"></small>
+                            </div>
+                            <div class="settings-actions">
+                                <button type="submit" id="mcpTokenMake" class="primary">Make a token</button>
+                            </div>
+                        </form>
+                        <div id="mcpConnect" class="mcp-detail hidden">
+                            <strong>Connect a client</strong>
+                            <small class="field-hint" id="mcpFreshNote"></small>
+                            <label for="mcpClient" class="offscreen">Client</label>
+                            <select id="mcpClient" aria-label="Client">
+                                <option value="claude">Claude Code</option>
+                                <option value="codex">Codex</option>
+                                <option value="opencode">opencode</option>
+                                <option value="vscode">VS Code</option>
+                                <option value="antigravity">Antigravity</option>
+                                <option value="stdio">Claude Desktop (or any client that starts a program)</option>
+                            </select>
+                            <small class="field-hint" id="mcpClientNote"></small>
+                            <pre id="mcpSnippet" class="mcp-snippet"></pre>
+                            <div><button type="button" id="mcpCopy" class="ghost">Copy</button></div>
+                        </div>
+                    </section>
                 </div>
             </div>
         </section>

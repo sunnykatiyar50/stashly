@@ -54,7 +54,7 @@ stashly export NAME --out all.zip          # the whole stash as a zip
 
 ## For AI assistants (MCP)
 
-Stashly can be a Model Context Protocol server, so Claude Code and other assistants can create a stash for a topic, push notes into it (with tags) and read them back. Switch it on in **Admin > Settings > MCP** (then restart), make an access token there and connect a client to `https://<your stashly>/mcp`; or run `bin/stashly-mcp.js` from the client instead. It never deletes anything. Setup and the tools are in [docs/mcp.md](docs/mcp.md).
+Stashly can be a Model Context Protocol server, so Claude Code and other assistants can create a stash for a topic, push notes into it (with tags) and read them back. Switch it on in **Admin > Settings > MCP** (then restart); each user makes their own named access tokens under **My account > AI assistants**, and each stash has its own switch (**Options > Access**, or the menu in My stashes) that is off until its owner turns it on (or they choose "let AI assistants use the stashes I make from now on"). Connect a client (Claude Code, Codex, opencode, VS Code, Antigravity, ...) to `https://<your stashly>/mcp`, or run `bin/stashly-mcp.js` from the client instead. It can add, read, edit and tag notes, and never deletes anything. Setup and the tools are in [docs/mcp.md](docs/mcp.md).
 
 ## Browser extension
 

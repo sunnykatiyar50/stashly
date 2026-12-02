@@ -63,6 +63,11 @@ function createUserRoutes({ controller, config }) {
     router.patch('/me', c.requireUser, passwordLimiter, c.updateProfile);
     router.post('/me/password',c.requireUser, passwordLimiter, c.changePassword);
     router.put('/me/email', c.requireUser, passwordLimiter, c.setEmail);
+    router.get('/me/mcp-default', c.requireUser, c.getMcpDefault);
+    router.put('/me/mcp-default', c.requireUser, c.setMcpDefault);
+    router.get('/me/mcp-tokens', c.requireUser, c.listMcpTokens);
+    router.post('/me/mcp-tokens', c.requireUser, c.createMcpToken);
+    router.delete('/me/mcp-tokens/:id', c.requireUser, c.revokeMcpToken);
     router.get('/me/users/suggest', c.requireUser, suggestLimiter, c.suggestUsers);
     router.get('/me/clipboard', c.requireUser, c.clipboardStash);
     router.put('/me/clipboard', c.requireUser, followLimiter, c.setClipboardStash);

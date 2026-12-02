@@ -70,6 +70,13 @@ class UserAuth {
         });
     }
 
+    // A "Cookie" header value that signs in as this user for a minute: what the MCP endpoint sends when its tools call the
+    // server's own API on behalf of the user whose token was used (so the user's own access rules apply, no more)
+    internalCookie(user) {
+        const expiresAt = this.now().getTime() + 60 * 1000;
+        return `${COOKIE}=${user.id}.${signToken(this.secret, `user:${user.id}`, this.saltOf(user), expiresAt)}`;
+    }
+
     endSession(res) {
         res.clearCookie(COOKIE, { path: '/' });
     }

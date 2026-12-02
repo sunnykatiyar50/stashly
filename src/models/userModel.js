@@ -31,6 +31,70 @@ class UserModel {
         this.db = db;
     }
 
+    // Whether the stashes this user makes start switched on for AI assistants
+    getMcpDefault(userId) {
+        const row = this.db.prepare('SELECT mcp_default FROM users WHERE id = ?').get(userId);
+        return Boolean(row && row.mcp_default);
+    }
+
+    setMcpDefault(userId, on) {
+        this.db.prepare('UPDATE users SET mcp_default = ? WHERE id = ?').run(on ? 1 : 0, userId);
+    }
+
+    // ---- MCP access tokens ----
+    // A token belongs to a user; only its hash is kept, with the name its owner gave it, its last four characters (to tell
+    // tokens apart) and when it was last used. Never the token itself.
+
+    createMcpToken(userId, { name, hash, last4 }, now = new Date()) {
+        const result = this.db
+            .prepare('INSERT INTO mcp_tokens (user_id, name, token_hash, last4, created_at) VALUES (?, ?, ?, ?, ?)')
+            .run(userId, name, hash, last4, now.toISOString());
+        return this.getMcpToken(Number(result.lastInsertRowid));
+    }
+
+    getMcpToken(id) {
+        return this.db.prepare('SELECT id, user_id, name, last4, created_at, last_used_at FROM mcp_tokens WHERE id = ?').get(id) || null;
+    }
+
+    listMcpTokens(userId) {
+        return this.db.prepare('SELECT id, user_id, name, last4, created_at, last_used_at FROM mcp_tokens WHERE user_id = ? ORDER BY id').all(userId);
+    }
+
+    // Every token with whose it is, for the admin's overview
+    listAllMcpTokens() {
+        return this.db
+            .prepare(`SELECT t.id, t.user_id, t.name, t.last4, t.created_at, t.last_used_at, u.username
+                      FROM mcp_tokens t JOIN users u ON u.id = t.user_id ORDER BY t.id`)
+            .all();
+    }
+
+    countMcpTokens(userId) {
+        return this.db.prepare('SELECT COUNT(*) AS n FROM mcp_tokens WHERE user_id = ?').get(userId).n;
+    }
+
+    // The token with this hash and the user it acts as (a disabled user's tokens do not work), or null
+    findMcpTokenByHash(hash) {
+        return this.db
+            .prepare(`SELECT t.id AS token_id, t.name AS token_name, u.*
+                      FROM mcp_tokens t JOIN users u ON u.id = t.user_id
+                      WHERE t.token_hash = ? AND u.disabled = 0`)
+            .get(hash) || null;
+    }
+
+    // Written at most once a minute per token, so a busy assistant does not write on every request
+    touchMcpToken(id, now = new Date()) {
+        const earlier = new Date(now.getTime() - 60 * 1000).toISOString();
+        this.db.prepare('UPDATE mcp_tokens SET last_used_at = ? WHERE id = ? AND (last_used_at IS NULL OR last_used_at < ?)').run(now.toISOString(), id, earlier);
+    }
+
+    // userId null: any user's (the admin's revoke); otherwise only that user's own. Returns whether one was removed.
+    deleteMcpToken(id, userId = null) {
+        const result = userId === null
+            ? this.db.prepare('DELETE FROM mcp_tokens WHERE id = ?').run(id)
+            : this.db.prepare('DELETE FROM mcp_tokens WHERE id = ? AND user_id = ?').run(id, userId);
+        return result.changes > 0;
+    }
+
     // ---- users ----
 
     findById(id) {
@@ -322,7 +386,7 @@ class UserModel {
         return this.db
             .prepare(
                 `SELECT us.stash_id, us.pinned_at, us.added_at, us.last_seen_at, us.grant_role, us.grant_salt, us.grant_version, us.grant_view_hash,
-                        s.slug, s.label, (s.id = (SELECT clipboard_stash_id FROM users WHERE id = us.user_id)) AS is_clipboard_target, s.owner_id, s.is_private, s.password_hash, s.password_salt, s.session_version, s.view_token_hash, s.expires_at,
+                        s.slug, s.label, s.mcp_access, (s.id = (SELECT clipboard_stash_id FROM users WHERE id = us.user_id)) AS is_clipboard_target, s.owner_id, s.is_private, s.password_hash, s.password_salt, s.session_version, s.view_token_hash, s.expires_at,
                         (SELECT role FROM stash_members m WHERE m.stash_id = s.id AND m.user_id = us.user_id) AS member_role,
                         (SELECT COUNT(*) FROM items i WHERE i.stash_id = s.id AND (i.expires_at IS NULL OR i.expires_at > ?)) AS items,
                         (SELECT COUNT(*) FROM items i WHERE i.stash_id = s.id AND i.kind = 'file' AND (i.expires_at IS NULL OR i.expires_at > ?)) AS files,
