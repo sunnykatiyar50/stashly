@@ -83,6 +83,12 @@ class StashlyApi {
     // which only a signed-in maker can have (a stash made with no account has no owner to keep it for).
     async created() { return { private: false }; }
 
+    // The stashes the person behind this connection may use through assistants: [{ slug, label, owned, role, hasPassword, expiresAt }].
+    // The HTTP endpoint answers for the user whose token it got; the stdio program with no token has no account to list.
+    async mine() {
+        fail('Listing stashes needs an access token, because stashes belong to an account. Give the name or link of the stash instead.');
+    }
+
     // The link people open. publicBase is set when the server is reached through another address than the one the tools call
     // (the HTTP endpoint calls back on its own local address, which no one else could use).
     link(name) { return `${this.publicBase || this.base}/s/${name}`; }
@@ -151,6 +157,33 @@ class StashlyApi {
 // ---- the tools ----
 
 const TOOLS = [
+    {
+        name: 'list_stashes',
+        description: 'List the stashes you can use: the ones the person who connected you owns or was shared, and has switched on for AI assistants. Start here when the user asks what stashes they have, or does not name one. Gives each stash\'s name, link and your access to it. Then use list_notes with a name to see its notes.',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                search: { type: 'string', description: 'Optional: only stashes whose name or label contains these words.' },
+                limit: { type: 'integer', description: 'How many to list, 1 to 100 (default 50).' },
+            },
+        },
+        async run(api, args) {
+            const limit = Math.min(Math.max(Number.isInteger(args.limit) ? args.limit : 50, 1), 100);
+            const word = typeof args.search === 'string' ? args.search.trim().toLowerCase() : '';
+            const all = await api.mine();
+            const found = word ? all.filter(row => `${row.slug} ${row.label || ''}`.toLowerCase().includes(word)) : all;
+            if (!found.length) {
+                return word ? 'No stash you can use matches.' : 'No stash is switched on for AI assistants yet. The owner of a stash turns it on in Stash settings > Access (or in User settings > MCP for the ones they make from now on). create_stash makes a new one.';
+            }
+            const lines = found.slice(0, limit).map(row => {
+                const who = row.owned ? 'yours' : row.role === 'view' ? 'shared with you, read only' : 'shared with you, read and write';
+                const extra = `${row.hasPassword ? ', password protected' : ''}${row.expiresAt ? `, expires ${stamp(row.expiresAt)}` : ''}`;
+                return `- ${row.slug}${row.label ? ` ("${clip(row.label, 60)}")` : ''} (${who}${extra}): ${api.link(row.slug)}`;
+            });
+            const more = found.length > limit ? `\n…and ${found.length - limit} more (raise limit, or search).` : '';
+            return `${found.length} stash(es) you can use:\n${lines.join('\n')}${more}\nUse the name as \`stash\` in list_notes, read_note, add_note and get_stash.`;
+        },
+    },
     {
         name: 'create_stash',
         description: 'Create a new stash (a shared space for notes and files) for a topic, and get its name and link. Use one stash per topic or project, then add notes to it with add_note. The stash is private by default: only the owner of the access token can open it. Only if the user explicitly asks for a stash others can open, pass visibility "link" (anyone with the link) or a password (anyone who knows it); a stash with neither gets a random tail on its name, so the name cannot be guessed.',
@@ -408,7 +441,7 @@ function createServer({ url = 'http://localhost:3000', password = '', fetchImpl,
                     protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
                     capabilities: { tools: {} },
                     serverInfo: { name: 'stashly', version },
-                    instructions: 'Stashly holds notes in "stashes", each at its own link. Create one stash per topic with create_stash, save things with add_note, find them again with list_notes and read_note, use get_stash for a stash\'s expiry and other details, and update_note to retitle or tag a note. Only stashes whose owner switched MCP on can be used.',
+                    instructions: 'Stashly holds notes in "stashes", each at its own link. Find the stashes you can use with list_stashes, create one stash per topic with create_stash, save things with add_note, find them again with list_notes and read_note, use get_stash for a stash\'s expiry and other details, and update_note to retitle or tag a note. Only stashes whose owner switched MCP on can be used.',
                 });
             }
             case 'ping': return notification ? null : ok(id, {});

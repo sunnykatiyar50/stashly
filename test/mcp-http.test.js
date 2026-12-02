@@ -165,7 +165,7 @@ test('the protocol over HTTP: handshake, tool list, notifications get no body, b
     assert.equal(init.result.protocolVersion, '2025-06-18');
     assert.equal(init.result.serverInfo.name, 'stashly');
     const tools = (await ctx.rpc(token, 'tools/list').expect(200)).body.result.tools;
-    assert.deepEqual(tools.map(t => t.name), ['create_stash', 'add_note', 'list_notes', 'read_note', 'get_stash', 'update_note']);
+    assert.deepEqual(tools.map(t => t.name), ['list_stashes', 'create_stash', 'add_note', 'list_notes', 'read_note', 'get_stash', 'update_note']);
 
     await request(ctx.app).post('/mcp').set('Authorization', `Bearer ${token}`).send({ jsonrpc: '2.0', method: 'notifications/initialized' }).expect(202);
     await request(ctx.app).post('/mcp').set('Authorization', `Bearer ${token}`).send([{ jsonrpc: '2.0', id: 1, method: 'ping' }]).expect(400);
@@ -550,4 +550,42 @@ test('a stash an assistant makes is private to the token\'s owner unless the use
     const lockedStash = ctx.model.findBySlug(nameOf(locked));
     assert.equal(lockedStash.is_private, 0);
     assert.ok(lockedStash.password_hash);
+});
+
+test('list_stashes lists the stashes the token\'s person owns or was shared, only the ones switched on for assistants', async () => {
+    const ctx = await setup();
+    const sam = await ctx.signedIn('sam');
+    const olive = await ctx.signedIn('olive');
+    const token = await ctx.makeToken(sam);
+    // Nothing yet: the answer says how to switch one on
+    assert.match(await ctx.text(token, 'list_stashes', {}), /No stash is switched on for AI assistants yet/);
+
+    await ownedStash(sam, 'sams-on');
+    await ownedStash(sam, 'sams-off');
+    await switchOn(sam, 'sams-on').expect(200);
+    // Someone else's: shared with sam and switched on, shared but off, and a private one sam has no access to
+    await ownedStash(olive, 'olives-shared');
+    await ownedStash(olive, 'olives-shared-off');
+    await ownedStash(olive, 'olives-secret');
+    await switchOn(olive, 'olives-shared').expect(200);
+    await switchOn(olive, 'olives-secret').expect(200);
+    await olive.put('/api/stashes/olives-shared/members').send({ username: 'sam', role: 'view' }).expect(201);
+    await olive.put('/api/stashes/olives-shared-off/members').send({ username: 'sam', role: 'full' }).expect(201);
+    await olive.put('/api/stashes/olives-secret/access').send({ mode: 'private' }).expect(200);
+
+    const listed = await ctx.text(token, 'list_stashes', {});
+    assert.match(listed, /^2 stash\(es\) you can use:/);
+    assert.match(listed, /- sams-on \(yours[^)]*\): http/);
+    assert.match(listed, /- olives-shared \(shared with you, read only[^)]*\): http/);
+    assert.doesNotMatch(listed, /sams-off|olives-shared-off|olives-secret/);
+
+    assert.match(await ctx.text(token, 'list_stashes', { search: 'olive' }), /^1 stash\(es\)/);
+    assert.match(await ctx.text(token, 'list_stashes', { search: 'nothing-like-it' }), /No stash you can use matches/);
+    assert.match(await ctx.text(token, 'list_stashes', { limit: 1 }), /…and 1 more/);
+
+    // Another person's token sees their own, never sam's
+    const olivesToken = await ctx.makeToken(olive);
+    const theirs = await ctx.text(olivesToken, 'list_stashes', {});
+    assert.match(theirs, /olives-shared/);
+    assert.doesNotMatch(theirs, /sams-on/);
 });

@@ -97,6 +97,24 @@ function createMcpRoutes({ model, users, userAuth, config, audit, now = () => ne
             model.setPrivate(stash.id, true);
             return { private: true };
         };
+        // The stashes of this user that assistants may use: their own and the ones shared with them (and open ones they follow),
+        // only when the owner switched MCP on. A stash that needs a password they have not given is left out: it could not be opened.
+        scoped.mine = async () => {
+            users.ensureOwnerFollows(user.id);
+            return users.listFollows(user.id, now())
+                .filter(row => row.mcp_access && (row.owner_id === user.id || row.member_role || (!row.is_private && !row.password_hash)))
+                .map(row => ({
+                    slug: row.slug,
+                    label: row.label || null,
+                    owned: row.owner_id === user.id,
+                    role: row.owner_id === user.id ? 'full' : row.member_role || 'view',
+                    hasPassword: Boolean(row.password_hash),
+                    expiresAt: row.expires_at || null,
+                    pinned: row.pinned_at ? 1 : 0,
+                    latest: row.latest_at || row.added_at || '',
+                }))
+                .sort((a, b) => b.pinned - a.pinned || (a.latest < b.latest ? 1 : a.latest > b.latest ? -1 : 0));
+        };
         const mcp = createServer({
             api: scoped,
             onTool: (tool, failed) => audit('mcp.tool_called', { req, actor: 'mcp', detail: { tool, failed: Boolean(failed), user: user.id, token: req.mcp.tokenId } }),
