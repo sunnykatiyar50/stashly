@@ -364,7 +364,7 @@ class UserController {
     // tell where it is used, and its last four characters, so you can match it to the one in a client's settings. The token itself
     // is shown once, when it is made: only its hash is kept.
     presentMcpToken(row) {
-        return { id: row.id, name: row.name, last4: row.last4 || '', createdAt: row.created_at, lastUsedAt: row.last_used_at || null };
+        return { id: row.id, name: row.name, last4: row.last4 || '', createdAt: row.created_at, lastUsedAt: row.last_used_at || null, app: Boolean(row.client_id) };
     }
 
     // Whether the stashes you make from now on start switched on for assistants (with secret and burn notes kept from them)
