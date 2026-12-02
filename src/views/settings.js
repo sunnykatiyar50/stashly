@@ -352,7 +352,7 @@
             detail.appendChild(readonlyRow(url, 'MCP address'));
 
             detail.appendChild(el('strong', null, 'Access tokens'));
-            detail.appendChild(el('small', 'field-hint', 'Every user makes their own under Settings > MCP (only a hash is kept). You can revoke any of them here, and each stash\'s owner chooses which stashes assistants may use.'));
+            detail.appendChild(el('small', 'field-hint', 'Every user makes their own under User settings > MCP (only a hash is kept). You can revoke any of them here, and each stash\'s owner chooses which stashes assistants may use.'));
             if (!state.tokens.length) {
                 detail.appendChild(el('small', 'field-hint', 'No tokens yet.'));
             }
@@ -445,6 +445,19 @@
         return box;
     }
 
+    // The first sentence of a setting's help, cut to a line; the rest is the tooltip
+    function shortHelp(text) {
+        var found = /^(.+?[.!?])(\s|$)/.exec(text);
+        var line = found ? found[1] : text;
+        if (line.length > 100) {
+            // Cut at a comma or an opening bracket when there is one in the first part, else at a word
+            var cut = Math.max(line.lastIndexOf(', ', 96), line.lastIndexOf(' (', 96));
+            if (cut < 50) cut = line.lastIndexOf(' ', 96);
+            line = line.slice(0, cut).replace(/[,;:]$/, '') + '\u2026';
+        }
+        return line;
+    }
+
     function settingRow(field) {
         var row = document.createElement('div');
         row.className = 'settings-row';
@@ -456,9 +469,36 @@
         label.textContent = field.label;
         var help = document.createElement('small');
         help.className = 'field-hint';
-        help.textContent = field.help;
+        var shortLine = shortHelp(field.help);
+        help.textContent = shortLine;
         text.appendChild(label);
-        text.appendChild(help);
+        if (shortLine === field.help) {
+            text.appendChild(help);
+        } else {
+            // Hovering the name or the line shows everything; the "i" opens the same words under the line (a touch screen has no hover)
+            label.title = field.help;
+            help.title = field.help;
+            var line = document.createElement('span');
+            line.className = 'opt-hintline';
+            var info = document.createElement('button');
+            info.type = 'button';
+            info.className = 'opt-info';
+            info.textContent = 'i';
+            info.title = field.help;
+            info.setAttribute('aria-label', 'More about ' + field.label);
+            info.setAttribute('aria-expanded', 'false');
+            line.appendChild(help);
+            line.appendChild(info);
+            var detail = document.createElement('small');
+            detail.className = 'field-hint opt-detail hidden';
+            detail.textContent = field.help;
+            info.addEventListener('click', function () {
+                var open = detail.classList.toggle('hidden') === false;
+                info.setAttribute('aria-expanded', String(open));
+            });
+            text.appendChild(line);
+            text.appendChild(detail);
+        }
 
         var control = document.createElement('div');
         control.className = 'settings-control';

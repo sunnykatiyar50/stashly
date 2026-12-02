@@ -104,6 +104,11 @@ const FIELDS = {
         help: 'After someone deletes a note or file, it can be brought back for this long (a deleted item stays in the database until then). Burn-after-reading and secret notes, and anything removed automatically, are never kept. 0 turns undo off: deletes are immediate.',
         read: c => c.undoSeconds, write: (c, v) => { c.undoSeconds = v; },
     },
+    requireLoginToCreate: {
+        group: 'Stash rules', label: 'Only signed-in users can create stashes', type: 'bool',
+        help: 'Users the admin made, and admins, can create stashes; anyone else can still open and use stashes they have the link to. "Only the admin" below wins when both are on.',
+        read: c => c.requireLoginToCreate, write: (c, v) => { c.requireLoginToCreate = v; },
+    },
     requireAdminToCreate: {
         group: 'Stash rules', label: 'Only the admin can create stashes', type: 'bool',
         help: 'Visitors can still open and use stashes they have the link to.',
@@ -196,13 +201,8 @@ const FIELDS = {
     },
     mcpEnabled: {
         group: 'MCP', label: 'Enable the MCP server', type: 'bool',
-        help: 'Lets AI assistants (Claude Code, Codex, Cursor and other MCP clients) create stashes, add and update notes and read them through this server, at /mcp. Each user makes their own access tokens under Settings > MCP, and an assistant can only use the stashes whose owner switched MCP on. It starts only when the server starts, so a change here takes effect after a restart. Needs the admin area.',
+        help: 'Lets AI assistants (Claude Code, Codex, Cursor and other MCP clients) create stashes, add and update notes and read them through this server, at /mcp. Each user makes their own access tokens under User settings > MCP, and an assistant can only use the stashes whose owner switched MCP on. It starts only when the server starts, so a change here takes effect after a restart. Needs the admin area.',
         read: c => c.mcpEnabled, write: (c, v) => { c.mcpEnabled = v; },
-    },
-    requireLoginToCreate: {
-        group: 'Stash rules', label: 'Only signed-in users can create stashes', type: 'bool',
-        help: 'Users the admin made, and admins, can create stashes; anyone else can still open and use stashes they have the link to. "Only the admin" above wins when both are on.',
-        read: c => c.requireLoginToCreate, write: (c, v) => { c.requireLoginToCreate = v; },
     },
 };
 
