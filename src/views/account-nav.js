@@ -93,12 +93,12 @@
         settings.id = 'settingsLink';
         settings.className = 'nav-link' + (location.pathname === '/settings' ? ' active' : '');
         settings.href = '/settings';
-        settings.title = 'Settings';
+        settings.title = 'User settings';
         if (location.pathname === '/settings') settings.setAttribute('aria-current', 'page');
         settings.appendChild(gearIcon());
         var settingsLabel = document.createElement('span');
         settingsLabel.className = 'label';
-        settingsLabel.textContent = 'Settings';
+        settingsLabel.textContent = 'User settings';
         settings.appendChild(settingsLabel);
 
         group.appendChild(who);

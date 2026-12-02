@@ -43,7 +43,7 @@ function stashName(raw) {
 // is private to someone else is not given away by being asked about.
 async function usable(api, name) {
     const policy = await api.policy(name);
-    if (!policy.allowed) fail(`There is no stash called ${name}, or its owner has not switched on MCP access for it (the stash's Options > Access).`);
+    if (!policy.allowed) fail(`There is no stash called ${name}, or its owner has not switched on MCP access for it (Stash settings > Access).`);
     return policy;
 }
 

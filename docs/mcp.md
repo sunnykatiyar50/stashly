@@ -6,19 +6,19 @@ Stashly can act as a [Model Context Protocol](https://modelcontextprotocol.io) s
 
 Three things decide what an assistant can do, and all three are checked by the server:
 
-1. **A token that belongs to a person.** Every signed-in user makes their own tokens under **Settings > MCP**. The assistant acts as that person: it sees what they see (stashes they own or were shared, private ones included) and nothing more.
-2. **A switch on each stash.** A stash is **off for assistants until its owner turns it on**: open the stash, **Options > Access > AI assistants** and tick *Let AI assistants use this stash*. A stash that is off is answered exactly like one that does not exist.
+1. **A token that belongs to a person.** Every signed-in user makes their own tokens under **User settings > MCP**. The assistant acts as that person: it sees what they see (stashes they own or were shared, private ones included) and nothing more.
+2. **A switch on each stash.** A stash is **off for assistants until its owner turns it on**: open the stash, **Stash settings > Access > AI assistants** and tick *Let AI assistants use this stash*. A stash that is off is answered exactly like one that does not exist.
 3. **What to keep from them.** Under that switch, *Keep secret and burn-after-reading notes from them* is on by default: those notes are not listed and cannot be read, updated or counted. Untick it and they are listed (without their text), and a secret note can be read; a burn-after-reading note is never opened, because reading would destroy it.
 
 A stash an assistant creates is its person's own and is switched on for assistants, with secret and burn notes kept from them.
 
-**Switching stashes on.** In a stash's Options, as above, or from **My stashes**: the menu of a stash you own has *Let AI assistants use this* (or *Stop AI assistants using this*), and a stash that assistants may use wears an **AI** tag. To switch on every stash you make from now on, tick **Let AI assistants use the stashes I make from now on** in **Settings > MCP** (shown when the server runs MCP). New stashes then start switched on with secret and burn-after-reading notes kept from assistants; older stashes keep their own choice, and you can change any stash afterwards.
+**Switching stashes on.** In a stash's settings, as above, or from **My stashes**: the menu of a stash you own has *Let AI assistants use this* (or *Stop AI assistants using this*), and a stash that assistants may use wears an **AI** tag. To switch on every stash you make from now on, tick **Let AI assistants use the stashes I make from now on** in **User settings > MCP** (shown when the server runs MCP). New stashes then start switched on with secret and burn-after-reading notes kept from assistants; older stashes keep their own choice, and you can change any stash afterwards.
 
 ## Turn it on
 
-1. Sign in as the admin and open **Settings > MCP**. Tick **Enable the MCP server** and **Save changes** (or start the server with `MCP_ENABLED=true`).
+1. Sign in as the admin and open **Admin > Server settings > MCP**. Tick **Enable the MCP server** and **Save changes** (or start the server with `MCP_ENABLED=true`).
 2. **Restart Stashly.** The endpoint only starts with the server. It needs `ADMIN_PASSWORD`, because accounts need the admin area.
-3. Each person who wants to connect an assistant opens **Settings > MCP**, types a **name** for the token (say *Claude Code on my laptop*, so you know where it is used) and presses **Make a token**. The token is shown once, with ready-made commands for each client. Afterwards the list shows each token's name, its **last four characters** (to match it to the one in a client's settings), when it was made and when it was last used. **Revoke** ends one at once. Up to 10 tokens per person. The admin sees every token under **Settings > MCP** and can revoke any.
+3. Each person who wants to connect an assistant opens **User settings > MCP**, types a **name** for the token (say *Claude Code on my laptop*, so you know where it is used) and presses **Make a token**. The token is shown once, with ready-made commands for each client. Afterwards the list shows each token's name, its **last four characters** (to match it to the one in a client's settings), when it was made and when it was last used. **Revoke** ends one at once. Up to 10 tokens per person. The admin sees every token under **User settings > MCP** and can revoke any.
 
 ## Connect a client
 

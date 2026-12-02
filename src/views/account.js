@@ -337,7 +337,7 @@
             : 'Your clipboard is saved here · off in this browser';
         var note = make('span', 'stash-note', text);
         note.classList.toggle('on', savingHere(stash));
-        note.title = 'Text you copy is saved into this stash when you come back to Stashly. Each browser turns it on or off for itself, from this menu or the stash\'s Options.';
+        note.title = 'Text you copy is saved into this stash when you come back to Stashly. Each browser turns it on or off for itself, from this menu or the stash\'s settings.';
         return note;
     }
 
@@ -347,7 +347,7 @@
         var shown = stash.label || stash.slug;
         var items = [];
         if (stash.owned) {
-            items.push({ label: 'Settings', ariaLabel: 'Settings for ' + shown, onClick: function () { location.href = '/s/' + encodeURIComponent(stash.slug) + '#options'; } });
+            items.push({ label: 'Stash settings', ariaLabel: 'Stash settings for ' + shown, onClick: function () { location.href = '/s/' + encodeURIComponent(stash.slug) + '#options'; } });
         }
         if (!stash.needsPassword) {
             items.push({

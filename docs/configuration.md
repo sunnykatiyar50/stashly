@@ -76,7 +76,7 @@ The per-stash lockout is on top of the per-address limit, so guessing from many 
 
 ### File types
 
-Each stash chooses what it accepts, in **Options > Organize > Which files it accepts** (anyone who manages the stash can change it, and it takes effect at once). A stash starts on `safe`. What is already in a stash stays when its choice changes.
+Each stash chooses what it accepts, in **Stash settings > Organize > Which files it accepts** (anyone who manages the stash can change it, and it takes effect at once). A stash starts on `safe`. What is already in a stash stays when its choice changes.
 
 | Mode | What can be uploaded |
 |---|---|
