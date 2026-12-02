@@ -663,6 +663,26 @@
             return { note: 'Add this to mcp_config.json (Antigravity > MCP servers > Manage MCP servers > View raw config).',
                 text: JSON.stringify({ mcpServers: { stashly: { serverUrl: url, headers: { Authorization: 'Bearer ' + key } } } }, null, 2) };
         }
+        if (kind === 'cursor') {
+            return { note: 'Add this to ~/.cursor/mcp.json (or .cursor/mcp.json in a project). The token is read from an environment variable, so set STASHLY_TOKEN before starting Cursor.',
+                text: 'export STASHLY_TOKEN=' + key + '\n\n' + JSON.stringify({ mcpServers: { stashly: { url: url, headers: { Authorization: 'Bearer ${env:STASHLY_TOKEN}' } } } }, null, 2) };
+        }
+        if (kind === 'gemini') {
+            return { note: 'Run this in a terminal. It saves to the current project; add -s user right after "add" to save it for every project (~/.gemini/settings.json).',
+                text: 'gemini mcp add --transport http --header "Authorization: Bearer ' + key + '" stashly ' + url };
+        }
+        if (kind === 'windsurf') {
+            return { note: 'Add this to ~/.codeium/windsurf/mcp_config.json (Windsurf > Cascade > MCP servers > View raw config).',
+                text: JSON.stringify({ mcpServers: { stashly: { serverUrl: url, headers: { Authorization: 'Bearer ' + key } } } }, null, 2) };
+        }
+        if (kind === 'zed') {
+            return { note: 'Add this to Zed\'s settings.json (command palette: "zed: open settings").',
+                text: JSON.stringify({ context_servers: { stashly: { url: url, headers: { Authorization: 'Bearer ' + key } } } }, null, 2) };
+        }
+        if (kind === 'cline') {
+            return { note: 'Add this to cline_mcp_settings.json (Cline > MCP Servers > Configure).',
+                text: JSON.stringify({ mcpServers: { stashly: { type: 'streamableHttp', url: url, headers: { Authorization: 'Bearer ' + key } } } }, null, 2) };
+        }
         return { note: 'For a client that starts a program (Claude Desktop). Needs Node 22 and the file bin/stashly-mcp.js from Stashly; replace the path. The token is passed on to this server, which decides what it may do.',
             text: JSON.stringify({ mcpServers: { stashly: { command: 'node', args: ['/path/to/stashly/bin/stashly-mcp.js'], env: { STASHLY_URL: location.origin, STASHLY_TOKEN: key } } } }, null, 2) };
     }
