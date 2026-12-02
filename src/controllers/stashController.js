@@ -989,6 +989,70 @@ class StashController {
         res.json({ private: value });
     };
 
+    // Who can open the stash, in one call, by one of four modes:
+    //   private   only the owner, signed in (and nobody else, whatever they know)
+    //   people    private, and open to the accounts the owner shares it with (the list is under /members)
+    //   password  anyone who knows the password; a password is needed, and an existing one is kept when none is sent
+    //   public    anyone with the name, no password
+    // Only the owner can change it. A new password signs everyone else out and cancels the share links; so does taking it off.
+    setAccess = async (req, res) => {
+        const stash = req.stash;
+        const mode = req.body && req.body.mode;
+        if (!['private', 'people', 'password', 'public'].includes(mode)) {
+            return res.status(400).json({ error: 'Send "mode": private, people, password or public.', field: 'mode' });
+        }
+        if (!this.isOwner(req, stash)) {
+            return res.status(403).json({ error: stash.owner_id ? 'Only the owner of this stash can change who can open it.' : 'Only a stash made while signed in has an owner who can do that.' });
+        }
+        const password = req.body.password;
+        if (mode === 'password') {
+            const min = this.config.minPasswordLength;
+            const given = typeof password === 'string' && password.length > 0;
+            if (!stash.password_hash && !given) return res.status(400).json({ error: 'Choose a password for this stash.', field: 'password' });
+            if (given && (password.length < min || password.length > MAX_PASSWORD)) {
+                return res.status(400).json({ error: `The password must be ${min} to ${MAX_PASSWORD} characters.`, field: 'password' });
+            }
+        }
+        if (mode === 'public') {
+            const minName = this.config.minOpenNameLength;
+            if (minName && stash.slug.length < minName) {
+                return res.status(400).json({ error: `Without a password the name is the only lock, so it must be at least ${minName} characters. Rename the stash first, or keep a password.`, field: 'mode' });
+            }
+        }
+
+        const remaining = this.remainingSession(req, stash);
+        let updated = stash;
+        let signedOut = false;
+        if (mode === 'password' && typeof password === 'string' && password.length > 0) {
+            const hashed = await hashPassword(password);
+            updated = this.model.setPassword(stash.id, hashed.hash, hashed.salt);
+            this.lockout.clear(stash.slug);
+            signedOut = true;
+        } else if (mode === 'public' && stash.password_hash) {
+            updated = this.model.clearPassword(stash.id);
+            this.lockout.clear(stash.slug);
+            signedOut = true;
+        }
+        const wantPrivate = mode === 'private' || mode === 'people';
+        if (Boolean(stash.is_private) !== wantPrivate) updated = this.model.setPrivate(stash.id, wantPrivate);
+
+        let sessionEndsAt = null;
+        if (updated.password_hash && signedOut) {
+            const ends = this.setAccessCookie(req, res, updated, 'full', remaining, this.signedInAt(req));
+            sessionEndsAt = new Date(ends).toISOString();
+            this.renewOwnFollow(req, updated);
+        }
+        if (signedOut) this.events.closeAll(stash.slug, 'access-changed', { origin: this.withOrigin({}, req).origin });
+        this.audit('stash.access', { req, stash: updated, detail: { mode } });
+        res.json({
+            mode,
+            private: Boolean(updated.is_private),
+            hasPassword: Boolean(updated.password_hash),
+            shareLinks: { view: Boolean(updated.view_token_hash), drop: Boolean(updated.drop_token_hash) },
+            sessionEndsAt
+        });
+    };
+
     // ---- AI assistants (MCP) ----
 
     // Whether assistants may use this stash (off until the person who manages it turns it on), and whether they are kept from its

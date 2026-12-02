@@ -1,10 +1,12 @@
-// The settings page, the same one for everyone. My account (your name, username, email and password) is the first tab;
-// an admin also gets the server settings as more tabs (Limits, Security, Email, ...), saved with their own buttons.
+// Two pages share this script. Settings (/settings) is personal and the same for everyone: My account (your name, username, email
+// and password) and MCP (the tokens that let an AI assistant act as you). Server settings (/admin/settings, admins only, under the
+// Admin menu) holds how the server behaves, one tab per group (Limits, Security, Email, ...), saved with their own buttons.
 (function () {
     'use strict';
 
     var $ = function (id) { return document.getElementById(id); };
-    var states = { loading: $('stateLoading'), disabled: $('stateDisabled'), login: $('stateLogin'), settings: $('viewSettings') };
+    var states = { loading: $('stateLoading'), disabled: $('stateDisabled'), login: $('stateLogin'), notAdmin: $('stateNotAdmin'), settings: $('viewSettings') };
+    var SERVER_PAGE = location.pathname === '/admin/settings';
     var me = null;
 
     var api = window.StashlyUtil.api;
@@ -131,9 +133,11 @@
     }
 
     // The settings are shown in tabs, one per group the server gives each field. The open tab is remembered.
-    var TAB_KEY = 'sl_admin_settings_tab';
+    var TAB_KEY = SERVER_PAGE ? 'sl_admin_settings_tab' : 'sl_settings_tab';
     var activeGroup = null;
     var ACCOUNT_TAB = 'My account';
+    var MCP_TAB = 'MCP'; // on the personal page: your tokens (the server's own MCP tab is on the other page)
+    var mcpRunning = false;
     var narrow = window.matchMedia('(max-width: 760px)');
 
     function savedGroup() {
@@ -177,8 +181,8 @@
         });
         activeGroup = name;
         rememberGroup(name);
-        // Save and Reset belong to the server settings; My account has its own buttons
-        $('settingsActions').classList.toggle('hidden', name === ACCOUNT_TAB);
+        // Save and Reset belong to the server settings; the personal tabs have their own buttons
+        $('settingsActions').classList.toggle('hidden', !SERVER_PAGE);
     }
 
     function setTabOrientation() {
@@ -208,7 +212,7 @@
         Limits: '<svg viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
         Security: '<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
         Files: '<svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="14 3 14 9 20 9"/></svg>',
-        Stashes: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/></svg>',
+        'Stash rules': '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/></svg>',
         'Rate limits': '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>',
         Email: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>',
         MCP: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6" rx="1"/><rect x="4" y="14" width="16" height="6" rx="1"/><line x1="8" y1="7" x2="8.01" y2="7"/><line x1="8" y1="17" x2="8.01" y2="17"/></svg>',
@@ -219,15 +223,17 @@
         var host = $('settingsFields');
         // My account waits outside the tabs while they are rebuilt, so what was typed in it is kept
         $('accountStash').appendChild($('accountContent'));
+        $('accountContent').appendChild($('mcpSection'));
         host.textContent = '';
-        var groups = settingGroups();
-        groups.unshift({ name: ACCOUNT_TAB, id: 'settings-my-account', fields: [] });
+        var groups = SERVER_PAGE ? settingGroups() : [{ name: ACCOUNT_TAB, id: 'settings-my-account', fields: [] }];
+        if (!SERVER_PAGE && mcpRunning) groups.push({ name: MCP_TAB, id: 'settings-mcp', fields: [] });
+        if (!groups.length) return;
         var names = groups.map(function (group) { return group.name; });
         if (names.indexOf(activeGroup) === -1) activeGroup = savedGroup();
         if (names.indexOf(activeGroup) === -1) activeGroup = names[0];
 
         var layout = document.createElement('div');
-        // With only My account there is nothing to switch between, so no tab list is shown
+        // With only one tab there is nothing to switch between, so no tab list is shown
         layout.className = 'settings-layout' + (groups.length === 1 ? ' single' : '');
         var list = document.createElement('div');
         list.className = 'settings-tabs';
@@ -273,10 +279,11 @@
             panel.setAttribute('aria-labelledby', tab.id);
             panel.tabIndex = 0;
             layout.appendChild(panel);
-            if (group.name === ACCOUNT_TAB) panel.appendChild($('accountContent'));
+            if (!SERVER_PAGE && group.name === ACCOUNT_TAB) panel.appendChild($('accountContent'));
+            if (!SERVER_PAGE && group.name === MCP_TAB) panel.appendChild($('mcpSection'));
             group.fields.forEach(function (field) { panel.appendChild(settingRow(field)); });
-            if (group.name === 'Email') panel.appendChild(emailTestBox());
-            if (group.name === 'MCP') panel.appendChild(mcpBox());
+            if (SERVER_PAGE && group.name === 'Email') panel.appendChild(emailTestBox());
+            if (SERVER_PAGE && group.name === 'MCP') panel.appendChild(mcpBox());
         });
         setTabOrientation();
         selectGroup(activeGroup, false);
@@ -345,7 +352,7 @@
             detail.appendChild(readonlyRow(url, 'MCP address'));
 
             detail.appendChild(el('strong', null, 'Access tokens'));
-            detail.appendChild(el('small', 'field-hint', 'Every user makes their own under My account > AI assistants (only a hash is kept). You can revoke any of them here, and each stash\'s owner chooses which stashes assistants may use.'));
+            detail.appendChild(el('small', 'field-hint', 'Every user makes their own under Settings > MCP (only a hash is kept). You can revoke any of them here, and each stash\'s owner chooses which stashes assistants may use.'));
             if (!state.tokens.length) {
                 detail.appendChild(el('small', 'field-hint', 'No tokens yet.'));
             }
@@ -628,10 +635,10 @@
         });
     });
 
-    // An admin session that ended while the page was open: the server tabs go, My account stays
+    // An admin session that ended while the page was open: the server settings go
     function adminEnded() {
         fields = [];
-        renderSettings();
+        show('notAdmin');
         toast('Your admin session ended. Sign in again to change the server settings.', true);
     }
 
@@ -696,6 +703,8 @@
     function paintTokens(state) {
         mcpPath = state.path || '/mcp';
         $('mcpSection').classList.toggle('hidden', !state.running);
+        // The MCP tab only exists while the server runs the endpoint
+        if (!SERVER_PAGE && Boolean(state.running) !== mcpRunning) { mcpRunning = Boolean(state.running); renderSettings(); }
         var list = $('mcpTokenList');
         list.textContent = '';
         state.tokens.forEach(function (token) {
@@ -743,6 +752,21 @@
         }).catch(function () { /* the section stays as it was */ });
     }
 
+    // New stashes start switched on for AI assistants
+    function loadMcpDefault() {
+        api('/api/me/mcp-default').then(function (res) {
+            if (res.ok) $('mcpDefaultToggle').checked = Boolean(res.body.enabled);
+        }).catch(function () { /* the box stays as it was */ });
+    }
+    $('mcpDefaultToggle').addEventListener('change', function () {
+        var box = $('mcpDefaultToggle');
+        var wanted = box.checked;
+        api('/api/me/mcp-default', { method: 'PUT', body: { enabled: wanted } }).then(function (res) {
+            if (res.ok) toast(wanted ? 'New stashes you make can be used by AI assistants' : 'New stashes you make are off for AI assistants');
+            else { box.checked = !wanted; toast((res.body && res.body.error) || 'Could not change that.', true); }
+        }, function () { box.checked = !wanted; toast('Could not reach the server.', true); });
+    });
+
     $('mcpClient').addEventListener('change', paintSnippet);
     $('mcpCopy').addEventListener('click', function () {
         var button = $('mcpCopy');
@@ -780,11 +804,18 @@
         $('managedNote').classList.toggle('hidden', !managed);
         $('profileSection').classList.toggle('hidden', managed);
         $('passwordSection').classList.toggle('hidden', managed);
+        if (SERVER_PAGE) {
+            // How the server behaves: admins only
+            document.title = 'Server settings · Stashly';
+            $('pageTitle').textContent = 'Server settings';
+            if (me.role !== 'admin') return show('notAdmin');
+            show('settings');
+            return loadSettings();
+        }
         show('settings');
-        loadTokens();
-        // Everyone has My account; an admin also gets the server's settings as tabs
-        if (me.role === 'admin') return loadSettings();
         renderSettings();
+        loadTokens();
+        loadMcpDefault();
         return null;
     }).catch(function () { toast('Could not reach the server.', true); });
 })();

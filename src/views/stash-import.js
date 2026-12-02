@@ -186,7 +186,7 @@
             var several = current.groups.filter(function (group) { return group.clips.length; }).length > 1;
             $('importModeRow').classList.toggle('hidden', !(several && P.signedIn() && res.body.canCreate));
             $('importStashHint').textContent = (neverAllowed()
-                ? 'The new stashes never expire (you can change that in each stash\'s Options). '
+                ? 'The new stashes never expire (you can change that in each stash\'s settings). '
                 : 'This server does not allow stashes that never expire, so they last for your usual time. ')
                 + 'The name is the lock on a stash without a password, so it ends in random letters: keep them.';
         }, function () { /* the other way is still there */ });

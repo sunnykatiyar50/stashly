@@ -337,7 +337,7 @@
             : 'Your clipboard is saved here · off in this browser';
         var note = make('span', 'stash-note', text);
         note.classList.toggle('on', savingHere(stash));
-        note.title = 'Text you copy is saved into this stash when you come back to Stashly. Each browser turns it on or off for itself, from this menu or the stash\'s Options.';
+        note.title = 'Text you copy is saved into this stash when you come back to Stashly. Each browser turns it on or off for itself, from this menu or the stash\'s settings.';
         return note;
     }
 
@@ -347,7 +347,7 @@
         var shown = stash.label || stash.slug;
         var items = [];
         if (stash.owned) {
-            items.push({ label: 'Settings', ariaLabel: 'Settings for ' + shown, onClick: function () { location.href = '/s/' + encodeURIComponent(stash.slug) + '#options'; } });
+            items.push({ label: 'Stash settings', ariaLabel: 'Stash settings for ' + shown, onClick: function () { location.href = '/s/' + encodeURIComponent(stash.slug) + '#options'; } });
         }
         if (!stash.needsPassword) {
             items.push({
@@ -388,26 +388,17 @@
         }).catch(function () { toast('Could not reach the server.', true); });
     }
 
-    // The option above the lists: new stashes start switched on for AI assistants (only when the server runs MCP)
+    // Whether the server runs MCP: only then does a stash's menu offer "Let AI assistants use this". (The option that new stashes
+    // start switched on is in Settings > MCP.)
     var mcpRunning = false;
     function loadMcpDefault() {
         api('/api/me/mcp-default').then(function (res) {
             if (!res.ok) return null;
             mcpRunning = Boolean(res.body.running);
-            $('mcpDefaultRow').classList.toggle('hidden', !mcpRunning);
-            $('mcpDefaultToggle').checked = Boolean(res.body.enabled);
             if (lastStashes.length && !U.isMenuOpen()) renderList(lastStashes);
             return null;
-        }).catch(function () { /* the option stays hidden */ });
+        }).catch(function () { /* the menu item stays hidden */ });
     }
-    $('mcpDefaultToggle').addEventListener('change', function () {
-        var box = $('mcpDefaultToggle');
-        var wanted = box.checked;
-        api('/api/me/mcp-default', { method: 'PUT', body: { enabled: wanted } }).then(function (res) {
-            if (res.ok) toast(wanted ? 'New stashes you make can be used by AI assistants' : 'New stashes you make are off for AI assistants');
-            else { box.checked = !wanted; toast((res.body && res.body.error) || 'Could not change that.', true); }
-        }, function () { box.checked = !wanted; toast('Could not reach the server.', true); });
-    });
 
     function pinStash(stash, pinned) {
         api('/api/me/stashes/' + encodeURIComponent(stash.slug) + '/pin', { method: pinned ? 'PUT' : 'DELETE' }).then(function (res) {

@@ -169,7 +169,7 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
     app.use('/api/stashes', createStashRoutes({ controller, config }));
     // A link to one clip: public, the token is the access (no stash, no cookie)
     app.use('/api/clips', createClipRoutes({ controller, config }));
-    // The MCP endpoint exists only when it was switched on (Admin > Settings > MCP) as the server started, so turning it on or
+    // The MCP endpoint exists only when it was switched on (Admin > Server settings > MCP) as the server started, so turning it on or
     // off takes effect after a restart. Off, /mcp is simply not there.
     config.mcpRunning = Boolean(config.mcpEnabled);
     if (config.mcpRunning) app.use('/mcp', createMcpRoutes({ model, users, userAuth, config, audit, now }));
@@ -229,6 +229,8 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
     app.get(['/', '/index.html', '/account'], page.send('account.html'));
     // Your own details and settings
     app.get('/settings', page.send('settings.html'));
+    // The server's own settings: the same page, with the admin tabs (the script tells the two apart by the address)
+    app.get('/admin/settings', page.send('settings.html'));
     // The page's scripts, styles and icons: compressed, and revalidated instead of re-downloaded on every click
     app.use(gzipAssets(viewsDir));
     app.use(express.static(viewsDir, { index: 'index.html', setHeaders: revalidate }));

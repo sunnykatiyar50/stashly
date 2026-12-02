@@ -166,7 +166,7 @@
                         <span class="btn-label">Close</span>
                     </button>
                     <!-- Everything that is rarely needed (and the dangerous Delete) lives behind this icon -->
-                    <button type="button" id="optionsButton" class="ghost icon-only header-gear" title="Options" aria-label="Options">
+                    <button type="button" id="optionsButton" class="ghost icon-only header-gear" title="Stash settings" aria-label="Stash settings">
                         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                     </button>
                 </div>
@@ -344,7 +344,7 @@
     </dialog>
     <dialog id="optionsDialog" class="qr-dialog share-dialog" aria-labelledby="optionsTitle">
         <div class="qr-body share-body">
-            <h2 id="optionsTitle">Options</h2>
+            <h2 id="optionsTitle">Stash settings</h2>
             <!-- The groups: down the left on a wide screen, across the top on a phone. One group shows at a time; a group with nothing for this visitor is hidden. -->
             <div class="opt-layout" id="optLayout">
             <nav class="opt-nav" role="tablist" aria-label="Groups of options" aria-orientation="vertical">
@@ -462,6 +462,24 @@
             </section>
             <section class="opt-section hidden" id="optSection-access" data-section="access" role="tabpanel" aria-labelledby="optNav-access">
                 <h3 id="optHead-access" class="offscreen">Access</h3>
+            <div class="share-row hidden" data-option="access">
+                <strong>Who can open this stash</strong>
+                <div class="access-choices" role="radiogroup" aria-label="Who can open this stash">
+                    <label class="opt access-choice"><input type="radio" name="stashAccess" value="private" /> <span><b>Only me</b> <small class="muted">Private</small></span></label>
+                    <label class="opt access-choice"><input type="radio" name="stashAccess" value="people" /> <span><b>Specific people</b> <small class="muted">Accounts you choose, signed in</small></span></label>
+                    <label class="opt access-choice"><input type="radio" name="stashAccess" value="password" /> <span><b>Anyone with the password</b> <small class="muted">Public, locked</small></span></label>
+                    <label class="opt access-choice"><input type="radio" name="stashAccess" value="public" /> <span><b>Anyone with the link</b> <small class="muted">Public, no password</small></span></label>
+                </div>
+                <span class="muted" id="accessExplain"></span>
+                <div id="accessPasswordFields" class="edit-form hidden">
+                    <input type="password" id="accessPassword" autocomplete="new-password" maxlength="200" aria-label="Password for this stash" placeholder="Password" />
+                    <small class="field-hint" id="accessPasswordHint"></small>
+                </div>
+                <small class="field-error" id="accessError" role="alert"></small>
+                <div class="share-actions">
+                    <button type="button" id="accessApply" class="primary small" disabled>Apply</button>
+                </div>
+            </div>
             <div class="share-row hidden" data-option="people">
                 <strong>Share with people</strong>
                 <span class="muted" data-more="They open this stash signed in, with no password, and keep their access when the password changes. Even a private stash opens for them. Only you can change its settings, share it further or delete it. Up to 20 people.">Give accounts access without the password.</span>
@@ -480,16 +498,11 @@
                 <small class="muted" id="peopleCount"></small>
                 <ul id="peopleList" class="people-list" aria-label="People with access"></ul>
             </div>
-            <div class="share-row hidden" data-option="private">
-                <strong>Private</strong>
-                <label class="opt"><input type="checkbox" id="privateToggle" /> Only I can open this stash</label>
-                <span class="muted" data-more="While it is on, nobody else can open this stash: the password, read-only and drop-box links and everyone following it stop working, and it looks like it does not exist. They work again when you turn it off. You open it signed in, with no password. Links to single clips keep working.">Not even with the password.</span>
-            </div>
             <div class="share-row hidden" data-option="mcp">
                 <strong>AI assistants</strong>
                 <label class="opt"><input type="checkbox" id="mcpToggle" /> Let AI assistants use this stash</label>
                 <label class="opt"><input type="checkbox" id="mcpHideToggle" /> Keep secret and burn-after-reading notes from them</label>
-                <span class="muted" data-more="Assistants connect with an access token (made under My account) and act as that person. They can add notes, read them, edit their text, titles and tags, and see when things expire, but never delete. A stash is off until you turn this on. With the second box on, they cannot list or read secret and burn-after-reading notes at all.">Off until you turn it on.</span>
+                <span class="muted" data-more="Assistants connect with an access token (made in Settings, on the MCP tab) and act as that person. They can add notes, read them, edit their text, titles and tags, and see when things expire, but never delete. A stash is off until you turn this on. With the second box on, they cannot list or read secret and burn-after-reading notes at all.">Off until you turn it on.</span>
             </div>
             <div class="share-row" data-option="session">
                 <strong>Sign-in</strong>
@@ -563,39 +576,6 @@
         </div>
     </dialog>
     <!-- Move or copy the ticked clips to another stash of yours (stash-select.js) -->
-    <dialog id="privateDialog" class="qr-dialog share-dialog" aria-labelledby="privateTitle">
-        <div class="qr-body share-body">
-            <h2 id="privateTitle">Make this stash private?</h2>
-            <p class="muted">Only you will be able to open it. This is what changes:</p>
-            <ul class="consequences">
-                <li>The password, and the read-only and drop-box links, stop working.</li>
-                <li>Everyone who follows it loses it from their list.</li>
-                <li>People you shared it with by name can still open it.</li>
-                <li>It looks like it does not exist to anyone else.</li>
-                <li>Links to single clips keep working.</li>
-            </ul>
-            <p class="muted">Everything comes back when you turn Private off.</p>
-            <div class="qr-actions">
-                <button type="button" id="privateNo" class="ghost">Cancel</button>
-                <button type="button" id="privateYes" class="primary">Make private</button>
-            </div>
-        </div>
-    </dialog>
-    <dialog id="publicDialog" class="qr-dialog share-dialog" aria-labelledby="publicTitle">
-        <div class="qr-body share-body">
-            <h2 id="publicTitle">Turn off Private?</h2>
-            <p class="muted">Anyone who has access can open this stash again. This is what changes:</p>
-            <ul class="consequences">
-                <li>The password, and the read-only and drop-box links, work again.</li>
-                <li>People following it get it back in their list.</li>
-                <li>Anyone who has the link or the password can open it.</li>
-            </ul>
-            <div class="qr-actions">
-                <button type="button" id="publicNo" class="ghost">Keep it private</button>
-                <button type="button" id="publicYes" class="primary">Turn off Private</button>
-            </div>
-        </div>
-    </dialog>
     <dialog id="moveDialog" class="qr-dialog share-dialog" aria-labelledby="moveTitle">
         <form id="moveForm" class="qr-body share-body" novalidate>
             <h2 id="moveTitle">Move clips</h2>

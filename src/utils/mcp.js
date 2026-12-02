@@ -1,6 +1,6 @@
 'use strict';
 // The Model Context Protocol side of Stashly, shared by the two ways of reaching it: bin/stashly-mcp.js (stdio, started by the
-// AI client) and the server's own POST /mcp endpoint (HTTP, switched on in Admin > Settings > MCP). Both run exactly this code:
+// AI client) and the server's own POST /mcp endpoint (HTTP, switched on in Admin > Server settings > MCP). Both run exactly this code:
 // the protocol (JSON-RPC) and four tools that let an assistant create a stash for a topic, push notes into it and read
 // them back. The tools talk to Stashly through its normal HTTP API, so every limit and rule of the server applies to them.
 //
@@ -43,7 +43,7 @@ function stashName(raw) {
 // is private to someone else is not given away by being asked about.
 async function usable(api, name) {
     const policy = await api.policy(name);
-    if (!policy.allowed) fail(`There is no stash called ${name}, or its owner has not switched on MCP access for it (the stash's Options > Access).`);
+    if (!policy.allowed) fail(`There is no stash called ${name}, or its owner has not switched on MCP access for it (Stash settings > Access).`);
     return policy;
 }
 

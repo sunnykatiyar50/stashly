@@ -562,7 +562,7 @@ test('with both switches on, "only the admin" wins; and both can be changed in t
     const fields = (await ctx.root.get('/api/admin/settings').expect(200)).body.fields;
     const login = fields.find(f => f.key === 'requireLoginToCreate');
     assert.equal(login.type, 'bool');
-    assert.equal(login.group, 'Stashes');
+    assert.equal(login.group, 'Stash rules');
     assert.equal(login.value, true);
     await ctx.root.put('/api/admin/settings').send({ values: { requireAdminToCreate: false } }).expect(200);
     await sam.post('/api/stashes').send({ slug: 'sam-ok' }).expect(201);
