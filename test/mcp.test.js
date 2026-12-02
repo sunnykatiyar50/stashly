@@ -65,7 +65,7 @@ test('it answers the MCP handshake, lists its tools and answers ping', async () 
         assert.equal((await t.rpc('initialize', { protocolVersion: '1999-01-01' })).result.protocolVersion, '2025-06-18');
         child_notify(t.child, 'notifications/initialized');
         const tools = (await t.rpc('tools/list')).result.tools;
-        assert.deepEqual(tools.map(x => x.name), ['create_stash', 'add_note', 'list_notes', 'read_note', 'get_stash', 'update_note']);
+        assert.deepEqual(tools.map(x => x.name), ['list_stashes', 'create_stash', 'add_note', 'list_notes', 'read_note', 'get_stash', 'update_note']);
         assert.ok(tools.every(x => x.description && x.inputSchema.type === 'object'));
         assert.deepEqual((await t.rpc('ping')).result, {});
         assert.equal((await t.rpc('nope/nothing')).error.code, -32601);
