@@ -1,6 +1,6 @@
 # MCP server (for AI assistants)
 
-Stashly can act as a [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI assistant (Claude Code, Codex, opencode, VS Code, Antigravity, Cursor and other MCP clients) can use it as a place to keep notes: create a stash for a topic, push notes into it, edit, tag and retitle them, check when things expire, and read them back later.
+Stashly can act as a [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI assistant (Claude Code, Codex, opencode, VS Code, Cursor, Gemini CLI, Windsurf, Zed, Cline, Antigravity and other MCP clients) can use it as a place to keep notes: create a stash for a topic, push notes into it, edit, tag and retitle them, check when things expire, and read them back later.
 
 ## How access works
 
@@ -74,6 +74,65 @@ codex mcp add stashly --url https://stash.example.com/mcp --bearer-token-env-var
   "mcpServers": {
     "stashly": {
       "serverUrl": "https://stash.example.com/mcp",
+      "headers": { "Authorization": "Bearer stm_..." }
+    }
+  }
+}
+```
+
+**Cursor** (`~/.cursor/mcp.json`, or `.cursor/mcp.json` in a project; set `STASHLY_TOKEN` in the environment Cursor starts from)
+
+```json
+{
+  "mcpServers": {
+    "stashly": {
+      "url": "https://stash.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${env:STASHLY_TOKEN}" }
+    }
+  }
+}
+```
+
+**Gemini CLI** (saves to the current project; add `-s user` after `add` for `~/.gemini/settings.json`)
+
+```sh
+gemini mcp add --transport http --header "Authorization: Bearer stm_..." stashly https://stash.example.com/mcp
+```
+
+**Windsurf** (`~/.codeium/windsurf/mcp_config.json`: Cascade > MCP servers > View raw config)
+
+```json
+{
+  "mcpServers": {
+    "stashly": {
+      "serverUrl": "https://stash.example.com/mcp",
+      "headers": { "Authorization": "Bearer stm_..." }
+    }
+  }
+}
+```
+
+**Zed** (`settings.json`)
+
+```json
+{
+  "context_servers": {
+    "stashly": {
+      "url": "https://stash.example.com/mcp",
+      "headers": { "Authorization": "Bearer stm_..." }
+    }
+  }
+}
+```
+
+**Cline** (`cline_mcp_settings.json`: MCP Servers > Configure)
+
+```json
+{
+  "mcpServers": {
+    "stashly": {
+      "type": "streamableHttp",
+      "url": "https://stash.example.com/mcp",
       "headers": { "Authorization": "Bearer stm_..." }
     }
   }
