@@ -196,7 +196,7 @@ const FIELDS = {
     },
     mcpEnabled: {
         group: 'MCP', label: 'Enable the MCP server', type: 'bool',
-        help: 'Lets AI assistants (Claude Code, Cursor and other MCP clients) create stashes, add notes and read them through this server, at /mcp. They need the access token made below. It starts only when the server starts, so a change here takes effect after a restart. Needs the admin area.',
+        help: 'Lets AI assistants (Claude Code, Codex, Cursor and other MCP clients) create stashes, add and update notes and read them through this server, at /mcp. Each user makes their own access tokens under My account, and an assistant can only use the stashes whose owner switched MCP on. It starts only when the server starts, so a change here takes effect after a restart. Needs the admin area.',
         read: c => c.mcpEnabled, write: (c, v) => { c.mcpEnabled = v; },
     },
     requireLoginToCreate: {
@@ -355,7 +355,7 @@ class SettingsStore {
             if (!merged.smtpFromAddress && !errors.smtpFromAddress) errors.smtpFromAddress = 'Enter the address the emails come from.';
             if (merged.smtpUser && !merged.smtpPassword && !errors.smtpPassword) errors.smtpPassword = 'Enter the password for that username.';
         }
-        if (merged.mcpEnabled && !this.config.adminPassword) errors.mcpEnabled = 'Admin is not enabled (the access token is made there).';
+        if (merged.mcpEnabled && !this.config.adminPassword) errors.mcpEnabled = 'Admin is not enabled (accounts, where the access tokens are made, need it).';
         if (merged.requireAdminToCreate && !this.config.adminPassword) errors.requireAdminToCreate = 'Admin is not enabled.';
         if (merged.requireLoginToCreate && !this.config.adminPassword) errors.requireLoginToCreate = 'Accounts are not enabled (they need the admin area).';
         if (Object.keys(errors).length) return { errors };

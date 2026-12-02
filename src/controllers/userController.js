@@ -3,7 +3,7 @@
 // name in the audit log (a user is named there by id, a stash by the usual keyed hash).
 const { hashPassword, verifyPassword, MAX_PASSWORD } = require('../utils/password');
 const { parseTag } = require('../utils/tags');
-const { linkTokenMatches, signToken, verifyToken } = require('../utils/token');
+const { linkTokenMatches, signToken, verifyToken, generateLinkToken, hashLinkToken } = require('../utils/token');
 const { validAddress } = require('../utils/mailer');
 const templates = require('../utils/emailTemplates');
 const { UnlockLockout } = require('../utils/lockout');
@@ -18,6 +18,8 @@ const BAD_LINK = 'This link is not valid or has expired. Ask for a new one.';
 const GENERIC_LOGIN_ERROR = 'That username or password is not right.';
 const NOT_ENABLED = 'Accounts are not enabled on this server.';
 const MAX_DISPLAY_NAME = 60;
+const MAX_MCP_TOKENS = 10;
+const MAX_TOKEN_NAME = 40;
 const MANAGED_MESSAGE = 'This account is set by ADMIN_USERNAME and ADMIN_PASSWORD in the server environment.';
 
 // Ids are numbers in the address; anything else is "no such user"
@@ -354,7 +356,50 @@ class UserController {
     // 200 either way, so a page can ask who is signed in
     me = (req, res) => {
         if (!this.userAuth.enabled) return res.json({ enabled: false });
-        res.json({ enabled: true, user: req.user || null, resetByEmail: this.resetReady });
+        res.json({ enabled: true, user: req.user || null, resetByEmail: this.resetReady, mcp: { running: Boolean(this.config.mcpRunning), path: '/mcp' } });
+    };
+
+    // ---- your MCP access tokens ----
+    // A token lets an AI assistant act as you (and only on the stashes whose owner switched MCP on). Each has a name, so you can
+    // tell where it is used, and its last four characters, so you can match it to the one in a client's settings. The token itself
+    // is shown once, when it is made: only its hash is kept.
+    presentMcpToken(row) {
+        return { id: row.id, name: row.name, last4: row.last4 || '', createdAt: row.created_at, lastUsedAt: row.last_used_at || null };
+    }
+
+    // Whether the stashes you make from now on start switched on for assistants (with secret and burn notes kept from them)
+    getMcpDefault = (req, res) => res.json({ running: Boolean(this.config.mcpRunning), enabled: this.users.getMcpDefault(req.user.id) });
+
+    setMcpDefault = (req, res) => {
+        const enabled = req.body && req.body.enabled;
+        if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'Send "enabled": true or false.' });
+        this.users.setMcpDefault(req.user.id, enabled);
+        this.audit('user.mcp_default', { req, actor: 'user', detail: { user: req.user.id, enabled } });
+        res.json({ running: Boolean(this.config.mcpRunning), enabled });
+    };
+
+    listMcpTokens = (req, res) => {
+        res.json({ running: Boolean(this.config.mcpRunning), path: '/mcp', max: MAX_MCP_TOKENS, tokens: this.users.listMcpTokens(req.user.id).map(row => this.presentMcpToken(row)) });
+    };
+
+    createMcpToken = (req, res) => {
+        if (!this.config.mcpRunning) return res.status(409).json({ error: 'The MCP server is not running on this server. The admin turns it on in Settings > MCP.' });
+        const raw = req.body && req.body.name;
+        const name = typeof raw === 'string' ? raw.replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim() : '';
+        if (!name) return res.status(400).json({ error: 'Name the token after where it is used, for example "Claude Code on my laptop".', field: 'name' });
+        if (name.length > MAX_TOKEN_NAME) return res.status(400).json({ error: `The name can be at most ${MAX_TOKEN_NAME} characters.`, field: 'name' });
+        if (this.users.countMcpTokens(req.user.id) >= MAX_MCP_TOKENS) return res.status(409).json({ error: `You can have ${MAX_MCP_TOKENS} tokens. Revoke one you no longer use first.` });
+        const token = `stm_${generateLinkToken()}`;
+        const row = this.users.createMcpToken(req.user.id, { name, hash: hashLinkToken(token), last4: token.slice(-4) }, this.now());
+        this.audit('user.mcp_token_created', { req, actor: 'user', detail: { user: req.user.id, token: row.id } });
+        res.status(201).json({ ...this.presentMcpToken(row), token });
+    };
+
+    revokeMcpToken = (req, res) => {
+        const id = idOf(req);
+        if (!id || !this.users.deleteMcpToken(id, req.user.id)) return res.status(404).json({ error: 'No such token.' });
+        this.audit('user.mcp_token_revoked', { req, actor: 'user', detail: { user: req.user.id, token: id } });
+        res.json({ ok: true });
     };
 
     // Changes your own password. The current one is asked for again (a browser someone walked away from cannot be used
@@ -604,6 +649,8 @@ class UserController {
                 slug: row.slug,
                 label: row.label || null,
                 clipboardTarget: Boolean(row.is_clipboard_target),
+                // For your own stashes: whether AI assistants may use it (the stash's Options > Access has the choice)
+                mcpAccess: owned ? Boolean(row.mcp_access) : null,
                 // Shared with you by name (it holds whatever happens to the password)
                 shared: Boolean(row.member_role),
                 owned,

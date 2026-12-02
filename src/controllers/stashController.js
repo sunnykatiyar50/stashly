@@ -396,6 +396,8 @@ class StashController {
                 ownerId: req.user ? req.user.id : null,
                 now: this.now(),
             });
+            // A person who lets assistants use their new stashes gets this one switched on, with the secret and burn notes kept from them
+            if (req.user && this.users && this.users.getMcpDefault(req.user.id)) this.model.setMcp(stash.id, { access: true, hideSensitive: true });
             // The creator is let in without retyping the password
             if (stash.password_hash) this.setAccessCookie(req, res, stash);
             this.audit('stash.created', { req, stash, detail: { password: Boolean(password), ttl: ttl.key, owned: Boolean(req.user) } });
@@ -773,6 +775,9 @@ class StashController {
             content: contentOf(stash),
             // Whether only the owner can open it (the page shows the switch to the owner only)
             private: this.isPrivate(stash),
+            // AI assistants (MCP): whether this server runs the endpoint, and (for whoever manages the stash) what this stash allows them
+            mcpEnabled: Boolean(this.config.mcpRunning),
+            mcp: this.canManage(req, stash) ? { access: Boolean(stash.mcp_access), hideSensitive: Boolean(stash.mcp_hide_sensitive) } : null,
             // The display name the owner gave it (null = show its name), and whether this is the stash the signed-in user's
             // copied text goes to ("Save my clipboard here")
             label: stash.label || null,
@@ -982,6 +987,25 @@ class StashController {
         this.model.setPrivate(req.stash.id, value);
         this.audit('stash.private', { req, stash: req.stash, detail: { private: value } });
         res.json({ private: value });
+    };
+
+    // ---- AI assistants (MCP) ----
+
+    // Whether assistants may use this stash (off until the person who manages it turns it on), and whether they are kept from its
+    // secret and burn-after-reading notes (on unless turned off). Sending only one of the two leaves the other as it was.
+    setMcp = (req, res) => {
+        const { access, hideSensitive } = req.body || {};
+        if (access !== undefined && typeof access !== 'boolean') return res.status(400).json({ error: 'Send "access": true or false.', field: 'access' });
+        if (hideSensitive !== undefined && typeof hideSensitive !== 'boolean') return res.status(400).json({ error: 'Send "hideSensitive": true or false.', field: 'hideSensitive' });
+        if (access === undefined && hideSensitive === undefined) return res.status(400).json({ error: 'Send "access", "hideSensitive", or both.' });
+        const stash = req.stash;
+        const next = {
+            access: access === undefined ? Boolean(stash.mcp_access) : access,
+            hideSensitive: hideSensitive === undefined ? Boolean(stash.mcp_hide_sensitive) : hideSensitive,
+        };
+        this.model.setMcp(stash.id, next);
+        this.audit('stash.mcp', { req, stash, detail: next });
+        res.json(next);
     };
 
     // Which files the stash takes: the safe list, anything except programs, or anything. Files already in it stay.

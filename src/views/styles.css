@@ -804,6 +804,9 @@ body.pins-new .drawer-button::after { content: ''; position: absolute; top: 5px;
 .clip-flag-burn { background: var(--warning-bg); color: var(--warning-text); }
 .clip-flag-expiry { font-variant-numeric: tabular-nums; }
 .lock-chip { padding: 2px 6px; }
+.mcp-default { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; margin-bottom: 12px; }
+.chip.clip-chip { padding: 2px 6px; }
+.chip.clip-chip.on { background: var(--success-soft); color: var(--success); }
 
 /* ===== Rendered Markdown in the open clip, and the extra code colours ===== */
 .detail-text.md { font-family: var(--sans); font-size: 14px; line-height: 1.6; white-space: normal; }
@@ -1096,6 +1099,10 @@ body:not(.stash-open) .in-topbar { display: none; }
 .mcp-detail { display: flex; flex-direction: column; gap: 8px; }
 .mcp-detail strong { margin-top: 8px; }
 .mcp-box .input-row { max-width: 640px; }
+.mcp-tokens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mcp-tokens li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.mcp-tokens li button { margin-left: auto; }
+.mcp-snippet { margin: 0; padding: 10px 12px; overflow-x: auto; white-space: pre; font-family: var(--mono, monospace); font-size: 13px; background: var(--surface-2, rgba(127,127,127,.12)); border-radius: 6px; }
 
 /* Keeping a stash longer: the clock chip is a button when this person may extend it, and the dialog lists the lengths */
 .chip.extendable { cursor: pointer; }

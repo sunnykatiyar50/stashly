@@ -456,6 +456,12 @@
         // So can the Private switch: it only means something for a stash that has an owner
         document.querySelector('[data-option="private"]').classList.toggle('hidden', !(manage && state.stash.owned));
         $('privateToggle').checked = Boolean(state.stash.private);
+        // AI assistants (MCP): for whoever manages the stash, on a server that runs the MCP endpoint
+        var mcp = state.stash.mcp;
+        document.querySelector('[data-option="mcp"]').classList.toggle('hidden', !(manage && mcp && state.stash.mcpEnabled));
+        $('mcpToggle').checked = Boolean(mcp && mcp.access);
+        $('mcpHideToggle').checked = Boolean(mcp && mcp.hideSensitive);
+        $('mcpHideToggle').disabled = !$('mcpToggle').checked;
         closeOwnerForm();
         paintMoveRow(manage);
         P.renderTagManager();
@@ -659,6 +665,26 @@
             toast('Could not reach the server.', true);
         });
     }
+
+    // AI assistants: switched on per stash, and whether they are kept from secret and burn-after-reading notes
+    function saveMcp() {
+        var access = $('mcpToggle').checked;
+        var hide = $('mcpHideToggle').checked;
+        $('mcpHideToggle').disabled = !access;
+        api(base + '/mcp', { method: 'PUT', body: { access: access, hideSensitive: hide } }).then(function (res) {
+            if (res.ok) {
+                state.stash.mcp = res.body;
+                toast(res.body.access ? 'AI assistants can use this stash' : 'AI assistants can no longer use this stash');
+            } else {
+                $('mcpToggle').checked = Boolean(state.stash.mcp && state.stash.mcp.access);
+                $('mcpHideToggle').checked = Boolean(state.stash.mcp && state.stash.mcp.hideSensitive);
+                $('mcpHideToggle').disabled = !$('mcpToggle').checked;
+                toast((res.body && res.body.error) || 'Could not change that.', true);
+            }
+        }, function () { toast('Could not reach the server.', true); });
+    }
+    $('mcpToggle').addEventListener('change', saveMcp);
+    $('mcpHideToggle').addEventListener('change', saveMcp);
 
     // Which files the stash takes
     var FILE_TYPES_WORDS = { safe: 'This stash takes the safe list of files', 'no-programs': 'This stash takes any file except programs', any: 'This stash takes any file' };

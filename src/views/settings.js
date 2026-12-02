@@ -283,7 +283,7 @@
     }
 
     // The MCP tab: where the endpoint is, whether it is running (it starts with the server, so turning it on needs a restart), and
-    // its access token, which is made here, shown once and can be replaced or cancelled
+    // the tokens users made (revoked here when needed)
     function mcpBox() {
         var box = document.createElement('div');
         box.className = 'email-test mcp-box';
@@ -331,7 +331,7 @@
             return row;
         }
 
-        function draw(state, freshToken) {
+        function draw(state) {
             detail.textContent = '';
             var url = location.origin + state.path;
             // Saved on, running on: good. Saved differently from what is running: a restart is what is missing.
@@ -344,52 +344,37 @@
             detail.appendChild(el('strong', null, 'Address'));
             detail.appendChild(readonlyRow(url, 'MCP address'));
 
-            detail.appendChild(el('strong', null, 'Access token'));
-            detail.appendChild(el('small', 'field-hint', state.tokenSet
-                ? 'A token is active (made ' + new Date(state.tokenCreatedAt).toLocaleString() + '). It is not shown again; make a new one to replace it, which stops the old one working at once.'
-                : 'No token yet. Assistants cannot connect until you make one. It is shown once, then only its hash is kept.'));
-            if (freshToken) {
-                detail.appendChild(readonlyRow(freshToken, 'New access token'));
-                detail.appendChild(el('small', 'field-hint', 'Copy it now: it is not shown again.'));
+            detail.appendChild(el('strong', null, 'Access tokens'));
+            detail.appendChild(el('small', 'field-hint', 'Every user makes their own under My account > AI assistants (only a hash is kept). You can revoke any of them here, and each stash\'s owner chooses which stashes assistants may use.'));
+            if (!state.tokens.length) {
+                detail.appendChild(el('small', 'field-hint', 'No tokens yet.'));
             }
-            var actions = el('div', 'input-row');
-            var make = el('button', 'ghost', state.tokenSet ? 'Make a new token' : 'Make a token');
-            make.type = 'button';
-            make.addEventListener('click', function () {
-                if (state.tokenSet && !window.confirm('Make a new token? Assistants using the current one will stop working until they are given the new one.')) return;
-                make.disabled = true;
-                api('/api/admin/mcp/token', { method: 'POST' }).then(function (res) {
-                    if (res.status === 401 || res.status === 403) return adminEnded();
-                    if (res.ok) draw(res.body, res.body.token);
-                    else { make.disabled = false; toast((res.body && res.body.error) || 'Could not make the token.', true); }
-                    return null;
-                }).catch(function () { make.disabled = false; toast('Could not reach the server.', true); });
-            });
-            actions.appendChild(make);
-            if (state.tokenSet) {
-                var revoke = el('button', 'danger-ghost', 'Revoke');
+            var list = el('ul', 'mcp-tokens');
+            state.tokens.forEach(function (token) {
+                var li = el('li');
+                li.appendChild(el('strong', null, token.name));
+                li.appendChild(el('code', null, token.last4 ? '…' + token.last4 : '…'));
+                li.appendChild(el('span', 'muted', token.user + ', ' + (token.lastUsedAt ? 'last used ' + new Date(token.lastUsedAt).toLocaleString() : 'not used yet')));
+                var revoke = el('button', 'danger-ghost small', 'Revoke');
                 revoke.type = 'button';
                 revoke.addEventListener('click', function () {
-                    if (!window.confirm('Revoke the token? Assistants using it stop working at once.')) return;
+                    if (!window.confirm('Revoke "' + token.name + '" (' + token.user + ')? Assistants using it stop working at once.')) return;
                     revoke.disabled = true;
-                    api('/api/admin/mcp/token', { method: 'DELETE' }).then(function (res) {
+                    api('/api/admin/mcp/tokens/' + token.id, { method: 'DELETE' }).then(function (res) {
                         if (res.status === 401 || res.status === 403) return adminEnded();
-                        if (res.ok) draw(res.body, null); else revoke.disabled = false;
+                        if (res.ok) draw(res.body); else revoke.disabled = false;
                         return null;
                     }).catch(function () { revoke.disabled = false; toast('Could not reach the server.', true); });
                 });
-                actions.appendChild(revoke);
-            }
-            detail.appendChild(actions);
-
-            detail.appendChild(el('strong', null, 'Connect Claude Code'));
-            detail.appendChild(readonlyRow('claude mcp add --transport http stashly ' + url + ' --header "Authorization: Bearer ' + (freshToken || '<your token>') + '"', 'Command to connect Claude Code'));
-            detail.appendChild(el('small', 'field-hint', 'Other clients that can send an Authorization header take the same address and token. Claude Desktop starts a local program instead; see docs/mcp.md.'));
+                li.appendChild(revoke);
+                list.appendChild(li);
+            });
+            detail.appendChild(list);
         }
 
         api('/api/admin/mcp').then(function (res) {
             if (res.status === 401 || res.status === 403) return adminEnded();
-            if (res.ok) draw(res.body, null); else status.textContent = 'Could not load the MCP status.';
+            if (res.ok) draw(res.body); else status.textContent = 'Could not load the MCP status.';
             return null;
         }).catch(function () { status.textContent = 'Could not reach the server.'; });
         return box;
@@ -650,6 +635,118 @@
         toast('Your admin session ended. Sign in again to change the server settings.', true);
     }
 
+    // ---- your AI assistant tokens ----
+    // Each token has a name (where it is used) and shows its last four characters. The token itself is shown once, when it is made.
+
+    var mcpPath = '/mcp';
+    var mcpFresh = null; // the token just made, until the page is left
+
+    function clientSnippet(kind, token) {
+        var url = location.origin + mcpPath;
+        var key = token || '<your token>';
+        if (kind === 'claude') {
+            return { note: 'Run this in a terminal.', text: 'claude mcp add --transport http stashly ' + url + ' --header "Authorization: Bearer ' + key + '"' };
+        }
+        if (kind === 'codex') {
+            return { note: 'Put the token in an environment variable, then run (or add the same to ~/.codex/config.toml as [mcp_servers.stashly] with url and bearer_token_env_var).',
+                text: 'export STASHLY_TOKEN=' + key + '\ncodex mcp add stashly --url ' + url + ' --bearer-token-env-var STASHLY_TOKEN' };
+        }
+        if (kind === 'opencode') {
+            return { note: 'Add this to opencode.json (opencode.ai/config.json). The token is read from an environment variable, so the file holds no secret.',
+                text: 'export STASHLY_TOKEN=' + key + '\n\n' + JSON.stringify({ '$schema': 'https://opencode.ai/config.json', mcp: { stashly: { type: 'remote', url: url, oauth: false, headers: { Authorization: 'Bearer {env:STASHLY_TOKEN}' } } } }, null, 2) };
+        }
+        if (kind === 'vscode') {
+            return { note: 'Add this to .vscode/mcp.json in a workspace (or to your user mcp.json).',
+                text: JSON.stringify({ servers: { stashly: { type: 'http', url: url, headers: { Authorization: 'Bearer ' + key } } } }, null, 2) };
+        }
+        if (kind === 'antigravity') {
+            return { note: 'Add this to mcp_config.json (Antigravity > MCP servers > Manage MCP servers > View raw config).',
+                text: JSON.stringify({ mcpServers: { stashly: { serverUrl: url, headers: { Authorization: 'Bearer ' + key } } } }, null, 2) };
+        }
+        return { note: 'For a client that starts a program (Claude Desktop). Needs Node 22 and the file bin/stashly-mcp.js from Stashly; replace the path. The token is passed on to this server, which decides what it may do.',
+            text: JSON.stringify({ mcpServers: { stashly: { command: 'node', args: ['/path/to/stashly/bin/stashly-mcp.js'], env: { STASHLY_URL: location.origin, STASHLY_TOKEN: key } } } }, null, 2) };
+    }
+
+    function paintSnippet() {
+        var picked = clientSnippet($('mcpClient').value, mcpFresh);
+        $('mcpClientNote').textContent = picked.note;
+        $('mcpSnippet').textContent = picked.text;
+    }
+
+    function paintTokens(state) {
+        mcpPath = state.path || '/mcp';
+        $('mcpSection').classList.toggle('hidden', !state.running);
+        var list = $('mcpTokenList');
+        list.textContent = '';
+        state.tokens.forEach(function (token) {
+            var li = document.createElement('li');
+            var name = document.createElement('strong');
+            name.textContent = token.name;
+            var tail = document.createElement('code');
+            tail.textContent = token.last4 ? '…' + token.last4 : '…';
+            tail.title = 'The last characters of this token';
+            var meta = document.createElement('span');
+            meta.className = 'muted';
+            meta.textContent = 'made ' + new Date(token.createdAt).toLocaleDateString() + ', ' + (token.lastUsedAt ? 'last used ' + new Date(token.lastUsedAt).toLocaleString() : 'not used yet');
+            var revoke = document.createElement('button');
+            revoke.type = 'button';
+            revoke.className = 'danger-ghost small';
+            revoke.textContent = 'Revoke';
+            revoke.addEventListener('click', function () {
+                if (!window.confirm('Revoke "' + token.name + '"? Assistants using it stop working at once.')) return;
+                revoke.disabled = true;
+                api('/api/me/mcp-tokens/' + token.id, { method: 'DELETE' }).then(function (res) {
+                    if (res.status === 401) return sessionEnded();
+                    if (res.ok) { toast('Token revoked'); return loadTokens(); }
+                    revoke.disabled = false;
+                    toast((res.body && res.body.error) || 'Could not revoke it.', true);
+                    return null;
+                }).catch(function () { revoke.disabled = false; toast('Could not reach the server.', true); });
+            });
+            li.appendChild(name);
+            li.appendChild(tail);
+            li.appendChild(meta);
+            li.appendChild(revoke);
+            list.appendChild(li);
+        });
+        // The connect box shows once there is a token to connect with; right after one is made it carries the token itself
+        $('mcpConnect').classList.toggle('hidden', !state.tokens.length && !mcpFresh);
+        $('mcpFreshNote').textContent = mcpFresh ? 'Your new token is in the text below. Copy it now: it is not shown again.' : 'Replace <your token> with a token you made (it is only shown when made).';
+        paintSnippet();
+    }
+
+    function loadTokens() {
+        return api('/api/me/mcp-tokens').then(function (res) {
+            if (res.status === 401) return sessionEnded();
+            if (res.ok) paintTokens(res.body);
+            return null;
+        }).catch(function () { /* the section stays as it was */ });
+    }
+
+    $('mcpClient').addEventListener('change', paintSnippet);
+    $('mcpCopy').addEventListener('click', function () {
+        var button = $('mcpCopy');
+        var text = $('mcpSnippet').textContent;
+        var done = function (ok) { button.textContent = ok ? 'Copied' : 'Select and copy by hand'; setTimeout(function () { button.textContent = 'Copy'; }, 1500); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+        else done(false);
+    });
+    $('mcpTokenForm').addEventListener('submit', function (event) {
+        event.preventDefault();
+        $('mcpTokenError').textContent = '';
+        var name = $('mcpTokenName').value.trim();
+        if (!name) { $('mcpTokenError').textContent = 'Name the token after where it is used.'; return; }
+        $('mcpTokenMake').disabled = true;
+        api('/api/me/mcp-tokens', { method: 'POST', body: { name: name } }).then(function (res) {
+            $('mcpTokenMake').disabled = false;
+            if (res.status === 401) return sessionEnded();
+            if (!res.ok) { $('mcpTokenError').textContent = (res.body && res.body.error) || 'Could not make the token.'; return null; }
+            mcpFresh = res.body.token;
+            $('mcpTokenName').value = '';
+            return loadTokens();
+        }).catch(function () { $('mcpTokenMake').disabled = false; $('mcpTokenError').textContent = 'Could not reach the server.'; });
+    });
+
     // ---- start ----
 
     api('/api/me').then(function (res) {
@@ -664,6 +761,7 @@
         $('profileSection').classList.toggle('hidden', managed);
         $('passwordSection').classList.toggle('hidden', managed);
         show('settings');
+        loadTokens();
         // Everyone has My account; an admin also gets the server's settings as tabs
         if (me.role === 'admin') return loadSettings();
         renderSettings();

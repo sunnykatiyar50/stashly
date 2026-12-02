@@ -172,7 +172,7 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
     // The MCP endpoint exists only when it was switched on (Admin > Settings > MCP) as the server started, so turning it on or
     // off takes effect after a restart. Off, /mcp is simply not there.
     config.mcpRunning = Boolean(config.mcpEnabled);
-    if (config.mcpRunning) app.use('/mcp', createMcpRoutes({ model, config, audit }));
+    if (config.mcpRunning) app.use('/mcp', createMcpRoutes({ model, users, userAuth, config, audit, now }));
     app.use('/api/admin', createAdminRoutes({ controller: adminController, users: userController, adminAuth, config }));
     app.use('/api', createUserRoutes({ controller: userController, config }));
     app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));

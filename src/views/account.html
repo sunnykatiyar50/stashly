@@ -137,6 +137,11 @@
         </section>
 
         <section id="viewAccount" class="view hidden">
+            <!-- Only when the server runs MCP: new stashes start switched on for AI assistants (account.js) -->
+            <div id="mcpDefaultRow" class="card mcp-default hidden">
+                <label class="opt"><input type="checkbox" id="mcpDefaultToggle" /> Let AI assistants use the stashes I make from now on</label>
+                <span class="muted">Secret and burn-after-reading notes stay hidden from them. Each stash has its own switch in its Options.</span>
+            </div>
             <!-- Your numbers at a glance, worked out from the list below (account.js) -->
             <div class="stats user-stats hidden" id="userStats" aria-label="Your stashes at a glance">
                 <div class="stat card user-stat" data-tone="blue">

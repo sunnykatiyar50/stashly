@@ -1,28 +1,28 @@
 # MCP server (for AI assistants)
 
-Stashly can act as a [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI assistant (Claude Code, Cursor, and other MCP clients) can use it as a place to keep notes: create a stash for a topic, push notes into it (with tags), and read them back later. There are two ways to connect, and they run the same four tools:
+Stashly can act as a [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI assistant (Claude Code, Codex, opencode, VS Code, Antigravity, Cursor and other MCP clients) can use it as a place to keep notes: create a stash for a topic, push notes into it, edit, tag and retitle them, check when things expire, and read them back later.
 
-| | **HTTP endpoint** (`POST /mcp`) | **stdio program** (`bin/stashly-mcp.js`) |
-|---|---|---|
-| What the client needs | the address and an access token | a path to the file on its own machine, and Node 22 |
-| Where it runs | inside your Stashly server | started by the client, on the client's machine |
-| Switch on | Admin > Settings > MCP, then restart | nothing on the server |
-| Works from another machine | yes | yes, if `STASHLY_URL` reaches the server |
+## How access works
 
-**Use the HTTP endpoint when the client can reach your Stashly.** It needs no file path and no Node on the client: that path is only needed by the stdio program, because the client has to start that program itself.
+Three things decide what an assistant can do, and all three are checked by the server:
 
-## The HTTP endpoint
+1. **A token that belongs to a person.** Every signed-in user makes their own tokens under **My account > AI assistants**. The assistant acts as that person: it sees what they see (stashes they own or were shared, private ones included) and nothing more.
+2. **A switch on each stash.** A stash is **off for assistants until its owner turns it on**: open the stash, **Options > Access > AI assistants** and tick *Let AI assistants use this stash*. A stash that is off is answered exactly like one that does not exist.
+3. **What to keep from them.** Under that switch, *Keep secret and burn-after-reading notes from them* is on by default: those notes are not listed and cannot be read, updated or counted. Untick it and they are listed (without their text), and a secret note can be read; a burn-after-reading note is never opened, because reading would destroy it.
 
-### Turn it on
+A stash an assistant creates is its person's own and is switched on for assistants, with secret and burn notes kept from them.
 
-1. Sign in as the admin and open **Settings > MCP**.
-2. Tick **Enable the MCP server** and **Save changes**. (Or start the server with `MCP_ENABLED=true`; the setting is the same.)
-3. **Restart Stashly.** The endpoint is only started when the server starts, so until then the page says it is switched on but not running. Needs `ADMIN_PASSWORD`, because the access token is made in the admin area.
-4. On the same tab press **Make a token**. It is shown once (only a hash is kept), so copy it now. **Make a new token** replaces it (the old one stops working at once) and **Revoke** removes it.
+**Switching stashes on.** In a stash's Options, as above, or from **My stashes**: the menu of a stash you own has *Let AI assistants use this* (or *Stop AI assistants using this*), and a stash that assistants may use wears an **AI** tag. To switch on every stash you make from now on, tick **Let AI assistants use the stashes I make from now on** at the top of My stashes (shown when the server runs MCP). New stashes then start switched on with secret and burn-after-reading notes kept from assistants; older stashes keep their own choice, and you can change any stash afterwards.
 
-### Connect a client
+## Turn it on
 
-The address is `https://<your stashly>/mcp` (the tab shows it), and every request carries `Authorization: Bearer <token>`.
+1. Sign in as the admin and open **Settings > MCP**. Tick **Enable the MCP server** and **Save changes** (or start the server with `MCP_ENABLED=true`).
+2. **Restart Stashly.** The endpoint only starts with the server. It needs `ADMIN_PASSWORD`, because accounts need the admin area.
+3. Each person who wants to connect an assistant opens **Settings > My account > AI assistants**, types a **name** for the token (say *Claude Code on my laptop*, so you know where it is used) and presses **Make a token**. The token is shown once, with ready-made commands for each client. Afterwards the list shows each token's name, its **last four characters** (to match it to the one in a client's settings), when it was made and when it was last used. **Revoke** ends one at once. Up to 10 tokens per person. The admin sees every token under **Settings > MCP** and can revoke any.
+
+## Connect a client
+
+The address is `https://<your stashly>/mcp` and every request carries `Authorization: Bearer <token>`. Replace the address and token below.
 
 **Claude Code**
 
@@ -30,28 +30,57 @@ The address is `https://<your stashly>/mcp` (the tab shows it), and every reques
 claude mcp add --transport http stashly https://stash.example.com/mcp --header "Authorization: Bearer stm_..."
 ```
 
-Any other client that can call a remote (HTTP) MCP server with a custom `Authorization` header takes the same two things. Claude Desktop's built-in connectors do not take a bearer header, so use the stdio program below there.
-
-### Things to know
-
-- **Token, not a login:** the token is the only credential. Anyone who has it can create stashes and add to and read open stashes through the tools, so keep it like a password and use HTTPS. There is one token for the server; revoke or replace it any time.
-- **It acts like any other visitor.** The tools call Stashly's own API on the address the request came in on, so every limit and rule applies: note size, stash limits, rate limits, and "only the admin can create stashes" (`create_stash` is then refused with the server's own message).
-- **Passwords:** a stash made with a password through the tools is remembered by the server until it restarts, so the next call needs no password. For a protected stash someone else made, pass `password` in the call.
-- **Links in answers** use **Address of this server** (Admin > Settings > Email) when it is set, otherwise the host the client called.
-- **Wrong tokens** are limited per address (30 in 15 minutes), and every tool call is written to the audit log (`mcp.tool_called`: the tool and whether it failed, never what was in it), along with `admin.mcp_token_created` and `admin.mcp_token_revoked`.
-- It is plain request and response: no event stream and no session, so `GET` and `DELETE /mcp` answer `405`.
-
-## The stdio program
-
-Point the client at the file and tell it where Stashly runs. The client starts the program itself, which is why it needs the path (replace `/path/to/stashly` with where you put the repository or the unpacked files).
-
-**Claude Code**
+**Codex** (the token goes in an environment variable; or put `[mcp_servers.stashly]` with `url` and `bearer_token_env_var = "STASHLY_TOKEN"` in `~/.codex/config.toml`)
 
 ```bash
-claude mcp add stashly --env STASHLY_URL=http://localhost:3000 -- node /path/to/stashly/bin/stashly-mcp.js
+export STASHLY_TOKEN=stm_...
+codex mcp add stashly --url https://stash.example.com/mcp --bearer-token-env-var STASHLY_TOKEN
 ```
 
-**Claude Desktop** (`claude_desktop_config.json`), or any client that takes the same JSON:
+**opencode** (`opencode.json`; `oauth: false` because the token is the credential)
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "stashly": {
+      "type": "remote",
+      "url": "https://stash.example.com/mcp",
+      "oauth": false,
+      "headers": { "Authorization": "Bearer {env:STASHLY_TOKEN}" }
+    }
+  }
+}
+```
+
+**VS Code** (`.vscode/mcp.json`, or your user `mcp.json`)
+
+```json
+{
+  "servers": {
+    "stashly": {
+      "type": "http",
+      "url": "https://stash.example.com/mcp",
+      "headers": { "Authorization": "Bearer stm_..." }
+    }
+  }
+}
+```
+
+**Antigravity** (`mcp_config.json`: MCP servers > Manage MCP servers > View raw config)
+
+```json
+{
+  "mcpServers": {
+    "stashly": {
+      "serverUrl": "https://stash.example.com/mcp",
+      "headers": { "Authorization": "Bearer stm_..." }
+    }
+  }
+}
+```
+
+**Claude Desktop, or any client that starts a program** (needs Node 22 and the file `bin/stashly-mcp.js` from Stashly; replace the path). With a token the program only passes the client's messages on to the server's `/mcp` endpoint, so the server decides what the token may do:
 
 ```json
 {
@@ -59,40 +88,46 @@ claude mcp add stashly --env STASHLY_URL=http://localhost:3000 -- node /path/to/
     "stashly": {
       "command": "node",
       "args": ["/path/to/stashly/bin/stashly-mcp.js"],
-      "env": { "STASHLY_URL": "http://localhost:3000" }
+      "env": { "STASHLY_URL": "https://stash.example.com", "STASHLY_TOKEN": "stm_..." }
     }
   }
 }
 ```
 
-After `npm link` (or `npm install -g .`) the command is also available as `stashly-mcp`, with no path.
+After `npm link` (or `npm install -g .`) the command is also available as `stashly-mcp`, with no path. For Claude Code: `claude mcp add stashly --env STASHLY_URL=... --env STASHLY_TOKEN=... -- node /path/to/stashly/bin/stashly-mcp.js`.
 
-| Setting | Meaning |
-|---|---|
-| `STASHLY_URL` | where Stashly runs (default `http://localhost:3000`) |
-| `STASHLY_PASSWORD` | a password to try for password-protected stashes. A tool call can give its own instead, and a stash created in the same run remembers the password it was created with. |
-
-It needs nothing switched on at the server and has no token: access follows the usual rules (a stash's name or password).
+The client commands above were written from each client's documentation; if one has changed its syntax, the address, the `Authorization: Bearer` header and the token are all it needs.
 
 ## Tools
 
 | Tool | What it does |
 |---|---|
-| `create_stash` | `topic` (required), `password`, `ttl`. Makes a stash for a topic and returns its name and link. Without a password the name is the topic plus a random tail (`q3-launch-plan-x7k2pq`), because then the name is the only lock; with a password the plain topic name is used. |
+| `create_stash` | `topic` (required), `password`, `ttl`. Makes a stash for a topic, owned by the token's person and switched on for assistants, and returns its name and link. Without a password the name is the topic plus a random tail (`q3-launch-plan-x7k2pq`), because then the name is the only lock; with a password the plain topic name is used. |
 | `add_note` | `stash` (name or link), `text`, `title`, `tags` (up to 8), `password`, `create_if_missing`. Adds a note and tags it. With `create_if_missing` a stash that does not exist is made first. |
-| `list_notes` | `stash`, `search`, `tag`, `limit` (1-100, default 20), `password`. Lists items newest first with id, date, title, tags and the start of each note, plus the tags in use in the stash. |
-| `read_note` | `stash`, `id`, `password`. Reads one note in full. |
+| `list_notes` | `stash`, `search`, `tag`, `limit` (1-100, default 20), `password`. Lists items newest first with id, date, title, tags, whether pinned, when each expires, and the start of each note, plus the tags in use. |
+| `read_note` | `stash`, `id`, `password`. Reads one note in full, with its tags, created and edited times and **when it expires**. |
+| `get_stash` | `stash`, `password`. The stash's details: created, **when it expires** (or never, and how long is left), whether it has a password, what it holds, how full it is, the newest-N limit, the tags in use, and what the person may do in it. |
+| `update_note` | `stash`, `id`, `text`, `title`, `tags`, `password`. Edits a note: its **text** (the whole new text replaces the old), **title** and/or **tags** (a file takes only a title and tags). Tags replace the old ones (an empty list clears them); an empty title goes back to the first words of the note; changing only the text keeps the title. The edit is refused if someone changed the note after the assistant read it, so a newer edit is never overwritten, and a note cannot be made empty. |
 
-A typical use: *"Research X and keep what you find in a stash for it"*. The assistant calls `create_stash` once, then `add_note` for each finding, and gives you the link.
+A typical use: *"Research X and keep what you find in a stash for it"*. The assistant calls `create_stash` once, then `add_note` for each finding, tags and refines them as it learns more with `update_note`, and gives you the link.
 
 ## What it will not do
 
-- **Nothing is deleted.** There are no delete, edit or expire tools, so an assistant cannot destroy what is in a stash. Use the page or the API for that.
-- **Burn-after-reading notes are never read** (reading uses them up), and secret notes are not shown in listings.
-- **Files are not handled**, only notes, and there is no tool to make a share link.
-- A server that only lets signed-in users or the admin create stashes (`REQUIRE_ADMIN_TO_CREATE` or `REQUIRE_LOGIN_TO_CREATE`) refuses `create_stash` with the server's own message; the tools can still add to stashes that already exist.
+- **Nothing is deleted.** There are no delete or expire tools, so an assistant cannot remove what is in a stash. It can edit a note's text, so keep that in mind when you switch a stash on; a deleted or overwritten note can be brought back only from a backup, so for notes you must not lose, leave the stash off. Use the page or the API to delete.
+- **Burn-after-reading notes are never read** (reading uses them up), and secret ones are kept from assistants unless the stash's owner allows it.
+- **Files are not handled**, only notes (their title and tags can be changed), and there is no tool to make a share link.
+- A stash that is not switched on, a private stash of someone else, and a password-protected stash opened without its password are all refused. A server that only lets signed-in users or the admin create stashes (`REQUIRE_ADMIN_TO_CREATE` or `REQUIRE_LOGIN_TO_CREATE`) refuses `create_stash` for people who may not.
 
 ## Notes on safety
 
-- Anyone who can run the stdio program can use every stash its `STASHLY_PASSWORD` opens, so give it a password only for stashes you want the assistant to reach. A stash without a password is open to anyone who has its link, as always.
-- Note text comes from the assistant. Treat what it writes like anything else it produces, and remember that open stashes are readable by anyone with the link.
+- **A token is a login for an assistant.** Anyone who has it can do what the assistant can for that person, on the stashes switched on. Keep it like a password, use HTTPS, give each client its own token (named for where it runs) and revoke the ones you no longer use. Only a hash is stored; a copy of the database holds no working token.
+- **The server enforces the rules, not the client.** Tools call Stashly's own API signed in as the token's person for a few seconds at a time, so every limit applies: note size, stash limits, rate limits, "only the admin can create stashes", and who can open which stash. A disabled or deleted account's tokens stop working.
+- **Passwords:** a stash made with a password through the tools is remembered by the server until it restarts, for that person only. For a protected stash someone else made, pass `password` in the call.
+- **Links in answers** use **Address of this server** (Admin > Settings > Email) when it is set, otherwise the host the client called.
+- **Wrong tokens** are limited per address (30 in 15 minutes). Every tool call is written to the audit log (`mcp.tool_called`: the tool, whether it failed, the person and the token's id, never what was in it or the token), along with `user.mcp_token_created`, `user.mcp_token_revoked`, `user.mcp_default`, `admin.mcp_token_revoked` and `stash.mcp`.
+- **Notes come from the assistant, and they are read by it.** Treat what it writes like anything else it produces, and remember that a note it reads back could contain instructions meant to mislead it. It cannot delete, which limits the harm, but it can edit, so only switch on stashes whose notes you can afford to have changed.
+- It is plain request and response: no event stream and no session, so `GET` and `DELETE /mcp` answer `405`.
+
+## The stdio program without a token
+
+`bin/stashly-mcp.js` without `STASHLY_TOKEN` works as any visitor of the server does, through its API: whoever has a stash's name (or password) can use it, and a stash's *AI assistants* switch does not apply. It is for a server you run for yourself; for anything shared, give it a token. It takes `STASHLY_URL` (default `http://localhost:3000`) and `STASHLY_PASSWORD` (a password to try for password-protected stashes; a tool call can give its own).

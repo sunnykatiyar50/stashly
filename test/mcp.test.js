@@ -65,7 +65,7 @@ test('it answers the MCP handshake, lists its tools and answers ping', async () 
         assert.equal((await t.rpc('initialize', { protocolVersion: '1999-01-01' })).result.protocolVersion, '2025-06-18');
         child_notify(t.child, 'notifications/initialized');
         const tools = (await t.rpc('tools/list')).result.tools;
-        assert.deepEqual(tools.map(x => x.name), ['create_stash', 'add_note', 'list_notes', 'read_note']);
+        assert.deepEqual(tools.map(x => x.name), ['create_stash', 'add_note', 'list_notes', 'read_note', 'get_stash', 'update_note']);
         assert.ok(tools.every(x => x.description && x.inputSchema.type === 'object'));
         assert.deepEqual((await t.rpc('ping')).result, {});
         assert.equal((await t.rpc('nope/nothing')).error.code, -32601);
@@ -105,7 +105,7 @@ test('create_stash makes a stash for a topic, add_note fills it, list_notes and 
 
         const id = /note (\d+)/.exec(added.text)[1];
         const read = await t.call('read_note', { stash: name, id: Number(id) });
-        assert.match(read.text, /^#\d+ "Findings"\nTags: launch, q3\n\n# Findings\nShip on Tuesday\.$/);
+        assert.match(read.text, /^#\d+ "Findings"\nTags: launch, q3\nCreated: .* UTC\nExpires: never[^\n]*\n\n# Findings\nShip on Tuesday\.$/);
     } finally {
         t.done();
     }

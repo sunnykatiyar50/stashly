@@ -60,7 +60,7 @@ test('accounts are off when there is no ADMIN_PASSWORD: every account endpoint s
 test('with ADMIN_PASSWORD set, accounts are on and /api/me says nobody is signed in', async () => {
     const ctx = makeApp({ adminPassword: ADMIN });
     const me = await request(ctx.app).get('/api/me').expect(200);
-    assert.deepEqual(me.body, { enabled: true, user: null, resetByEmail: false });
+    assert.deepEqual(me.body, { enabled: true, user: null, resetByEmail: false, mcp: { running: false, path: '/mcp' } });
     assert.equal((await request(ctx.app).get('/api/config')).body.accountsEnabled, true);
     // Protected endpoints ask for a sign-in rather than pretending the feature is off
     await request(ctx.app).get('/api/me/stashes').expect(401);
@@ -283,13 +283,13 @@ test('the right username and password sign in: a cookie with the right flags, an
     assert.doesNotMatch(cookie, new RegExp(PASSWORD));
 
     const me = await agent.get('/api/me').expect(200);
-    assert.deepEqual(me.body, { enabled: true, user: { id: res.body.user.id, username: 'sam', displayName: 'Sam Lee', email: null, role: 'user', managed: false }, resetByEmail: false });
+    assert.deepEqual(me.body, { enabled: true, user: { id: res.body.user.id, username: 'sam', displayName: 'Sam Lee', email: null, role: 'user', managed: false }, resetByEmail: false, mcp: { running: false, path: '/mcp' } });
     // last login is recorded and shown to the admin
     const row = (await ctx.root.get('/api/admin/users')).body.users.find(u => u.username === 'sam');
     assert.equal(row.lastLoginAt, ctx.clock.time.toISOString());
 
     await agent.post('/api/auth/logout').expect(200);
-    assert.deepEqual((await agent.get('/api/me')).body, { enabled: true, user: null, resetByEmail: false });
+    assert.deepEqual((await agent.get('/api/me')).body, { enabled: true, user: null, resetByEmail: false, mcp: { running: false, path: '/mcp' } });
 });
 
 test('the session cookie is Secure when COOKIE_SECURE=true, and its length follows USER_SESSION_DAYS', async () => {

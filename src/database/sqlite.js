@@ -300,6 +300,33 @@ const MIGRATIONS = [
         );
         db.exec('CREATE INDEX IF NOT EXISTS idx_stash_members_user ON stash_members (user_id)');
     },
+
+    // 18: AI assistants (MCP). Access tokens belong to a user: only the hash of each is kept, with a name the person gave
+    // it (where it is used), its last four characters (to tell tokens apart) and when it was last used. Deleting the user
+    // deletes their tokens. A stash says whether assistants may use it at all (off until its owner turns it on) and whether
+    // they are kept away from its secret and burn-after-reading notes (on unless turned off).
+    db => {
+        db.exec(
+            `CREATE TABLE IF NOT EXISTS mcp_tokens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                name TEXT NOT NULL,
+                token_hash TEXT NOT NULL UNIQUE,
+                last4 TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                last_used_at TEXT
+            )`
+        );
+        db.exec('CREATE INDEX IF NOT EXISTS idx_mcp_tokens_user ON mcp_tokens (user_id)');
+        addColumn(db, 'stashes', 'mcp_access', 'INTEGER NOT NULL DEFAULT 0');
+        addColumn(db, 'stashes', 'mcp_hide_sensitive', 'INTEGER NOT NULL DEFAULT 1');
+    },
+
+    // 19: a user can let assistants (MCP) use every stash they make from now on: the new stash starts switched on, with its secret
+    // and burn-after-reading notes kept from them. Off unless they turn it on.
+    db => {
+        addColumn(db, 'users', 'mcp_default', 'INTEGER NOT NULL DEFAULT 0');
+    },
 ];
 
 const SCHEMA_VERSION = MIGRATIONS.length;

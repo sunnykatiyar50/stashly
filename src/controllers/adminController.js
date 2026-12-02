@@ -183,31 +183,27 @@ class AdminController {
         }
     };
 
-    // ---- the MCP endpoint's access token ----
+    // ---- the MCP endpoint ----
     // The endpoint (POST /mcp) is mounted at startup when the setting is on; `running` is what this run started with, so the
-    // page can say that a restart is still needed. The token is shown once, when it is made: only its hash is kept.
+    // page can say that a restart is still needed. Tokens belong to the users, who make them under My account; the admin sees
+    // every token (never the token itself) and can revoke any.
     mcpState() {
-        const token = this.model.getMcpToken();
         return {
             enabled: Boolean(this.config.mcpEnabled),
             running: Boolean(this.config.mcpRunning),
-            tokenSet: Boolean(token),
-            tokenCreatedAt: token ? token.createdAt : null,
             path: '/mcp',
+            tokens: this.users.listAllMcpTokens().map(row => ({
+                id: row.id, name: row.name, last4: row.last4 || '', user: row.username, createdAt: row.created_at, lastUsedAt: row.last_used_at || null,
+            })),
         };
     }
 
     getMcp = (req, res) => res.json(this.mcpState());
 
-    createMcpToken = (req, res) => {
-        const token = `stm_${generateLinkToken()}`;
-        this.model.setMcpToken(hashLinkToken(token), this.now());
-        this.audit('admin.mcp_token_created', { req, actor: 'admin' });
-        res.status(201).json({ ...this.mcpState(), token });
-    };
-
     revokeMcpToken = (req, res) => {
-        if (this.model.clearMcpToken()) this.audit('admin.mcp_token_revoked', { req, actor: 'admin' });
+        const id = Number(req.params.id);
+        if (!Number.isSafeInteger(id) || !this.users.deleteMcpToken(id)) return res.status(404).json({ error: 'No such token.' });
+        this.audit('admin.mcp_token_revoked', { req, actor: 'admin', detail: { token: id } });
         res.json(this.mcpState());
     };
 
