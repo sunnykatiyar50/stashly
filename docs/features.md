@@ -148,7 +148,7 @@ _Full access, signed in._
 ### ↩️ Undo a delete
 
 - When someone with full access deletes a note or file, a toast with an **Undo** button appears and stays for up to 10 seconds.
-- The item is not destroyed at once: it waits in a trash for `UNDO_SECONDS` (default 120, or Admin > Settings; **0 turns undo off**, and deletes are immediate and final, as in earlier versions), and **Undo** (`POST /api/stashes/NAME/items/ID/restore`) puts it back with the same id, place in the list and pin.
+- The item is not destroyed at once: it waits in a trash for `UNDO_SECONDS` (default 120, or Admin > Server settings; **0 turns undo off**, and deletes are immediate and final, as in earlier versions), and **Undo** (`POST /api/stashes/NAME/items/ID/restore`) puts it back with the same id, place in the list and pin.
 - While it waits it is invisible everywhere (list, counts, search, `latest`, export, downloads) and does not count towards the limits; bringing it back checks the limits again (items, files, space) and is refused with the usual 413 or 507 if there is no room, leaving it in the trash until the time is up.
 - An uploaded file's bytes stay on disk in the `files` folder during that time and are wiped when the entry is purged (the cleanup job runs every minute, so removal can lag the deadline by up to a minute; a restore after the deadline is refused even before that).
 - **Never undoable**, because their point is that they cannot be read back or because nobody asked for them: burn-after-reading and secret notes, "keep the last N" trimming, a note's own expiry, and a stash that is deleted or expires (which also removes its trash).
@@ -234,13 +234,13 @@ _Who can open a stash, and for how long._
 
 _Optional, per stash._
 
-At least 10 characters (`MIN_PASSWORD_LENGTH`, or Admin > Settings; passwords set before the rule keep working), stored as a salted scrypt hash; unlocking sets an HttpOnly cookie for that stash only.
+At least 10 characters (`MIN_PASSWORD_LENGTH`, or Admin > Server settings; passwords set before the rule keep working), stored as a salted scrypt hash; unlocking sets an HttpOnly cookie for that stash only.
 
 ### 🤖 AI assistants (MCP)
 
 _Let an AI assistant keep notes in your stashes, only where you allow it._
 
-If the admin switched MCP on, each signed-in user makes named access tokens under Settings > My account > AI assistants, and connects Claude Code, Codex, opencode, VS Code, Antigravity or another MCP client with them.
+If the admin switched MCP on, each signed-in user makes named access tokens under Settings > MCP, and connects Claude Code, Codex, opencode, VS Code, Antigravity or another MCP client with them.
 An assistant acts as you, and only in stashes you switched on: Options > Access > "Let AI assistants use this stash", or the stash's menu in My stashes.
 To switch on every stash you make from now on, tick the option at the top of My stashes.
 It can add notes, read them, edit their text, titles and tags, and see when a stash and its notes expire. It cannot delete anything.
@@ -249,13 +249,13 @@ Setup, the tools and the safety notes are in the MCP docs.
 
 ### 🏷️ Names are the lock
 
-- **Names are the lock** on a stash without a password, so such a name must be at least 10 characters (`MIN_OPEN_NAME_LENGTH`, or Admin > Settings; 0 turns it off).
+- **Names are the lock** on a stash without a password, so such a name must be at least 10 characters (`MIN_OPEN_NAME_LENGTH`, or Admin > Server settings; 0 turns it off).
 - Shorter names need a password.
 - Existing stashes are not changed.
 
 ### 🚫 Reserved names
 
-When a stash is deleted, expires or is renamed, its old name can't be used by a new stash for 30 days (`RESERVE_OLD_NAMES_DAYS`, or Admin > Settings; 0 turns it off). A phone, bookmark or curl script still using the old name then gets "not found" instead of quietly sending to whoever took the name next.
+When a stash is deleted, expires or is renamed, its old name can't be used by a new stash for 30 days (`RESERVE_OLD_NAMES_DAYS`, or Admin > Server settings; 0 turns it off). A phone, bookmark or curl script still using the old name then gets "not found" instead of quietly sending to whoever took the name next.
 
 ### 🚪 Sessions and logging out
 
@@ -285,7 +285,7 @@ _How long a stash lives, and what it is set up to hold._
 ### ⏳ Auto-expiry
 
 - Pick 1 hour to 1 year (and "Never" when the admin allows it).
-- The box starts on 1 day, or on 30 days when you are signed in; the admin can change both in Admin > Settings > Stashes.
+- The box starts on 1 day, or on 30 days when you are signed in; the admin can change both in Admin > Server settings > Stash rules.
 - A stash is deleted with everything in it when its time is up.
 - "Extend" restarts the timer.
 

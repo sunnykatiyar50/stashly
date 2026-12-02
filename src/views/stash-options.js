@@ -81,7 +81,7 @@
         if (state.stash.expiresAt && !state.stash.neverAllowed) {
             var note = document.createElement('p');
             note.className = 'muted extend-note';
-            note.textContent = 'Never is not offered: this server does not allow stashes that never expire. An admin can turn it on in Admin > Settings > Stashes.';
+            note.textContent = 'Never is not offered: this server does not allow stashes that never expire. An admin can turn it on in Admin > Server settings > Stash rules.';
             list.appendChild(note);
         }
         openDialog(extendDialog);
@@ -449,13 +449,13 @@
         paintExpiryRow();
         // Only the owner can pass the stash on (the server checks it too)
         document.querySelector('[data-option="owner"]').classList.toggle('hidden', !(manage && state.stash.owned));
-        // Sharing with named people: the owner's
+        // Who can open the stash (only me, specific people, the password, anyone): the owner's. The list of people shows with "Specific people".
         var canShare = Boolean(manage && state.stash.owned);
-        document.querySelector('[data-option="people"]').classList.toggle('hidden', !canShare);
+        document.querySelector('[data-option="access"]').classList.toggle('hidden', !canShare);
+        state.memberCount = canShare ? (state.memberCount || 0) : 0;
+        accessChoice = accessNow();
         if (canShare) P.loadPeople();
-        // So can the Private switch: it only means something for a stash that has an owner
-        document.querySelector('[data-option="private"]').classList.toggle('hidden', !(manage && state.stash.owned));
-        $('privateToggle').checked = Boolean(state.stash.private);
+        paintAccess();
         // AI assistants (MCP): for whoever manages the stash, on a server that runs the MCP endpoint
         var mcp = state.stash.mcp;
         document.querySelector('[data-option="mcp"]').classList.toggle('hidden', !(manage && mcp && state.stash.mcpEnabled));
@@ -471,7 +471,7 @@
         restoreFileTypesChoice((state.stash && state.stash.fileTypes) || 'safe');
         closeRenameForm();
         closePasswordForm();
-        $('changePasswordToggle').classList.toggle('hidden', role() !== 'full');
+        $('changePasswordToggle').classList.toggle('hidden', role() !== 'full' || Boolean(state.stash && state.stash.owned));
         if (protectedStash) {
             updateSessionInfo();
             var change = $('sessionChange');
@@ -620,51 +620,97 @@
         });
     }
 
-    // Private: only the owner opens the stash
-    $('privateToggle').addEventListener('change', function () {
-        var box = $('privateToggle');
-        var wanted = box.checked;
-        // Either way a pop-up says what it does, and nothing is saved until it is confirmed
-        $(wanted ? 'privateDialog' : 'publicDialog').showModal();
-    });
+    // ---- Who can open this stash: one choice instead of a password, a Private switch and a list of people ----
+    // Four modes. "Only me" and "Specific people" are both a private stash; the list of people is what tells them apart.
+    var ACCESS_WORDS = {
+        private: 'Only you can open it, signed in. Nobody else can, even with the password, and it looks like it does not exist. The read-only and drop-box links and everyone following it stop working until you choose another way. Links to single clips keep working.',
+        people: 'You and the accounts you add below can open it, signed in, with no password. Nobody else can, and it looks like it does not exist to them. The read-only and drop-box links stop working while it is like this.',
+        password: 'Anyone who knows the password can open it, and so can the people you add below. This is the way to make read-only and drop-box links (Share links).',
+        public: 'Anyone who has the name or its link can open it, with no password. The name is the only lock, so keep it long and hard to guess.'
+    };
+    var accessChoice = 'public';
 
-    $('publicNo').addEventListener('click', function () { $('publicDialog').close(); });
-    $('publicYes').addEventListener('click', function () {
-        $('publicDialog').close('confirmed');
-        savePrivate(false);
-    });
-    // Closed any other way (Keep it private, Esc): the switch goes back on
-    $('publicDialog').addEventListener('close', function () {
-        if ($('publicDialog').returnValue !== 'confirmed') $('privateToggle').checked = true;
-        $('publicDialog').returnValue = '';
-    });
+    // What the stash is now
+    function accessNow() {
+        var stash = state.stash || {};
+        if (stash.private) return state.memberCount > 0 ? 'people' : 'private';
+        return stash.hasPassword ? 'password' : 'public';
+    }
 
-    $('privateNo').addEventListener('click', function () { $('privateDialog').close(); });
-    $('privateYes').addEventListener('click', function () {
-        $('privateDialog').close('confirmed');
-        savePrivate(true);
-    });
-    // Closed any other way (Cancel, Esc): the switch goes back off
-    $('privateDialog').addEventListener('close', function () {
-        if ($('privateDialog').returnValue !== 'confirmed') $('privateToggle').checked = false;
-        $('privateDialog').returnValue = '';
-    });
+    function paintAccess() {
+        if (!state.stash) return;
+        var now = accessNow();
+        // The two private modes are one thing on the server: with people in the list it is "Specific people"
+        if (state.stash.private && state.memberCount > 0 && accessChoice === 'private') accessChoice = 'people';
+        Array.prototype.forEach.call(document.querySelectorAll('input[name="stashAccess"]'), function (input) {
+            input.checked = input.value === accessChoice;
+        });
+        $('accessExplain').textContent = ACCESS_WORDS[accessChoice] || '';
+        $('accessPasswordFields').classList.toggle('hidden', accessChoice !== 'password');
+        var min = state.minPassword || 10;
+        $('accessPasswordHint').textContent = state.stash.hasPassword
+            ? 'Leave it empty to keep the current password. A new one signs everyone else out and cancels the share links.'
+            : 'At least ' + min + ' characters.';
+        $('accessPassword').placeholder = state.stash.hasPassword ? 'New password (optional)' : 'Password';
+        var owner = Boolean(state.stash.owned && state.stash.canManage);
+        document.querySelector('[data-option="people"]').classList.toggle('hidden', !(owner && accessChoice === 'people'));
+        var bothPrivate = (accessChoice === 'people' && now === 'private') || (accessChoice === 'private' && now === 'people');
+        var changed = (accessChoice !== now && !bothPrivate) || (accessChoice === 'password' && now === 'password' && $('accessPassword').value.length > 0);
+        // From "Only me" to "Specific people" changes nothing on the server: adding someone to the list does it
+        $('accessApply').disabled = !changed;
+        updateOptionSections();
+    }
+    P.paintAccess = paintAccess;
 
-    function savePrivate(wanted) {
-        var box = $('privateToggle');
-        api(base + '/private', { method: 'PUT', body: { private: wanted } }).then(function (res) {
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="stashAccess"]'), function (input) {
+        input.addEventListener('change', function () {
+            if (!input.checked) return;
+            accessChoice = input.value;
+            $('accessError').textContent = '';
+            paintAccess();
+            if (accessChoice === 'password' && !state.stash.hasPassword) $('accessPassword').focus();
+        });
+    });
+    $('accessPassword').addEventListener('input', paintAccess);
+
+    var ACCESS_DONE = {
+        private: 'Only you can open this stash',
+        people: 'Only you and the people you add can open this stash',
+        password: 'This stash opens with its password',
+        'public': 'Anyone with the link can open this stash'
+    };
+
+    $('accessApply').addEventListener('click', function () {
+        var error = $('accessError');
+        error.textContent = '';
+        var password = $('accessPassword').value;
+        var min = state.minPassword || 10;
+        if (accessChoice === 'password' && !state.stash.hasPassword && !password) { error.textContent = 'Choose a password.'; $('accessPassword').focus(); return; }
+        if (accessChoice === 'password' && password && password.length < min) {
+            error.textContent = 'The password must be at least ' + min + ' characters.';
+            $('accessPassword').focus();
+            return;
+        }
+        $('accessApply').disabled = true;
+        var body = { mode: accessChoice };
+        if (accessChoice === 'password' && password) body.password = password;
+        api(base + '/access', { method: 'PUT', body: body }).then(function (res) {
             if (res.ok) {
                 state.stash.private = res.body.private;
-                toast(res.body.private ? 'This stash is now private' : 'This stash is no longer private');
+                state.stash.hasPassword = res.body.hasPassword;
+                state.stash.shareLinks = res.body.shareLinks;
+                if (res.body.sessionEndsAt) state.stash.sessionEndsAt = res.body.sessionEndsAt;
+                $('accessPassword').value = '';
+                document.querySelector('[data-option="session"]').classList.toggle('hidden', !state.stash.hasPassword);
+                updateSessionInfo();
+                paintAccess();
+                toast(ACCESS_DONE[accessChoice]);
             } else {
-                box.checked = !wanted;
-                toast((res.body && res.body.error) || 'Could not change that.', true);
+                error.textContent = (res.body && res.body.error) || 'Could not change that.';
+                paintAccess();
             }
-        }, function () {
-            box.checked = !wanted;
-            toast('Could not reach the server.', true);
-        });
-    }
+        }, function () { error.textContent = 'Could not reach the server.'; paintAccess(); });
+    });
 
     // AI assistants: switched on per stash, and whether they are kept from secret and burn-after-reading notes
     function saveMcp() {

@@ -1229,3 +1229,8 @@ body.sidebar-collapsed .nav-link.has-sub::after { display: none; }
     .docs-body { padding: 16px; }
     .docs-body .how-steps { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Options > Access > Who can open this stash: four choices, one per line, each with its short name beside it */
+.access-choices { display: grid; gap: 0.25rem; margin: 0.25rem 0; }
+.access-choice { align-items: flex-start; }
+.access-choice span small { margin-left: 0.4rem; }

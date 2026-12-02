@@ -198,6 +198,14 @@ class StashModel {
         return this.getStashById(id);
     }
 
+    // Takes the password off a stash (it is then open to anyone with its name). Share links and sign-ins went with the password.
+    clearPassword(id) {
+        this.db
+            .prepare('UPDATE stashes SET password_hash = NULL, password_salt = NULL, view_token_hash = NULL, drop_token_hash = NULL, password_reset_at = NULL WHERE id = ?')
+            .run(id);
+        return this.getStashById(id);
+    }
+
     // ---- links to one clip ----
 
     // Gives a clip its share link (the hash of the token), replacing the one it had. expiresAt null never expires.

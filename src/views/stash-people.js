@@ -74,6 +74,9 @@
             list.appendChild(li);
         });
         $('peopleCount').textContent = members.length ? members.length + ' of ' + peopleMax + ' people' : 'Not shared with anyone yet.';
+        // The access choice reads the list: a private stash with people in it is "Specific people"
+        state.memberCount = members.length;
+        if (P.paintAccess) P.paintAccess();
     }
 
     function loadPeople() {

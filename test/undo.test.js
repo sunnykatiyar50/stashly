@@ -479,7 +479,7 @@ test('the undo time is on the admin Settings page, with its own checks', async (
     assert.equal(field.default, 120);
     assert.equal(field.type, 'int');
     assert.equal(field.unit, 'seconds');
-    assert.equal(field.group, 'Stashes');
+    assert.equal(field.group, 'Stash rules');
     assert.ok(field.label && field.help);
     assert.equal(field.min, 0);
 

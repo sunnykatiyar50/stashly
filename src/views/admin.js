@@ -628,9 +628,9 @@
 
     function route() {
         if (!signedIn) return;
-        // Settings has one page for everyone now: an admin's server settings are tabs there, next to their own account
+        // The server settings have their own page, under Admin
         if (location.hash === '#/settings') {
-            location.replace('/settings');
+            location.replace('/admin/settings');
         } else if (location.hash === '#/users') {
             show('users');
             loadUsers();

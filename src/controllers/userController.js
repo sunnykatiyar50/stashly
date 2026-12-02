@@ -554,7 +554,7 @@ class UserController {
 
     // ---- copy clipboard to stash ----
 
-    // Whether the admin lets people copy their clipboard into a stash (Admin > Settings)
+    // Whether the admin lets people copy their clipboard into a stash (Admin > Server settings)
     clipboardAllowed() {
         return this.config.allowClipboardCapture !== false;
     }

@@ -4,9 +4,9 @@ const { hashLinkToken } = require('../utils/token');
 const { createServer, StashlyApi } = require('../utils/mcp');
 
 // The server's own MCP endpoint, POST /mcp (the "Streamable HTTP" transport, answering every request with plain JSON). It is
-// only mounted when the MCP server is switched on in Admin > Settings > MCP when Stashly starts.
+// only mounted when the MCP server is switched on in Admin > Server settings > MCP when Stashly starts.
 //
-// Every request needs an access token (Authorization: Bearer <token>). A token belongs to a user, who makes it under My account
+// Every request needs an access token (Authorization: Bearer <token>). A token belongs to a user, who makes it under Settings > MCP
 // (only its hash is stored), and the request acts as that user: the tools reach Stashly's own API signed in as them, on the very
 // connection address the request arrived at, so every limit and rule of the server applies, and so do the user's own rights
 // (stashes they own or were given, private ones included). On top of that a stash has to be switched on for MCP by its owner
@@ -49,7 +49,7 @@ function createMcpRoutes({ model, users, userAuth, config, audit, now = () => ne
         const unauthorized = error => res.status(401).set('WWW-Authenticate', 'Bearer').json({ error });
         const match = /^Bearer (.+)$/i.exec(req.get('authorization') || '');
         const found = match ? users.findMcpTokenByHash(hashLinkToken(match[1].trim())) : null;
-        if (!found) return unauthorized('A valid access token is needed (Authorization: Bearer <token>). Make one under My account > AI assistants.');
+        if (!found) return unauthorized('A valid access token is needed (Authorization: Bearer <token>). Make one under Settings > MCP.');
         users.touchMcpToken(found.token_id, now());
         req.mcp = { user: found, tokenId: found.token_id };
         next();
@@ -72,7 +72,7 @@ function createMcpRoutes({ model, users, userAuth, config, audit, now = () => ne
         }
         const user = req.mcp.user;
         // This request's own view of the user's client: its own addresses and sign-in. The links given back use the server's public
-        // address when it is set (Admin > Settings > Email > Address of this server), else the host the client called; the caller
+        // address when it is set (Admin > Server settings > Email > Address of this server), else the host the client called; the caller
         // holds the access token, so that is not a visitor's input to distrust.
         const scoped = Object.create(clientFor(user));
         scoped.base = localBase(req);

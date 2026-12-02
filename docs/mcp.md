@@ -6,7 +6,7 @@ Stashly can act as a [Model Context Protocol](https://modelcontextprotocol.io) s
 
 Three things decide what an assistant can do, and all three are checked by the server:
 
-1. **A token that belongs to a person.** Every signed-in user makes their own tokens under **My account > AI assistants**. The assistant acts as that person: it sees what they see (stashes they own or were shared, private ones included) and nothing more.
+1. **A token that belongs to a person.** Every signed-in user makes their own tokens under **Settings > MCP**. The assistant acts as that person: it sees what they see (stashes they own or were shared, private ones included) and nothing more.
 2. **A switch on each stash.** A stash is **off for assistants until its owner turns it on**: open the stash, **Options > Access > AI assistants** and tick *Let AI assistants use this stash*. A stash that is off is answered exactly like one that does not exist.
 3. **What to keep from them.** Under that switch, *Keep secret and burn-after-reading notes from them* is on by default: those notes are not listed and cannot be read, updated or counted. Untick it and they are listed (without their text), and a secret note can be read; a burn-after-reading note is never opened, because reading would destroy it.
 
@@ -18,7 +18,7 @@ A stash an assistant creates is its person's own and is switched on for assistan
 
 1. Sign in as the admin and open **Settings > MCP**. Tick **Enable the MCP server** and **Save changes** (or start the server with `MCP_ENABLED=true`).
 2. **Restart Stashly.** The endpoint only starts with the server. It needs `ADMIN_PASSWORD`, because accounts need the admin area.
-3. Each person who wants to connect an assistant opens **Settings > My account > AI assistants**, types a **name** for the token (say *Claude Code on my laptop*, so you know where it is used) and presses **Make a token**. The token is shown once, with ready-made commands for each client. Afterwards the list shows each token's name, its **last four characters** (to match it to the one in a client's settings), when it was made and when it was last used. **Revoke** ends one at once. Up to 10 tokens per person. The admin sees every token under **Settings > MCP** and can revoke any.
+3. Each person who wants to connect an assistant opens **Settings > MCP**, types a **name** for the token (say *Claude Code on my laptop*, so you know where it is used) and presses **Make a token**. The token is shown once, with ready-made commands for each client. Afterwards the list shows each token's name, its **last four characters** (to match it to the one in a client's settings), when it was made and when it was last used. **Revoke** ends one at once. Up to 10 tokens per person. The admin sees every token under **Settings > MCP** and can revoke any.
 
 ## Connect a client
 
@@ -182,7 +182,7 @@ A typical use: *"Research X and keep what you find in a stash for it"*. The assi
 - **A token is a login for an assistant.** Anyone who has it can do what the assistant can for that person, on the stashes switched on. Keep it like a password, use HTTPS, give each client its own token (named for where it runs) and revoke the ones you no longer use. Only a hash is stored; a copy of the database holds no working token.
 - **The server enforces the rules, not the client.** Tools call Stashly's own API signed in as the token's person for a few seconds at a time, so every limit applies: note size, stash limits, rate limits, "only the admin can create stashes", and who can open which stash. A disabled or deleted account's tokens stop working.
 - **Passwords:** a stash made with a password through the tools is remembered by the server until it restarts, for that person only. For a protected stash someone else made, pass `password` in the call.
-- **Links in answers** use **Address of this server** (Admin > Settings > Email) when it is set, otherwise the host the client called.
+- **Links in answers** use **Address of this server** (Admin > Server settings > Email) when it is set, otherwise the host the client called.
 - **Wrong tokens** are limited per address (30 in 15 minutes). Every tool call is written to the audit log (`mcp.tool_called`: the tool, whether it failed, the person and the token's id, never what was in it or the token), along with `user.mcp_token_created`, `user.mcp_token_revoked`, `user.mcp_default`, `admin.mcp_token_revoked` and `stash.mcp`.
 - **Notes come from the assistant, and they are read by it.** Treat what it writes like anything else it produces, and remember that a note it reads back could contain instructions meant to mislead it. It cannot delete, which limits the harm, but it can edit, so only switch on stashes whose notes you can afford to have changed.
 - It is plain request and response: no event stream and no session, so `GET` and `DELETE /mcp` answer `405`.

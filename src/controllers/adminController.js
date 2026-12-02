@@ -185,7 +185,7 @@ class AdminController {
 
     // ---- the MCP endpoint ----
     // The endpoint (POST /mcp) is mounted at startup when the setting is on; `running` is what this run started with, so the
-    // page can say that a restart is still needed. Tokens belong to the users, who make them under My account; the admin sees
+    // page can say that a restart is still needed. Tokens belong to the users, who make them under Settings > MCP; the admin sees
     // every token (never the token itself) and can revoke any.
     mcpState() {
         return {

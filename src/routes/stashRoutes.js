@@ -22,7 +22,7 @@ function createStashRoutes({ controller, config }) {
     const write = [c.loadStash, c.allow('full', 'drop')];
     const anyRole = [c.loadStash, c.allow('full', 'view', 'drop')];
 
-    // The limits that can be changed in Admin > Settings are read on each request (a function), so a change applies at once
+    // The limits that can be changed in Admin > Server settings are read on each request (a function), so a change applies at once
     const createLimiter = limiter(60 * 1000, () => config.rateCreate, 'Too many stashes created, slow down.');
     const postLimiter = limiter(60 * 1000, () => config.ratePost, 'Too many notes, slow down.');
     const uploadLimiter = limiter(60 * 1000, () => config.rateUpload, 'Too many uploads, slow down.');
@@ -129,6 +129,8 @@ function createStashRoutes({ controller, config }) {
     router.put('/:slug/content', ...manage, c.setContent);
     router.put('/:slug/file-types', ...manage, c.setFileTypes);
     router.put('/:slug/private', ...manage, c.setPrivate);
+    // Who can open the stash: private, named people, the password, or anyone (the owner only)
+    router.put('/:slug/access', ...manage, c.setAccess);
     router.put('/:slug/mcp', ...manage, c.setMcp);
     router.get('/:slug/members', ...manage, c.members.listMembers);
     router.put('/:slug/members', ...manage, c.members.setMember);

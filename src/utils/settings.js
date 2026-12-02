@@ -77,7 +77,7 @@ const FIELDS = {
         read: c => Math.round(c.stashUnlockWindowMs / 60000), write: (c, v) => { c.stashUnlockWindowMs = v * 60000; },
     },
     allowNoExpiry: {
-        group: 'Stashes', label: 'Allow stashes that never expire', type: 'bool',
+        group: 'Stash rules', label: 'Allow stashes that never expire', type: 'bool',
         help: 'Adds a "Never" choice to the expiry list.',
         read: c => c.allowNoExpiry,
         write: (c, v) => {
@@ -87,35 +87,35 @@ const FIELDS = {
         },
     },
     defaultTtl: {
-        group: 'Stashes', label: 'Default expiry', type: 'choice',
+        group: 'Stash rules', label: 'Default expiry', type: 'choice',
         // The choices follow the expiry list, which grows a "Never" once that is allowed
         options: c => c.ttlOptions.map(option => ({ value: option.key, label: option.label })),
         help: 'What the expiry box on the home page starts on. People can still pick another.',
         read: c => c.defaultTtl, write: (c, v) => { c.defaultTtl = v; },
     },
     defaultTtlUser: {
-        group: 'Stashes', label: 'Default expiry when signed in', type: 'choice',
+        group: 'Stash rules', label: 'Default expiry when signed in', type: 'choice',
         options: c => c.ttlOptions.map(option => ({ value: option.key, label: option.label })),
         help: 'What the expiry box starts on for people who are signed in. Visitors who are not signed in get the default above. People can still pick another.',
         read: c => c.defaultTtlUser, write: (c, v) => { c.defaultTtlUser = v; },
     },
     undoSeconds: {
-        group: 'Stashes', label: 'Undo a delete for', unit: 'seconds', type: 'int', min: 0, max: 3600,
+        group: 'Stash rules', label: 'Undo a delete for', unit: 'seconds', type: 'int', min: 0, max: 3600,
         help: 'After someone deletes a note or file, it can be brought back for this long (a deleted item stays in the database until then). Burn-after-reading and secret notes, and anything removed automatically, are never kept. 0 turns undo off: deletes are immediate.',
         read: c => c.undoSeconds, write: (c, v) => { c.undoSeconds = v; },
     },
     requireAdminToCreate: {
-        group: 'Stashes', label: 'Only the admin can create stashes', type: 'bool',
+        group: 'Stash rules', label: 'Only the admin can create stashes', type: 'bool',
         help: 'Visitors can still open and use stashes they have the link to.',
         read: c => c.requireAdminToCreate, write: (c, v) => { c.requireAdminToCreate = v; },
     },
     adminCanResetStashPasswords: {
-        group: 'Stashes', label: 'Admin can reset passwords of stashes', type: 'bool',
+        group: 'Stash rules', label: 'Admin can reset passwords of stashes', type: 'bool',
         help: 'Lets an admin choose a new password for a stash that no signed-in user made (and so get into it). Stashes with an owner can never be reset by an admin. Turn it off and the admin can only delete or extend such a stash.',
         read: c => c.adminCanResetStashPasswords, write: (c, v) => { c.adminCanResetStashPasswords = v; },
     },
     allowClipboardCapture: {
-        group: 'Stashes', label: 'Let users save their clipboard to a stash', type: 'bool',
+        group: 'Stash rules', label: 'Let users save their clipboard to a stash', type: 'bool',
         help: 'Shows "Save my clipboard here" in each stash and on My stashes, which reads the text a signed-in user copied when they come back to Stashly and saves it to the stash they chose. Turn it off if clipboards on your devices often hold passwords.',
         read: c => c.allowClipboardCapture, write: (c, v) => { c.allowClipboardCapture = v; },
     },
@@ -196,11 +196,11 @@ const FIELDS = {
     },
     mcpEnabled: {
         group: 'MCP', label: 'Enable the MCP server', type: 'bool',
-        help: 'Lets AI assistants (Claude Code, Codex, Cursor and other MCP clients) create stashes, add and update notes and read them through this server, at /mcp. Each user makes their own access tokens under My account, and an assistant can only use the stashes whose owner switched MCP on. It starts only when the server starts, so a change here takes effect after a restart. Needs the admin area.',
+        help: 'Lets AI assistants (Claude Code, Codex, Cursor and other MCP clients) create stashes, add and update notes and read them through this server, at /mcp. Each user makes their own access tokens under Settings > MCP, and an assistant can only use the stashes whose owner switched MCP on. It starts only when the server starts, so a change here takes effect after a restart. Needs the admin area.',
         read: c => c.mcpEnabled, write: (c, v) => { c.mcpEnabled = v; },
     },
     requireLoginToCreate: {
-        group: 'Stashes', label: 'Only signed-in users can create stashes', type: 'bool',
+        group: 'Stash rules', label: 'Only signed-in users can create stashes', type: 'bool',
         help: 'Users the admin made, and admins, can create stashes; anyone else can still open and use stashes they have the link to. "Only the admin" above wins when both are on.',
         read: c => c.requireLoginToCreate, write: (c, v) => { c.requireLoginToCreate = v; },
     },
