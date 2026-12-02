@@ -327,6 +327,26 @@ const MIGRATIONS = [
     db => {
         addColumn(db, 'users', 'mcp_default', 'INTEGER NOT NULL DEFAULT 0');
     },
+
+    // 20: signing in an AI app with OAuth (ChatGPT, Claude on the web...). An app registers itself (oauth_clients: a name and the
+    // addresses it may be sent back to), the person approves it, and it gets an access token like the ones made by hand. That token
+    // is a row of mcp_tokens too, so it is listed and revoked in the same place; it also says which app it is for (client_id), when
+    // it stops working (expires_at: the app then asks for a new one) and holds the hash of its refresh token.
+    db => {
+        db.exec(
+            `CREATE TABLE IF NOT EXISTS oauth_clients (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                redirect_uris TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )`
+        );
+        addColumn(db, 'mcp_tokens', 'client_id', 'TEXT');
+        addColumn(db, 'mcp_tokens', 'expires_at', 'TEXT');
+        addColumn(db, 'mcp_tokens', 'refresh_hash', 'TEXT');
+        addColumn(db, 'mcp_tokens', 'refresh_expires_at', 'TEXT');
+        db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_mcp_tokens_refresh ON mcp_tokens (refresh_hash) WHERE refresh_hash IS NOT NULL');
+    },
 ];
 
 const SCHEMA_VERSION = MIGRATIONS.length;

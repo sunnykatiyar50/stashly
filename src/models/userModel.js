@@ -53,11 +53,11 @@ class UserModel {
     }
 
     getMcpToken(id) {
-        return this.db.prepare('SELECT id, user_id, name, last4, created_at, last_used_at FROM mcp_tokens WHERE id = ?').get(id) || null;
+        return this.db.prepare('SELECT id, user_id, name, last4, created_at, last_used_at, client_id FROM mcp_tokens WHERE id = ?').get(id) || null;
     }
 
     listMcpTokens(userId) {
-        return this.db.prepare('SELECT id, user_id, name, last4, created_at, last_used_at FROM mcp_tokens WHERE user_id = ? ORDER BY id').all(userId);
+        return this.db.prepare('SELECT id, user_id, name, last4, created_at, last_used_at, client_id FROM mcp_tokens WHERE user_id = ? ORDER BY id').all(userId);
     }
 
     // Every token with whose it is, for the admin's overview
@@ -73,12 +73,63 @@ class UserModel {
     }
 
     // The token with this hash and the user it acts as (a disabled user's tokens do not work), or null
-    findMcpTokenByHash(hash) {
+    // (an app's access token stops working at expires_at; the app then asks for a new one with its refresh token)
+    findMcpTokenByHash(hash, now = new Date()) {
         return this.db
             .prepare(`SELECT t.id AS token_id, t.name AS token_name, u.*
                       FROM mcp_tokens t JOIN users u ON u.id = t.user_id
-                      WHERE t.token_hash = ? AND u.disabled = 0`)
-            .get(hash) || null;
+                      WHERE t.token_hash = ? AND u.disabled = 0 AND (t.expires_at IS NULL OR t.expires_at > ?)`)
+            .get(hash, now.toISOString()) || null;
+    }
+
+    // ---- apps signed in with OAuth ----
+
+    createOAuthClient({ id, name, redirectUris }, now = new Date()) {
+        this.db.prepare('INSERT INTO oauth_clients (id, name, redirect_uris, created_at) VALUES (?, ?, ?, ?)').run(id, name, JSON.stringify(redirectUris), now.toISOString());
+    }
+
+    getOAuthClient(id) {
+        const row = typeof id === 'string' ? this.db.prepare('SELECT * FROM oauth_clients WHERE id = ?').get(id) : null;
+        return row ? { id: row.id, name: row.name, redirectUris: JSON.parse(row.redirect_uris), createdAt: row.created_at } : null;
+    }
+
+    countOAuthClients() {
+        return this.db.prepare('SELECT COUNT(*) AS n FROM oauth_clients').get().n;
+    }
+
+    // Apps that registered but were never approved by anyone, a day or more ago
+    pruneOAuthClients(now = new Date()) {
+        const before = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+        return this.db.prepare('DELETE FROM oauth_clients WHERE created_at < ? AND id NOT IN (SELECT client_id FROM mcp_tokens WHERE client_id IS NOT NULL)').run(before).changes;
+    }
+
+    hasOAuthToken(userId, clientId) {
+        return Boolean(this.db.prepare('SELECT 1 FROM mcp_tokens WHERE user_id = ? AND client_id = ?').get(userId, clientId));
+    }
+
+    // One sign-in per person and app: approving the same app again replaces the earlier one
+    issueOAuthToken(userId, clientId, { name, accessHash, last4, accessExpiresAt, refreshHash, refreshExpiresAt }, now = new Date()) {
+        this.db.prepare('DELETE FROM mcp_tokens WHERE user_id = ? AND client_id = ?').run(userId, clientId);
+        const result = this.db
+            .prepare(`INSERT INTO mcp_tokens (user_id, name, token_hash, last4, created_at, client_id, expires_at, refresh_hash, refresh_expires_at)
+                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+            .run(userId, name, accessHash, last4, now.toISOString(), clientId, accessExpiresAt, refreshHash, refreshExpiresAt);
+        return this.getMcpToken(Number(result.lastInsertRowid));
+    }
+
+    // The app sign-in this refresh token belongs to (a disabled user's does not count), or null
+    findOAuthByRefreshHash(hash, now = new Date()) {
+        return this.db
+            .prepare(`SELECT t.id, t.user_id, t.client_id FROM mcp_tokens t JOIN users u ON u.id = t.user_id
+                      WHERE t.refresh_hash = ? AND t.refresh_expires_at > ? AND u.disabled = 0`)
+            .get(hash, now.toISOString()) || null;
+    }
+
+    // A refresh token is used once: the new access token comes with a new refresh token
+    rotateOAuthToken(id, { accessHash, last4, accessExpiresAt, refreshHash, refreshExpiresAt }) {
+        this.db
+            .prepare('UPDATE mcp_tokens SET token_hash = ?, last4 = ?, expires_at = ?, refresh_hash = ?, refresh_expires_at = ? WHERE id = ?')
+            .run(accessHash, last4, accessExpiresAt, refreshHash, refreshExpiresAt, id);
     }
 
     // Written at most once a minute per token, so a busy assistant does not write on every request

@@ -756,13 +756,14 @@
             tail.title = 'The last characters of this token';
             var meta = document.createElement('span');
             meta.className = 'muted';
-            meta.textContent = 'made ' + new Date(token.createdAt).toLocaleDateString() + ', ' + (token.lastUsedAt ? 'last used ' + new Date(token.lastUsedAt).toLocaleString() : 'not used yet');
+            // An app you approved on the sign-in page (ChatGPT, Claude on the web...), not a token you made by hand
+            meta.textContent = (token.app ? 'signed in app, ' : '') + 'made ' + new Date(token.createdAt).toLocaleDateString() + ', ' + (token.lastUsedAt ? 'last used ' + new Date(token.lastUsedAt).toLocaleString() : 'not used yet');
             var revoke = document.createElement('button');
             revoke.type = 'button';
             revoke.className = 'danger-ghost small';
             revoke.textContent = 'Revoke';
             revoke.addEventListener('click', function () {
-                if (!window.confirm('Revoke "' + token.name + '"? Assistants using it stop working at once.')) return;
+                if (!window.confirm('Revoke "' + token.name + '"? ' + (token.app ? 'It is signed out at once and has to be approved again.' : 'Assistants using it stop working at once.'))) return;
                 revoke.disabled = true;
                 api('/api/me/mcp-tokens/' + token.id, { method: 'DELETE' }).then(function (res) {
                     if (res.status === 401) return sessionEnded();

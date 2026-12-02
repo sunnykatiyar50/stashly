@@ -99,7 +99,8 @@ test('every request needs a token: none, a wrong one and a revoked one are refus
     const sam = await ctx.signedIn('sam');
     const ping = token => ctx.rpc(token, 'ping');
     const none = await request(ctx.app).post('/mcp').send({ jsonrpc: '2.0', id: 1, method: 'ping' }).expect(401);
-    assert.equal(none.headers['www-authenticate'], 'Bearer');
+    // (it also says where the OAuth sign-in is described, for the apps that can use it)
+    assert.match(none.headers['www-authenticate'], /^Bearer resource_metadata="[^"]+\/\.well-known\/oauth-protected-resource"$/);
     await ping('stm_wrong').expect(401);
 
     const token = await ctx.makeToken(sam, 'Laptop');

@@ -46,9 +46,11 @@ function createMcpRoutes({ model, users, userAuth, config, audit, now = () => ne
     });
 
     const authorize = (req, res, next) => {
-        const unauthorized = error => res.status(401).set('WWW-Authenticate', 'Bearer').json({ error });
+        // Tells an app where this server's sign-in is described (OAuth, see routes/oauthRoutes.js), so it can start it
+        const metadata = `${config.publicUrl || `${req.protocol}://${req.get('host')}`}/.well-known/oauth-protected-resource`;
+        const unauthorized = error => res.status(401).set('WWW-Authenticate', `Bearer resource_metadata="${metadata}"`).json({ error });
         const match = /^Bearer (.+)$/i.exec(req.get('authorization') || '');
-        const found = match ? users.findMcpTokenByHash(hashLinkToken(match[1].trim())) : null;
+        const found = match ? users.findMcpTokenByHash(hashLinkToken(match[1].trim()), now()) : null;
         if (!found) return unauthorized('A valid access token is needed (Authorization: Bearer <token>). Make one under Settings > MCP.');
         users.touchMcpToken(found.token_id, now());
         req.mcp = { user: found, tokenId: found.token_id };

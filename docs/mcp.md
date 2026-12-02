@@ -6,7 +6,7 @@ Stashly can act as a [Model Context Protocol](https://modelcontextprotocol.io) s
 
 Three things decide what an assistant can do, and all three are checked by the server:
 
-1. **A token that belongs to a person.** Every signed-in user makes their own tokens under **User settings > MCP**. The assistant acts as that person: it sees what they see (stashes they own or were shared, private ones included) and nothing more.
+1. **A token that belongs to a person.** Every signed-in user makes their own tokens under **User settings > MCP** (or signs an app in, see below). The assistant acts as that person: it sees what they see (stashes they own or were shared, private ones included) and nothing more.
 2. **A switch on each stash.** A stash is **off for assistants until its owner turns it on**: open the stash, **Stash settings > Access > AI assistants** and tick *Let AI assistants use this stash*. A stash that is off is answered exactly like one that does not exist.
 3. **What to keep from them.** Under that switch, *Keep secret and burn-after-reading notes from them* is on by default: those notes are not listed and cannot be read, updated or counted. Untick it and they are listed (without their text), and a secret note can be read; a burn-after-reading note is never opened, because reading would destroy it.
 
@@ -19,6 +19,18 @@ A stash an assistant creates is its person's own and is switched on for assistan
 1. Sign in as the admin and open **Admin > Server settings > MCP**. Tick **Enable the MCP server** and **Save changes** (or start the server with `MCP_ENABLED=true`).
 2. **Restart Stashly.** The endpoint only starts with the server. It needs `ADMIN_PASSWORD`, because accounts need the admin area.
 3. Each person who wants to connect an assistant opens **User settings > MCP**, types a **name** for the token (say *Claude Code on my laptop*, so you know where it is used) and presses **Make a token**. The token is shown once, with ready-made commands for each client. Afterwards the list shows each token's name, its **last four characters** (to match it to the one in a client's settings), when it was made and when it was last used. **Revoke** ends one at once. Up to 10 tokens per person. The admin sees every token under **User settings > MCP** and can revoke any.
+
+## Connect ChatGPT, Claude on the web and other apps that sign in (OAuth)
+
+Some assistants cannot be given a token to paste. They run in the vendor's cloud and ask the server to let you sign in instead. Stashly supports that sign-in (OAuth 2.1 with PKCE, the way the MCP specification describes), so you add Stashly to them as a custom connector with only its address:
+
+1. The server has to be reachable from the internet over **HTTPS**, because the vendor's servers call it (an address on your own computer or LAN does not work for these). Set **Address of this server** (`PUBLIC_URL`) to that address, for example `https://stash.example.com`, so the sign-in describes itself correctly. Behind a reverse proxy, pass `/mcp`, `/oauth/` and `/.well-known/` through.
+2. In the assistant, add a custom connector (ChatGPT: *Settings > Connectors*, with developer mode on; Claude: *Settings > Connectors > Add custom connector*) and give it `https://<your stashly>/mcp`. Choose OAuth if it asks, and leave any client ID and secret empty: the app registers itself.
+3. The app sends you to a Stashly page. Sign in if you are not, read what it asks for, and press **Allow**. It is then connected as you.
+
+What the app gets is an access token like the ones you make by hand: it acts as you, reaches only the stashes switched on for assistants, and shows in **User settings > MCP** as a *signed in app* with the app's name. **Revoke** signs it out at once. Its access token lasts an hour, and a refresh token the app keeps (used once, valid 90 days if not used) gets it a new one without asking you again; an app that is not used for 90 days has to be approved again. Approving the same app again replaces its earlier sign-in. The tokens count towards your 10.
+
+The endpoints, for anyone writing a client: `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `POST /oauth/register` (dynamic client registration; public clients only, redirect addresses are https, plain http on this computer, or the app's own scheme), `/oauth/authorize` (a page), and `POST /oauth/token` (`authorization_code` with `code_verifier`, and `refresh_token`). Only `S256` PKCE is accepted.
 
 ## Connect a client
 

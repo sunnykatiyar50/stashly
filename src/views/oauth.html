@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Connect an app · Stashly</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/icons/icon-180.png">
+    <meta name="theme-color" content="#2563eb">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/theme.js"></script>
+</head>
+<body class="app oauth-page">
+    <main class="content">
+        <section id="stateLoading" class="view">
+            <div class="state-card card"><p>Loading...</p></div>
+        </section>
+
+        <section id="stateError" class="view hidden">
+            <div class="state-card card">
+                <h2>Cannot connect this app</h2>
+                <p id="errorText"></p>
+                <a class="button-link" href="/">Back to Stashly</a>
+            </div>
+        </section>
+
+        <section id="stateLogin" class="view hidden">
+            <form id="loginForm" class="state-card card" novalidate>
+                <h2>Sign in to Stashly</h2>
+                <p><strong class="oauth-app"></strong> wants to use your account. Sign in to go on.</p>
+                <div class="field">
+                    <label for="loginUsername">Username</label>
+                    <input type="text" id="loginUsername" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="40" />
+                </div>
+                <div class="field">
+                    <label for="loginPassword">Password</label>
+                    <input type="password" id="loginPassword" autocomplete="current-password" maxlength="200" />
+                </div>
+                <small class="field-error" id="loginError" role="alert"></small>
+                <button type="submit" class="primary" id="loginButton">Sign in</button>
+            </form>
+        </section>
+
+        <section id="stateConsent" class="view hidden">
+            <div class="state-card card">
+                <h2>Let <span class="oauth-app"></span> use Stashly?</h2>
+                <p class="muted">You are signed in as <strong id="consentUser"></strong>.</p>
+                <p>It will be able to read, add and change notes, as you, in the stashes that have &ldquo;Let AI assistants use this stash&rdquo; switched on. Secret and burn-after-reading notes stay hidden from it.</p>
+                <p class="muted">After you decide, you are sent back to <strong id="consentHost"></strong>. You can cut its access any time under User settings &gt; MCP.</p>
+                <small class="field-error" id="consentError" role="alert"></small>
+                <button type="button" class="primary" id="allowButton">Allow</button>
+                <button type="button" class="ghost" id="denyButton">Cancel</button>
+            </div>
+        </section>
+    </main>
+    <script src="/oauth.js"></script>
+    <div id="pageReady" hidden></div>
+</body>
+</html>

@@ -6,6 +6,7 @@ const AdminController = require('./controllers/adminController');
 const createStashRoutes = require('./routes/stashRoutes');
 const { createClipRoutes } = require('./routes/clipRoutes');
 const { createMcpRoutes } = require('./routes/mcpRoutes');
+const { createOAuthRoutes } = require('./routes/oauthRoutes');
 const createAdminRoutes = require('./routes/adminRoutes');
 const createUserRoutes = require('./routes/userRoutes');
 const UserController = require('./controllers/userController');
@@ -172,7 +173,11 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
     // The MCP endpoint exists only when it was switched on (Admin > Server settings > MCP) as the server started, so turning it on or
     // off takes effect after a restart. Off, /mcp is simply not there.
     config.mcpRunning = Boolean(config.mcpEnabled);
-    if (config.mcpRunning) app.use('/mcp', createMcpRoutes({ model, users, userAuth, config, audit, now }));
+    if (config.mcpRunning) {
+        app.use('/mcp', createMcpRoutes({ model, users, userAuth, config, audit, now }));
+        // Signing an app in with OAuth, for the assistants that cannot be given a token to paste (ChatGPT, Claude on the web)
+        app.use(createOAuthRoutes({ users, userAuth, config, audit, now }));
+    }
     app.use('/api/admin', createAdminRoutes({ controller: adminController, users: userController, adminAuth, config }));
     app.use('/api', createUserRoutes({ controller: userController, config }));
     app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
@@ -229,6 +234,8 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
     app.get(['/', '/index.html', '/account'], page.send('account.html'));
     // Your own details and settings
     app.get('/settings', page.send('settings.html'));
+    // Where an app sends people to approve it (OAuth); only there while MCP runs
+    if (config.mcpRunning) app.get('/oauth/authorize', page.send('oauth.html'));
     // The server's own settings: the same page, with the admin tabs (the script tells the two apart by the address)
     app.get('/admin/settings', page.send('settings.html'));
     // The page's scripts, styles and icons: compressed, and revalidated instead of re-downloaded on every click
