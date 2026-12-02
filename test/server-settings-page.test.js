@@ -34,7 +34,7 @@ test('the personal page has My account and MCP tabs, and the server page has the
 });
 
 test('the two "who can create stashes" settings sit together, and each setting shows a short line with the full text as a tooltip', () => {
-    const keys = [...read('src/utils/settings.js').matchAll(/^    (\w+): \{\n        group: 'Stash rules'/gm)].map(m => m[1]);
+    const keys = [...read('src/utils/settings.js').matchAll(/^    (\w+): \{\r?\n        group: 'Stash rules'/gm)].map(m => m[1]);
     assert.equal(keys.indexOf('requireAdminToCreate') - keys.indexOf('requireLoginToCreate'), 1, 'signed-in first, then admin, side by side');
     const script = read('src/views/settings.js');
     assert.ok(script.includes('function shortHelp('));
