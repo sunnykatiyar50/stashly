@@ -752,6 +752,21 @@
         }).catch(function () { /* the section stays as it was */ });
     }
 
+    // New stashes start switched on for AI assistants
+    function loadMcpDefault() {
+        api('/api/me/mcp-default').then(function (res) {
+            if (res.ok) $('mcpDefaultToggle').checked = Boolean(res.body.enabled);
+        }).catch(function () { /* the box stays as it was */ });
+    }
+    $('mcpDefaultToggle').addEventListener('change', function () {
+        var box = $('mcpDefaultToggle');
+        var wanted = box.checked;
+        api('/api/me/mcp-default', { method: 'PUT', body: { enabled: wanted } }).then(function (res) {
+            if (res.ok) toast(wanted ? 'New stashes you make can be used by AI assistants' : 'New stashes you make are off for AI assistants');
+            else { box.checked = !wanted; toast((res.body && res.body.error) || 'Could not change that.', true); }
+        }, function () { box.checked = !wanted; toast('Could not reach the server.', true); });
+    });
+
     $('mcpClient').addEventListener('change', paintSnippet);
     $('mcpCopy').addEventListener('click', function () {
         var button = $('mcpCopy');
@@ -800,6 +815,7 @@
         show('settings');
         renderSettings();
         loadTokens();
+        loadMcpDefault();
         return null;
     }).catch(function () { toast('Could not reach the server.', true); });
 })();

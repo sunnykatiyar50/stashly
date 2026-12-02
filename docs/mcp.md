@@ -12,7 +12,7 @@ Three things decide what an assistant can do, and all three are checked by the s
 
 A stash an assistant creates is its person's own and is switched on for assistants, with secret and burn notes kept from them.
 
-**Switching stashes on.** In a stash's Options, as above, or from **My stashes**: the menu of a stash you own has *Let AI assistants use this* (or *Stop AI assistants using this*), and a stash that assistants may use wears an **AI** tag. To switch on every stash you make from now on, tick **Let AI assistants use the stashes I make from now on** at the top of My stashes (shown when the server runs MCP). New stashes then start switched on with secret and burn-after-reading notes kept from assistants; older stashes keep their own choice, and you can change any stash afterwards.
+**Switching stashes on.** In a stash's Options, as above, or from **My stashes**: the menu of a stash you own has *Let AI assistants use this* (or *Stop AI assistants using this*), and a stash that assistants may use wears an **AI** tag. To switch on every stash you make from now on, tick **Let AI assistants use the stashes I make from now on** in **Settings > MCP** (shown when the server runs MCP). New stashes then start switched on with secret and burn-after-reading notes kept from assistants; older stashes keep their own choice, and you can change any stash afterwards.
 
 ## Turn it on
 
