@@ -85,10 +85,15 @@ function createMcpRoutes({ model, users, userAuth, config, audit, now = () => ne
             if (!stash) return { allowed: true, hideSensitive: true };
             return { allowed: Boolean(stash.mcp_access), hideSensitive: Boolean(stash.mcp_hide_sensitive) };
         };
-        // A stash an assistant makes is its user's own: switched on for assistants, with the secret and burn notes kept from them
-        scoped.created = async name => {
+        // A stash an assistant makes is its user's own: switched on for assistants, with the secret and burn notes kept from them, and
+        // private (only its owner opens it) unless the assistant was told to make it open (a link or a password)
+        scoped.created = async (name, { open } = {}) => {
             const stash = model.findBySlug(name);
-            if (stash) model.setMcp(stash.id, { access: true, hideSensitive: true });
+            if (!stash) return { private: false };
+            model.setMcp(stash.id, { access: true, hideSensitive: true });
+            if (open || !stash.owner_id) return { private: false };
+            model.setPrivate(stash.id, true);
+            return { private: true };
         };
         const mcp = createServer({
             api: scoped,

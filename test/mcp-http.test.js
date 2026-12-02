@@ -517,3 +517,36 @@ test('update_note can edit the text of a note, keeps its title, and refuses a st
     assert.match(hidden.content[0].text, /has no note/);
     assert.equal(ctx.model.db.prepare('SELECT text FROM items WHERE id = ?').get(secret.id).text, 'keep out');
 });
+
+test('a stash an assistant makes is private to the token\'s owner unless the user asked for it to be open', async () => {
+    const ctx = await setup();
+    const sam = await ctx.signedIn('sam');
+    const token = await ctx.makeToken(sam);
+    const nameOf = made => /Created stash "([^"]+)"/.exec(made)[1];
+
+    // The default: private, switched on for assistants, and nobody else can open it, with the link or not
+    const made = await ctx.text(token, 'create_stash', { topic: 'Q3 launch plan' });
+    assert.match(made, /It is private: only the owner of this token/);
+    const name = nameOf(made);
+    const stash = ctx.model.findBySlug(name);
+    assert.deepEqual([stash.is_private, stash.password_hash, stash.mcp_access, stash.mcp_hide_sensitive], [1, null, 1, 1]);
+    assert.equal((await request(ctx.app).get(`/api/stashes/${name}`)).status, 404, 'a stranger finds nothing');
+    assert.equal((await sam.get(`/api/stashes/${name}`)).status, 200, 'its owner opens it');
+    // The assistant can still use it (it acts as the owner)
+    assert.ok(!(await ctx.call(token, 'add_note', { stash: name, text: 'private note' })).isError);
+    assert.match(await ctx.text(token, 'list_notes', { stash: name }), /private note/);
+
+    // A stash made by add_note's create_if_missing is private too
+    const auto = nameOf(await ctx.text(token, 'add_note', { stash: 'brand-new-topic-stash', text: 'x', create_if_missing: true }));
+    assert.equal(ctx.model.findBySlug(auto).is_private, 1);
+
+    // Only when asked: visibility "link" makes it open to anyone with the link, and a password makes it locked, not private
+    const open = await ctx.text(token, 'create_stash', { topic: 'Public notes', visibility: 'link' });
+    assert.match(open, /Anyone with this link/);
+    const openStash = ctx.model.findBySlug(nameOf(open));
+    assert.deepEqual([openStash.is_private, openStash.mcp_access], [0, 1]);
+    const locked = await ctx.text(token, 'create_stash', { topic: 'Shared plans', password: 'correct horse battery' });
+    const lockedStash = ctx.model.findBySlug(nameOf(locked));
+    assert.equal(lockedStash.is_private, 0);
+    assert.ok(lockedStash.password_hash);
+});

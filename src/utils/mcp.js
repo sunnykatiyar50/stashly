@@ -78,8 +78,10 @@ class StashlyApi {
     // is "allowed": the call that follows says so. Overridden by the HTTP endpoint, which knows the stash's settings.
     async policy() { return { allowed: true, hideSensitive: false }; }
 
-    // Told when a stash was made through the tools (the HTTP endpoint switches MCP on for it: its maker is the one using it)
-    async created() {}
+    // Told when a stash was made through the tools (the HTTP endpoint switches MCP on for it, and makes it private unless the
+    // caller asked for it to be open: its maker is the one using it). Answers { private: true } when it made the stash private,
+    // which only a signed-in maker can have (a stash made with no account has no owner to keep it for).
+    async created() { return { private: false }; }
 
     // The link people open. publicBase is set when the server is reached through another address than the one the tools call
     // (the HTTP endpoint calls back on its own local address, which no one else could use).
@@ -134,12 +136,15 @@ class StashlyApi {
         fail(why);
     }
 
-    async create(body) {
+    // visibility 'link' asks for a stash that is not private; anything else (the default) makes it private where that can be done.
+    // A password is a choice to share it with whoever knows it, so a stash with one is not made private either.
+    async create({ visibility, ...body }) {
         const res = await this.raw('POST', '/api/stashes', { json: body });
         const made = await this.answer(res, body.slug);
         if (body.password) this.passwords.set(made.slug || body.slug, body.password);
-        await this.created(made.slug || body.slug);
-        return made;
+        const open = visibility === 'link' || Boolean(body.password);
+        const how = await this.created(made.slug || body.slug, { open });
+        return { ...made, private: Boolean(how && how.private) };
     }
 }
 
@@ -148,12 +153,13 @@ class StashlyApi {
 const TOOLS = [
     {
         name: 'create_stash',
-        description: 'Create a new stash (a shared space for notes and files) for a topic, and get its name and link. Use one stash per topic or project, then add notes to it with add_note. Without a password the stash is open to anyone with its link, so the name gets a random tail to keep it unguessable.',
+        description: 'Create a new stash (a shared space for notes and files) for a topic, and get its name and link. Use one stash per topic or project, then add notes to it with add_note. The stash is private by default: only the owner of the access token can open it. Only if the user explicitly asks for a stash others can open, pass visibility "link" (anyone with the link) or a password (anyone who knows it); a stash with neither gets a random tail on its name, so the name cannot be guessed.',
         inputSchema: {
             type: 'object',
             properties: {
                 topic: { type: 'string', description: 'What the stash is for, e.g. "Q3 launch plan". It becomes the start of the stash name.' },
-                password: { type: 'string', description: 'Optional. Protects the stash; people need it to open the link.' },
+                visibility: { type: 'string', enum: ['private', 'link'], description: 'Default "private": only the owner of the token can open the stash. Use "link" ONLY when the user explicitly asked for a stash that anyone with the link can open.' },
+                password: { type: 'string', description: 'Optional, and only when the user wants others to open the stash: they need it to open the link. It makes the stash public-but-locked instead of private.' },
                 ttl: { type: 'string', description: 'Optional. How long the stash lives, e.g. "1h", "1d", "7d", "30d", "1y" (the server decides which values it accepts; default is the server\'s).' },
             },
             required: ['topic'],
@@ -162,12 +168,13 @@ const TOOLS = [
             if (typeof args.topic !== 'string' || !args.topic.trim()) fail('Give a topic for the stash.');
             const password = args.password || undefined;
             const slug = stashNameFor(args.topic, Boolean(password));
-            const made = await api.create({ slug, password, ttl: args.ttl || undefined });
+            const made = await api.create({ slug, password, ttl: args.ttl || undefined, visibility: args.visibility });
             const name = made.slug || slug;
             return [
                 `Created stash "${name}".`,
                 `Link: ${api.link(name)}`,
-                password ? 'It is password protected; give the password to anyone who should open it.' : 'Anyone with this link can read and add to it.',
+                made.private ? 'It is private: only the owner of this token, signed in, can open it. They can open it up in Stash settings > Access.'
+                    : password ? 'It is password protected; give the password to anyone who should open it.' : 'Anyone with this link can read and add to it.',
                 'Use the name above as `stash` in add_note and list_notes.',
             ].join('\n');
         },
@@ -183,7 +190,7 @@ const TOOLS = [
                 title: { type: 'string', description: 'Optional short title (150 characters at most). Without one, the first words of the note are used.' },
                 tags: { type: 'array', items: { type: 'string' }, description: 'Optional tags to organise the note: up to 8 short words (letters, numbers, - and _).' },
                 password: { type: 'string', description: 'Only for a password-protected stash.' },
-                create_if_missing: { type: 'boolean', description: 'Create the stash (named like the `stash` value, open without a password) when there is none. Default false.' },
+                create_if_missing: { type: 'boolean', description: 'Create the stash (named like the `stash` value, private to the token owner) when there is none. Default false.' },
             },
             required: ['stash', 'text'],
         },
