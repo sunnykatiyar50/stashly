@@ -17,6 +17,7 @@ Everything else is optional:
 - **Share one clip**: press **Share** on a note or file for a link that opens only that clip, no sign-in and nothing else from the stash. It expires (7 days by default) and can be cancelled.
 - **Let it expire**: a stash and everything in it is deleted after 1 hour to 1 year (new stashes made while signed in start on 30 days). **Extend** restarts the timer.
 - **Keep it tidy**: pin items, drag to reorder, search, filter by date, or keep only the last N items so a stash works like a rolling clipboard.
+- **Import and export**: bring clips in from an Android Clipper backup (or a simple file format) under **Options > Import / Export**, turning each folder into a tag or into its own new stash, and export a stash as a Clipper backup or a zip.
 - **Handle sensitive notes**: **Burn after reading** shows a note once and deletes it; **Secret** hides it as dots; a note can delete itself after 5 minutes to a day.
 - **Undo a delete** for a couple of minutes, and **edit** notes in place.
 - **Install it on your phone** (HTTPS needed) and use your phone's share sheet to send text, links, photos or any files straight to one stash or several at once (reinstall the app once if you installed it before files were supported: the share sheet only lists an app for files when the installed copy knows it takes them; iPhones and iPads do not offer web apps in the share sheet at all).
@@ -54,7 +55,7 @@ stashly export NAME --out all.zip          # the whole stash as a zip
 
 ## For AI assistants (MCP)
 
-Stashly can be a Model Context Protocol server, so Claude Code and other assistants can create a stash for a topic, push notes into it (with tags) and read them back. Switch it on in **Admin > Settings > MCP** (then restart); each user makes their own named access tokens under **My account > AI assistants**, and each stash has its own switch (**Options > Access**, or the menu in My stashes) that is off until its owner turns it on (or they choose "let AI assistants use the stashes I make from now on"). Connect a client (Claude Code, Codex, opencode, VS Code, Antigravity, ...) to `https://<your stashly>/mcp`, or run `bin/stashly-mcp.js` from the client instead. It can add, read, edit and tag notes, and never deletes anything. Setup and the tools are in [docs/mcp.md](docs/mcp.md).
+Stashly can be a Model Context Protocol server, so Claude Code and other assistants can create a stash for a topic, push notes into it (with tags) and read them back. Switch it on in **Admin > Settings > MCP** (then restart); each user makes their own named access tokens under **My account > AI assistants**, and each stash has its own switch (**Options > Access**, or the menu in My stashes) that is off until its owner turns it on (or they choose "let AI assistants use the stashes I make from now on"). Connect a client (Claude Code, Codex, opencode, VS Code, Cursor, Gemini CLI, Windsurf, Zed, Cline, Antigravity, ...) to `https://<your stashly>/mcp`, or run `bin/stashly-mcp.js` from the client instead. It can add, read, edit and tag notes, and never deletes anything. Setup and the tools are in [docs/mcp.md](docs/mcp.md).
 
 ## Browser extension
 
