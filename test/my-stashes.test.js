@@ -22,7 +22,7 @@ test('the page has four lists by what you can do, with counts, and the empty mes
 
 test('stashes are listed by what you can do; the name opens the stash, and Settings, Pin and Unfollow are in its "..." menu', async () => {
     const js = await page(makeApp({ adminPassword: 'admin-pass-123' }), '/account.js');
-    assert.match(js, /fillGroup\('owned', stashes\.filter\(function \(stash\) \{ return stash\.owned; \}\)\)/);
+    assert.match(js, /fillGroup\('owned', sortStashes\(stashes\.filter\(function \(stash\) \{ return stash\.owned; \}\)\)\)/);
     assert.match(js, /fillGroup\('edit', [^\n]*stash\.role === 'full'/);
     assert.match(js, /fillGroup\('view', [^\n]*stash\.role === 'view'/);
     assert.match(js, /fillGroup\('locked', [^\n]*stash\.needsPassword/);

@@ -128,6 +128,11 @@
                 <div class="header-actions">
                     <!-- Each button has an icon and a word. On a phone only the icons show, so they fit on one row;
                          aria-label keeps the word for screen readers there. -->
+                    <!-- Opens and closes the new-clip form below (stash-items.js). Closed to begin with, so the list gets the room; on a phone it is the first entry of the three-dot menu (stash-more.js). Only with full access. -->
+                    <button type="button" id="composeToggle" class="primary small icon-label hidden" title="Add a clip" aria-label="Add a clip" aria-expanded="false" aria-controls="composer">
+                        <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <span class="btn-label">Add clip</span>
+                    </button>
                     <button type="button" id="qrButton" class="ghost small icon-label" title="Show a QR code to open this stash on a phone" aria-label="QR code">
                         <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><line x1="14" y1="14" x2="14" y2="14.01"/><line x1="18" y1="14" x2="21" y2="14"/><line x1="14" y1="18" x2="14" y2="21"/><line x1="18" y1="18" x2="21" y2="18"/><line x1="21" y1="21" x2="21" y2="21.01"/></svg>
                         <span class="btn-label">QR code</span>
@@ -184,8 +189,9 @@
                 </span>
             </div>
 
-            <!-- New clip: always here, one small row. The expand button adds a title and a bigger box. -->
-            <form id="composer" class="card composer-bar" novalidate>
+            <!-- New clip: one small row, kept out of the way until the Add clip button in the header opens it (stash-items.js), so the list
+                 gets the room. The expand button adds a title and a bigger box. -->
+            <form id="composer" class="card composer-bar collapsed" novalidate>
                 <div class="composer-row">
                     <div class="composer-fields">
                         <input type="text" id="titleInput" class="composer-title" maxlength="150" autocomplete="off"
@@ -209,8 +215,8 @@
                     <div class="note-options">
                         <label class="opt" title="The text stays hidden until someone clicks Reveal. Then it is deleted for everyone."><input type="checkbox" id="burnInput" /> Burn after reading</label>
                         <label class="opt" title="Shown as dots in the list and the open clip until you click Show. Copy still works."><input type="checkbox" id="secretInput" /> Secret (mask the text)</label>
-                        <label class="opt">Delete this note after
-                            <select id="itemTtlSelect"><option value="">the stash expires</option></select>
+                        <label class="opt" title="Remove just this note after a while. Off: it stays until the stash itself is deleted.">Auto-delete
+                            <select id="itemTtlSelect" aria-label="Auto-delete this note after"><option value="">Off</option></select>
                         </label>
                     </div>
                     <div id="dropZone" class="dropzone" role="button" tabindex="0" aria-label="Add files">
@@ -536,6 +542,11 @@
                 <strong>The list</strong>
                 <label class="opt"><input type="checkbox" id="contentLinesInput" /> Show note lines under each title</label>
                 <span class="muted" data-more="Two lines of each note under its title. Turn it off for a shorter list, or on a screen others can see.">Remembered on this device only.</span>
+            </div>
+            <div class="share-row" data-option="startpage">
+                <strong>Start page</strong>
+                <label class="opt"><input type="checkbox" id="defaultStashInput" /> Open this stash when I start Stashly on this device</label>
+                <span class="muted" id="defaultStashHint" data-more="Opens when you launch the installed app, or open Stashly in a new tab. Home in the menu still goes to My stashes. Only this browser is affected: other devices keep their own choice.">Remembered on this device only.</span>
             </div>
             <div class="share-row" data-option="tab">
                 <strong>Clipboard</strong>

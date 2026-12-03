@@ -121,25 +121,40 @@
 
     // items: [{ label, onClick, danger, ariaLabel }], or a function returning that list. A null entry draws a divider. Choosing an item closes the menu and gives
     // the focus back to the button (a dialog the item opens takes it from there).
-    function menuButton(items, label) {
+    // An item with `checked` set is a choice among several (the current one is ticked). options.icon
+    // (a list of SVG path strings, drawn as shapes: an icon button in place of the three dots); options.className is added to the button.
+    function menuButton(items, label, options) {
+        options = options || {};
         var button = document.createElement('button');
         button.type = 'button';
-        button.className = 'ghost small menu-button';
+        button.className = (options.icon ? 'ghost icon-only' : 'ghost small menu-button') + (options.className ? ' ' + options.className : '');
         button.setAttribute('aria-haspopup', 'menu');
         button.setAttribute('aria-expanded', 'false');
         button.setAttribute('aria-label', label);
         button.title = label;
-        // Three dots, drawn as shapes (no text, no markup built from data)
-        var dots = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        dots.setAttribute('viewBox', '0 0 24 24');
-        [5, 12, 19].forEach(function (cy) {
-            var dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-            dot.setAttribute('cx', '12');
-            dot.setAttribute('cy', String(cy));
-            dot.setAttribute('r', '1.8');
-            dots.appendChild(dot);
-        });
-        button.appendChild(dots);
+        if (options.icon) {
+            var picture = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            picture.setAttribute('viewBox', '0 0 24 24');
+            picture.setAttribute('aria-hidden', 'true');
+            options.icon.forEach(function (d) {
+                var line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                line.setAttribute('d', d);
+                picture.appendChild(line);
+            });
+            button.appendChild(picture);
+        } else {
+            // Three dots, drawn as shapes (no text, no markup built from data)
+            var dots = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            dots.setAttribute('viewBox', '0 0 24 24');
+            [5, 12, 19].forEach(function (cy) {
+                var dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                dot.setAttribute('cx', '12');
+                dot.setAttribute('cy', String(cy));
+                dot.setAttribute('r', '1.8');
+                dots.appendChild(dot);
+            });
+            button.appendChild(dots);
+        }
 
         button.addEventListener('click', function (event) {
             event.stopPropagation();
@@ -159,8 +174,11 @@
                 }
                 var entry = document.createElement('button');
                 entry.type = 'button';
+                var choice = item.checked !== undefined;
                 entry.setAttribute('role', 'menuitem');
-                entry.className = 'row-menu-item' + (item.danger ? ' danger' : '');
+                if (choice) entry.setAttribute('role', 'menuitemradio');
+                if (choice) entry.setAttribute('aria-checked', String(Boolean(item.checked)));
+                entry.className = 'row-menu-item' + (item.danger ? ' danger' : '') + (choice ? ' choice' : '');
                 entry.textContent = item.label;
                 if (item.ariaLabel) entry.setAttribute('aria-label', item.ariaLabel);
                 entry.addEventListener('click', function () { closeMenu(true); item.onClick(); });

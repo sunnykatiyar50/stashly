@@ -91,7 +91,9 @@
 
         // A handle to drag the clip to another place (only with full access; pinned and unpinned clips each keep
         // to their own group)
-        if (role() === 'full') {
+        // (not while the list is sorted by name, date or tag: the place a clip has there is not a place to change)
+        var movable = state.sort.by === 'manual';
+        if (role() === 'full' && (movable || state.selecting)) {
             el.classList.add('has-grip');
             if (state.selecting) {
                 // Select mode: a tick box takes the place of the drag handle, and the whole row ticks it
@@ -219,7 +221,7 @@
                 if (state.selecting) P.togglePick(item.id, event.shiftKey); else openItem(item.id);
             }
             // Alt+Up / Alt+Down moves the clip one place, for those not using a mouse
-            if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && role() === 'full') {
+            if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && role() === 'full' && state.sort.by === 'manual') {
                 event.preventDefault();
                 moveByKey(el, event.key === 'ArrowUp' ? -1 : 1);
             }
@@ -461,13 +463,9 @@
         markSelected();
     }
 
-    // The same order as the server: pinned first, then by place (higher on top)
+    // The same order as the server: pinned first, then the chosen sort, or by place (higher on top) (see compare in stash-live.js)
     function sortItems() {
-        state.items.sort(function (a, b) {
-            if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-            if (a.order !== b.order) return b.order - a.order;
-            return b.id - a.id;
-        });
+        state.items.sort(function (a, b) { return P.compare(a, b); });
     }
 
     // On a phone, Options and Close move up into the top bar (beside the menu button), so the row under the

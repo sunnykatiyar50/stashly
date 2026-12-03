@@ -55,6 +55,20 @@ function parseOffset(value) {
     return { value: n };
 }
 
+// The optional `sort` of a listing (name, added, modified or tags) and `dir` (asc or desc): { value } is undefined for the
+// saved place order, or an error. The direction is optional (each sort has its usual one).
+const SORT_NAMES = ['name', 'added', 'modified', 'tags'];
+function parseSort(sort, dir) {
+    const empty = value => value === undefined || value === null || value === '';
+    if (empty(sort)) {
+        // The saved order has no direction to choose
+        return empty(dir) ? { value: undefined } : { error: 'dir only goes with sort.', field: 'dir' };
+    }
+    if (typeof sort !== 'string' || !SORT_NAMES.includes(sort)) return { error: `sort must be one of: ${SORT_NAMES.join(', ')}.`, field: 'sort' };
+    if (!empty(dir) && dir !== 'asc' && dir !== 'desc') return { error: 'dir must be asc or desc.', field: 'dir' };
+    return { value: { by: sort, dir: empty(dir) ? undefined : dir } };
+}
+
 const RESERVED_MESSAGE = 'That name belonged to a stash that was deleted, expired or renamed recently, so it is reserved for now. Pick another.';
 
 const MAX_DISPLAY_NAME = 60;
@@ -737,6 +751,9 @@ class StashController {
         const offset = parseOffset(input.offset);
         if (offset.error) return { status: 400, body: { error: offset.error, field: 'offset' } };
         const skip = offset.value || 0;
+        // Optional: another order than the saved one (pinned clips still come first)
+        const sort = parseSort(input.sort, input.dir);
+        if (sort.error) return { status: 400, body: { error: sort.error, field: sort.field } };
         // Optional, with a preview: the first item of the first page comes in full. The page opens that one straight
         // away, so a long note does not cost a second request.
         const fullFirst = preview && skip === 0 && (input.fullFirst === true || input.fullFirst === '1' || input.fullFirst === 'true');
@@ -744,7 +761,7 @@ class StashController {
         // A drop-box visitor can add but not read: they get the stash's shape and no items or counts
         const dropOnly = req.role === 'drop';
         const filters = { search, tags, from: range.from, to: range.to, now: this.now() };
-        const rows = dropOnly ? [] : this.model.listItems(stash.id, { ...filters, limit: limit.value, offset: skip });
+        const rows = dropOnly ? [] : this.model.listItems(stash.id, { ...filters, limit: limit.value, offset: skip, sort: sort.value });
         // The whole list is only counted when the rows above are not already all of it (a full page, or a page that
         // starts past the first item)
         const counted = !dropOnly && (skip > 0 || (limit.value && rows.length === limit.value));

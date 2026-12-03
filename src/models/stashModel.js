@@ -6,6 +6,27 @@ const { tagsOf, serializeTags } = require('../utils/tags');
 
 const escapeLike = value => value.replace(/[\\%_]/g, c => `\\${c}`);
 
+// The sort orders a listing can ask for. Each is an SQL expression (written here, never taken from the request) and the
+// direction it takes when none is given. A clip with no tag sorts after the tagged ones in either direction.
+// The name is what the list shows: the title, else the file name, else the first line of the note. A secret or
+// burn-after-reading note shows only its title, so that is all it is sorted by.
+const SORT_KEYS = {
+    name: { dir: 'asc', expr: "LOWER(CASE WHEN secret = 1 OR burn = 1 THEN COALESCE(title, '') ELSE COALESCE(NULLIF(title, ''), file_name, SUBSTR(COALESCE(text, ''), 1, INSTR(COALESCE(text, '') || CHAR(10), CHAR(10)) - 1)) END)" },
+    added: { dir: 'desc', expr: 'created_at' },
+    modified: { dir: 'desc', expr: 'COALESCE(edited_at, created_at)' },
+    // A clip with several tags goes by its first one in the alphabet
+    tags: { dir: 'asc', expr: '(SELECT MIN(LOWER(j.value)) FROM json_each(items.tags) AS j)', nullsLast: true },
+};
+
+// The ORDER BY terms (without pinned) for a sort request; the saved place order when there is none
+function orderClause(sort) {
+    const key = sort && Object.prototype.hasOwnProperty.call(SORT_KEYS, sort.by) ? SORT_KEYS[sort.by] : null;
+    if (!key) return 'sort_order DESC, id DESC';
+    const dir = (sort.dir || key.dir) === 'asc' ? 'ASC' : 'DESC';
+    const nulls = key.nullsLast ? `(${key.expr} IS NULL) ASC, ` : '';
+    return `${nulls}${key.expr} ${dir}, sort_order DESC, id DESC`;
+}
+
 class StashModel {
     // files: the FileStore holding uploaded files' bytes (the database only keeps each file's row in `items`)
     constructor(db, files = null) {
@@ -455,13 +476,16 @@ class StashModel {
     // Items past their own expiry are left out, and the text of a burn-after-reading note is never searched.
     // limit (optional) returns only the first that many; offset (optional) skips that many first, to read a long list
     // in pages. Without a limit, an offset returns everything after it.
-    listItems(stashId, { limit, offset, ...filters } = {}) {
+    // sort (optional) is { by: 'name' | 'added' | 'modified' | 'tags', dir: 'asc' | 'desc' }; without it the list is in the
+    // saved place order (the one dragging changes). Pinned clips stay on top whichever order is asked for, and the id
+    // breaks ties so a page boundary never repeats or skips a clip.
+    listItems(stashId, { limit, offset, sort, ...filters } = {}) {
         const { where, params } = this.itemFilter(stashId, filters);
         const skip = offset || 0;
         const paging = limit ? ' LIMIT ? OFFSET ?' : skip ? ' LIMIT -1 OFFSET ?' : '';
         const values = limit ? [limit, skip] : skip ? [skip] : [];
         return this.db
-            .prepare(`SELECT * FROM items WHERE ${where} ORDER BY pinned DESC, sort_order DESC, id DESC${paging}`)
+            .prepare(`SELECT * FROM items WHERE ${where} ORDER BY pinned DESC, ${orderClause(sort)}${paging}`)
             .all(...params, ...values);
     }
 

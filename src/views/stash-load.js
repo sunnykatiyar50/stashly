@@ -57,6 +57,8 @@
         $('optionsButton').classList.toggle('hidden', r === 'drop');
         // Picking several clips is for someone who can change them
         $('selectToggle').classList.toggle('hidden', r !== 'full');
+        // The new-clip form is for someone who can change the stash (a drop-box link has its own, always showing)
+        $('composeToggle').classList.toggle('hidden', r !== 'full');
         if (r !== 'full' && P.setSelecting) P.setSelecting(false);
         // An admin chose this password: everyone using the stash sees that, and when. Changing it is only offered to
         // someone who can actually change it; everyone else is told who can.
@@ -160,6 +162,7 @@
         if (f.tags && f.tags.length) query.tag = f.tags;
         if (f.startDate) query.startDate = f.startDate;
         if (f.endDate) query.endDate = f.endDate;
+        if (state.sort.by !== 'manual') { query.sort = state.sort.by; query.dir = state.sort.dir; }
         return query;
     }
 
@@ -176,7 +179,7 @@
             var inline = initialPage;
             initialPage = null;
             // The page's own first page fits only the first load: from the top, no search or dates, the usual size
-            var usable = inline && !out.items.length && !out.dupes && limit === PAGE_SIZE && !f.search && !f.startDate && !f.endDate && !(f.tags && f.tags.length);
+            var usable = inline && !out.items.length && !out.dupes && limit === PAGE_SIZE && !f.search && !f.startDate && !f.endDate && !(f.tags && f.tags.length) && state.sort.by === 'manual';
             var request = usable
                 ? Promise.resolve({ ok: true, status: 200, body: inline })
                 : api(base + '/query', { method: 'POST', body: queryFor(out.items.length + out.dupes, limit) });
@@ -406,6 +409,63 @@
     });
 
     $('refreshButton').addEventListener('click', function () { load(); });
+
+    // The sort button beside Filter and Refresh: the saved order (the one dragging changes), or by name, date added, date
+    // modified or tag, either way round. Kept on this device only (a different order is a way of looking at the stash, not a
+    // change to it), and sent with every listing request, so the server's pages come in that order.
+    var SORT_KEY = 'stashly.clipSort';
+    var SORT_ICON = ['M7 4v16', 'M3 16l4 4 4-4', 'M17 20V4', 'M13 8l4-4 4 4'];
+    var SORT_CHOICES = [
+        ['manual', 'My order'], null,
+        ['name-asc', 'Name, A to Z'], ['name-desc', 'Name, Z to A'], null,
+        ['added-desc', 'Date added, newest first'], ['added-asc', 'Date added, oldest first'], null,
+        ['modified-desc', 'Date modified, newest first'], ['modified-asc', 'Date modified, oldest first'], null,
+        ['tags-asc', 'Tag, A to Z'], ['tags-desc', 'Tag, Z to A'],
+    ];
+
+    function sortFrom(choice) {
+        var known = SORT_CHOICES.some(function (entry) { return entry && entry[0] === choice; });
+        if (!known || choice === 'manual') return { by: 'manual', dir: '' };
+        var parts = choice.split('-');
+        return { by: parts[0], dir: parts[1] };
+    }
+
+    function sortChoice() {
+        return state.sort.by === 'manual' ? 'manual' : state.sort.by + '-' + state.sort.dir;
+    }
+
+    var sortButton = null;
+
+    function paintSortButton() {
+        if (!sortButton) return;
+        var current = SORT_CHOICES.filter(function (entry) { return entry && entry[0] === sortChoice(); })[0];
+        sortButton.classList.toggle('active', state.sort.by !== 'manual');
+        sortButton.title = 'Sort: ' + (current ? current[1] : 'My order');
+    }
+
+    function chooseSort(choice) {
+        state.sort = sortFrom(choice);
+        try {
+            if (state.sort.by === 'manual') localStorage.removeItem(SORT_KEY); else localStorage.setItem(SORT_KEY, sortChoice());
+        } catch (e) { /* storage may be blocked */ }
+        paintSortButton();
+        // The whole list is read again, from its first page, in the new order
+        load();
+    }
+
+    (function startSort() {
+        var saved = null;
+        try { saved = localStorage.getItem(SORT_KEY); } catch (e) { /* storage may be blocked */ }
+        state.sort = sortFrom(saved);
+        if (!P.menuButton) return;
+        sortButton = P.menuButton(function () {
+            return SORT_CHOICES.map(function (entry) {
+                return entry && { label: entry[1], checked: entry[0] === sortChoice(), onClick: function () { chooseSort(entry[0]); } };
+            });
+        }, 'Sort the clips', { icon: SORT_ICON, className: 'sort-button' });
+        $('searchInput').parentNode.insertBefore(sortButton, $('filterToggle'));
+        paintSortButton();
+    })();
 
     // What the other parts use
     P.applyContent = applyContent;
