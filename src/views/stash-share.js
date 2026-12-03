@@ -225,6 +225,8 @@
     // Upload progress shows under the composer, which is always on the page
     function addFiles(files) {
         if (stashContent() === 'notes') { toast('This stash only takes notes, not files.', true); return; }
+        // The new-clip form is where the progress shows
+        if (P.showComposer) P.showComposer();
         // A title typed in the composer goes with a single file (several files keep their own names)
         var titleInput = $('titleInput');
         var title = titleInput.value.trim();

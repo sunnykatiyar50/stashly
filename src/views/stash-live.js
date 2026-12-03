@@ -65,11 +65,52 @@
         return true;
     }
 
+    // What a clip is ordered by when the list is sorted (the sort menu above the list). The server works the same
+    // things out in SQL (models/stashModel.js SORT_KEYS), so a page read from it and a clip placed here agree.
+    function sortKey(item, by) {
+        if (by === 'name') {
+            // A secret or burn-after-reading note shows no text, so it goes by its own title only
+            if ((item.secret || item.burn) && !item.hasTitle) return '';
+            return String(item.title || '').toLowerCase();
+        }
+        if (by === 'added') return item.createdAt || '';
+        if (by === 'modified') return item.editedAt || item.createdAt || '';
+        if (by === 'tags') {
+            var tags = (item.tags || []).map(function (tag) { return String(tag).toLowerCase(); }).sort();
+            return tags.length ? tags[0] : null;
+        }
+        return null;
+    }
+
+    // Negative when `a` is listed before `b`: pinned first, then the chosen sort (or the saved place order), then
+    // by place and newest, so equal clips keep a steady order
+    function compare(a, b) {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        var by = state.sort.by;
+        if (by !== 'manual') {
+            var x = sortKey(a, by);
+            var y = sortKey(b, by);
+            // A clip with no tag comes after the tagged ones, whichever way the list runs
+            if (x === null || y === null) {
+                if (x !== y) return x === null ? 1 : -1;
+            } else if (x !== y) {
+                var forward = x < y ? -1 : 1;
+                return state.sort.dir === 'asc' ? forward : -forward;
+            }
+        }
+        if (a.order !== b.order) return b.order - a.order;
+        return b.id - a.id;
+    }
+
     // The same order the list is sorted in (see sortItems)
     function comesBefore(a, b) {
-        if (a.pinned !== b.pinned) return a.pinned;
-        if (a.order !== b.order) return a.order > b.order;
-        return a.id > b.id;
+        return compare(a, b) < 0;
+    }
+
+    // Whether a change to a clip moves it in a sorted list (a rename, an edit, a new tag)
+    function movesInSort(before, after) {
+        var by = state.sort.by;
+        return by !== 'manual' && sortKey(before, by) !== sortKey(after, by);
     }
 
     // A new clip joins the top of the list. What is open on the right is left alone, so a clip
@@ -122,7 +163,7 @@
         var onlyTags = before.title === item.title && before.pinned === item.pinned && before.editedAt === item.editedAt &&
             before.thumbUrl === item.thumbUrl && before.expiresAt === item.expiresAt && before.burn === item.burn && before.secret === item.secret &&
             JSON.stringify(before.tags || []) !== JSON.stringify(item.tags || []);
-        if (wasPinned !== item.pinned) { sortItems(); renderItems(); } else {
+        if (wasPinned !== item.pinned || movesInSort(before, item)) { sortItems(); renderItems(); } else {
             var el = document.querySelector('.clip[data-id="' + item.id + '"]');
             if (el) el.replaceWith(buildClip(item));
             markSelected();
@@ -304,6 +345,7 @@
     P.localDayStart = localDayStart;
     P.matchesFilters = matchesFilters;
     P.comesBefore = comesBefore;
+    P.compare = compare;
     P.onItemAdded = onItemAdded;
     P.onItemUpdated = onItemUpdated;
     P.connect = connect;

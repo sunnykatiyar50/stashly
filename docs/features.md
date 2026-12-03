@@ -50,7 +50,7 @@ _Expand the new-note box._
 
 - **Burn after reading** keeps the text on the server, out of the list and live updates and out of search, until someone clicks "Reveal and delete"; it is shown once and deleted for everyone.
 - **Secret** masks the text as dots in the page until you click Show (Copy still works; this hides it from a glance, it is not encryption).
-- **Delete this note after** 5 minutes, 1 hour, 8 hours or 1 day removes just that note, and never later than its stash.
+- **Auto-delete** (in the expanded form; Off, or 5 minutes, 1 hour, 8 hours or 1 day) removes just that note after that time, and never later than its stash.
 - From curl use the headers `X-Burn-After-Read: 1`, `X-Secret: 1` and `X-Expires: 5m`; a plain GET of `.../latest` leaves a burn note alone (409); `curl -X POST .../latest` reads it and uses it up.
 
 ### 🔗 Links, Markdown and code
@@ -89,6 +89,10 @@ _Keep the clips you care about easy to find._
 ### ↕️ Clip order
 
 - Drag a clip by the handle on its left to move it (mouse or finger), or press Alt+Up / Alt+Down on a selected clip.
+- **Sort** (the small up-and-down arrows icon in the list's toolbar, beside Filter and Refresh; the current choice is ticked, and the icon is lit when it is not My order): **My order** (the saved order that dragging changes), or by **name**, **date added**, **date modified** (the last edit, else when it was added) or **tag** (the first tag in the alphabet, clips without a tag last), in either direction. Pinned clips always stay on top. It works with search, tags and dates, and a clip that arrives or changes while you watch goes where the order puts it. The choice is kept on this device only, and dragging is off while a sort other than My order is chosen.
+- **My stashes** has the same icon, in the heading row of the first list (usually "Created by You"), for the stash lists: pinned first, then by name, date added (to your list) or last activity (a new item). Kept on this device.
+- **Add a clip** form: it is kept out of the way, so the list gets the whole height (most of all on a phone). The **Add clip** button, first in the stash's header row (the first entry of the three-dot menu on a phone), opens and closes it, and the choice is kept on this device. It opens as one small row; **Expand** adds the title, a bigger note box, the note options and a slim line for dropping or choosing files. Pasting or dropping a file opens it so the upload progress shows. A drop-box link always shows it, and a read-only link has none.
+- **Start page**: **Stash settings > This device > Open this stash when I start Stashly on this device** makes this stash the one the installed app opens when launched, and a new tab on the home page. Home in the menu (and Back) still shows the home page, and `/account` (My stashes) is never redirected. It is kept in this browser only, so each device has its own (or none); it follows a rename and is forgotten when the stash is deleted or expires. It replaces "reopen the last stash" for the installed app while it is set.
 - The order is saved and other open pages follow.
 - New clips still arrive on top, and pinned clips stay above the rest.
 
@@ -353,7 +357,7 @@ Drag the divider between the clip list and the open clip to make the list wider 
 - **General**: the stash's **name**, as a field you change and press Rename on; **Expires** with Extend; **Owner**, to pass it on.
 - **Organize**: **Tags** to rename or delete across the stash, **Move or copy clips**, what the stash can hold, keep the last N.
 - **Access**: sign-in length, change password, sign out other devices (password-protected stashes only).
-- **This device**: the list's note lines, auto-copy and notifications for this tab.
+- **This device**: the list's note lines, the start page for this device, auto-copy and notifications for this tab.
 - **Danger zone**: delete, which only works after you type the stash's name.
 - **Who sees what**: the General, Organize and Danger zone groups are the stash's own settings, so they are shown to its **owner** (and, for a guest's stash that has no owner, to anyone with full access); someone who merely knows an owned stash's password sees Access and This device.
 - The server applies the same rule: renaming, deleting, changing what a stash holds, keep-the-last, tags and moving clips out are refused (`403`) for anyone else.

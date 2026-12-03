@@ -482,6 +482,7 @@
             state.sessionOptions.forEach(function (option) { var el = make('option', null, option.label); el.value = option.key; change.appendChild(el); });
         }
         $('autoCopyInput').checked = state.autoCopy;
+        paintDefaultStash();
         paintClipToStash();
         var ready = notificationsReady();
         var denied = ready && Notification.permission === 'denied';
@@ -804,6 +805,29 @@
     }
 
     $('autoCopyInput').addEventListener('change', function (event) { setAutoCopy(event.target.checked); });
+
+    // "Open this stash when I start Stashly on this device": this stash is where the installed app, or a new tab on the home
+    // page, starts. Kept in this browser only (pwa.js StashlyDefault), so each device can have its own, or none.
+    function paintDefaultStash() {
+        var store = window.StashlyDefault;
+        var row = document.querySelector('[data-option="startpage"]');
+        // Nothing to keep it with (no storage script, or a stash that is only this link's): the row is not offered
+        if (row) row.classList.toggle('hidden', !store);
+        if (!store) return;
+        var current = store.get();
+        $('defaultStashInput').checked = current === slug;
+        $('defaultStashHint').textContent = current && current !== slug
+            ? 'Now starts on "' + current + '". Tick to use this one.'
+            : 'Remembered on this device only.';
+    }
+
+    $('defaultStashInput').addEventListener('change', function (event) {
+        var store = window.StashlyDefault;
+        if (!store) return;
+        if (event.target.checked) store.set(slug); else store.clear(slug);
+        paintDefaultStash();
+        toast(event.target.checked ? 'This device will start on this stash' : 'This device starts on the home page again');
+    });
 
     // "Save my clipboard here": what you copy is added to this stash when you come back to Stashly (this browser). Turning it
     // on makes this the stash your clipboard goes to (one per person); My stashes shows and changes the choice too.
