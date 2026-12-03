@@ -56,14 +56,14 @@
         else if (event.key === 'Tab') close(false);
     }
 
-    // The two clipboard switches, at the end of the menu: { label, on, run }. "Save my clipboard here" is only for someone
+    // The two clipboard switches, at the end of the menu: { label, on, run }. "Copy from clipboard to stash" is only for someone
     // signed in who can add to the stash, when the admin allows it and this browser can read the clipboard.
     function clipboardEntries(now) {
         var C = window.StashlyClipboard;
-        var list = [{ label: 'Auto-copy new notes', on: Boolean(P.state.autoCopy), run: function () { P.setAutoCopy(!P.state.autoCopy); } }];
+        var list = [{ label: 'Copy from stash to clipboard', on: Boolean(P.state.autoCopy), run: function () { P.setAutoCopy(!P.state.autoCopy); } }];
         if (C && now && now.signedIn && now.allowed && C.supported() && P.role() === 'full') {
             var on = C.enabled() && now.slug === P.slug;
-            list.push({ label: 'Save my clipboard here', on: on, run: function () { P.setClipToStash(!on); } });
+            list.push({ label: 'Copy from clipboard to stash', on: on, run: function () { P.setClipToStash(!on); } });
         }
         return list;
     }

@@ -107,7 +107,7 @@
     var listSeq = 0;
     var listRequest = null;
     var listRetry = null;
-    // The list as last drawn, and whether the admin allows "Save my clipboard here" (the rows offer it only then)
+    // The list as last drawn, and whether the admin allows "Copy from clipboard to stash" (the rows offer it only then)
     var lastStashes = [];
     var clipboardAllowed = false;
 
@@ -400,9 +400,9 @@
     function clipboardNote(stash) {
         var C = window.StashlyClipboard;
         if (!C || !clipboardAllowed || !stash.clipboardTarget || !canTakeClipboard(stash)) return null;
-        var text = savingHere(stash) ? 'Saving your clipboard here'
-            : !C.supported() ? 'Your clipboard is saved here · this browser cannot read it'
-            : 'Your clipboard is saved here · off in this browser';
+        var text = savingHere(stash) ? 'Saving your copied text here'
+            : !C.supported() ? 'Your copied text is saved here · this browser cannot read it'
+            : 'Your copied text is saved here · off in this browser';
         var note = make('span', 'stash-note', text);
         note.classList.toggle('on', savingHere(stash));
         note.title = 'Text you copy is saved into this stash when you come back to Stashly. Each browser turns it on or off for itself, from this menu or the stash\'s settings.';
@@ -434,8 +434,8 @@
         }
         if (clipboardAllowed && canTakeClipboard(stash)) {
             items.push(savingHere(stash)
-                ? { label: 'Stop saving my clipboard here', onClick: function () { stopSavingClipboard(stash); } }
-                : { label: 'Save my clipboard here', onClick: function () { saveClipboardHere(stash); } });
+                ? { label: 'Stop copying from clipboard to this stash', onClick: function () { stopSavingClipboard(stash); } }
+                : { label: 'Copy from clipboard to stash', onClick: function () { saveClipboardHere(stash); } });
         }
         if (!stash.owned) {
             if (items.length) items.push(null);
@@ -615,7 +615,7 @@
         if (window.StashlyAccountNav) window.StashlyAccountNav.refresh();
     }
 
-    // ---- Save my clipboard here: a menu item on each stash you can add to (clipboard.js does the saving) ----
+    // ---- Copy from clipboard to stash: a menu item on each stash you can add to (clipboard.js does the saving) ----
 
     // Whether the admin allows it. The rows offer the item and show the note only then.
     function paintClipboard() {

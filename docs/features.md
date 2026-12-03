@@ -181,9 +181,9 @@ _Get things to the other machine in a click._
 
 _Stash settings > This device, both off by default and kept for this tab only._
 
-- **Auto-copy new notes** puts a note that arrives from another device on this computer's clipboard (browsers only allow this while the tab is in front, so otherwise it is copied when you come back).
+- **Copy from stash to clipboard** puts a note that arrives from another device on this computer's clipboard (browsers only allow this while the tab is in front, so otherwise it is copied when you come back).
 - Secret and burn-after-reading notes are never copied automatically, so they don't end up in the system's clipboard history or its cloud sync.
-- The other direction, **Save my clipboard here** (signed in, if the admin allows it; also in each stash's menu on My stashes), adds what you copy to this stash when you come back to Stashly; it is per browser rather than per tab, and the same two switches are in the three-dot menu on a phone.
+- The other direction, **Copy from clipboard to stash** (signed in, if the admin allows it; also in each stash's menu on My stashes), adds what you copy to this stash when you come back to Stashly; it is per browser rather than per tab, and the same two switches are in the three-dot menu on a phone.
 - **Notify me** shows a desktop notification for a new item while the tab is in the background (needs https or localhost and your permission; secret and burn notes show no text).
 - The header shows **N connected**, the number of pages open on the stash right now; a device with two tabs counts twice.
 

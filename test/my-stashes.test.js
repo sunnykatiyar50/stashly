@@ -46,22 +46,22 @@ test('stashes are listed by what you can do; the name opens the stash, and Setti
     assert.match(css, /\.stash-row \.row-actions \{ position: relative; z-index: 1; \}/);
 });
 
-test('"Save my clipboard here" is a menu item on each stash, like the switch in its Options, and the row says where it saves', async () => {
+test('"Copy from clipboard to stash" is a menu item on each stash, like the switch in its Options, and the row says where it saves', async () => {
     const ctx = makeApp({ adminPassword: 'admin-pass-123' });
     const js = await page(ctx, '/account.js');
     // Offered only when the admin allows the feature, and only for a stash you can add to
     assert.match(js, /if \(clipboardAllowed && canTakeClipboard\(stash\)\) \{/);
     assert.match(js, /return !stash\.needsPassword && \(stash\.owned \|\| stash\.role === 'full'\);/);
     // One switch per stash for this browser: on makes it the stash and turns saving on; off turns this browser off only
-    assert.match(js, /\{ label: 'Stop saving my clipboard here', onClick: function \(\) \{ stopSavingClipboard\(stash\); \} \}/);
-    assert.match(js, /\{ label: 'Save my clipboard here', onClick: function \(\) \{ saveClipboardHere\(stash\); \} \}/);
+    assert.match(js, /\{ label: 'Stop copying from clipboard to this stash', onClick: function \(\) \{ stopSavingClipboard\(stash\); \} \}/);
+    assert.match(js, /\{ label: 'Copy from clipboard to stash', onClick: function \(\) \{ saveClipboardHere\(stash\); \} \}/);
     assert.match(js, /C\.turnOn\(stash\.slug\)/);
     assert.match(js, /function stopSavingClipboard\(stash\) \{\s*window\.StashlyClipboard\.turnOff\(\);/);
     // A browser that cannot read the clipboard can still choose where the others save it
     assert.match(js, /if \(!C\.supported\(\)\) \{[\s\S]*?C\.setTarget\(stash\.slug\)/);
     // The stash it saves to says so under its name, and whether this browser is saving
-    assert.match(js, /var text = savingHere\(stash\) \? 'Saving your clipboard here'/);
-    assert.match(js, /: 'Your clipboard is saved here · off in this browser';/);
+    assert.match(js, /var text = savingHere\(stash\) \? 'Saving your copied text here'/);
+    assert.match(js, /: 'Your copied text is saved here · off in this browser';/);
     assert.match(js, /window\.addEventListener\('stashly-clipboard', function \(\) \{ paintClipboard\(\); loadList\(\); \}\)/);
     // The list is left alone while a menu is open, so the rows do not move under it
     assert.match(js, /if \(U\.isMenuOpen\(\)\) return Promise\.resolve\(\);/);
