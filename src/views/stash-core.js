@@ -159,7 +159,7 @@
 
     // Copy works on plain HTTP too (LAN addresses), where navigator.clipboard is unavailable
     function copyText(text) {
-        // Text Stashly copies itself is not saved again by "Save my clipboard here" (see clipboard.js)
+        // Text Stashly copies itself is not saved again by "Copy from clipboard to stash" (see clipboard.js)
         try { localStorage.setItem('sl_clip_last', text); } catch (e) { /* not remembered */ }
         if (navigator.clipboard && window.isSecureContext) {
             return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallbackCopy(text); });

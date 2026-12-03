@@ -795,13 +795,13 @@
 
     closeOnBackdrop(optionsDialog);
 
-    // "Auto-copy new notes": new notes from other devices go to this device's clipboard (this tab only)
+    // "Copy from stash to clipboard": new notes from other devices go to this device's clipboard (this tab only)
     function setAutoCopy(on) {
         state.autoCopy = on;
         setTabFlag('autocopy', on);
         if (!on) state.pendingCopy = null;
         $('autoCopyInput').checked = on;
-        toast(on ? 'New notes from other devices will be copied to your clipboard' : 'Auto-copy new notes is off');
+        toast(on ? 'New notes from other devices will be copied to your clipboard' : 'Copy from stash to clipboard is off');
     }
 
     $('autoCopyInput').addEventListener('change', function (event) { setAutoCopy(event.target.checked); });
@@ -829,7 +829,7 @@
         toast(event.target.checked ? 'This device will start on this stash' : 'This device starts on the home page again');
     });
 
-    // "Save my clipboard here": what you copy is added to this stash when you come back to Stashly (this browser). Turning it
+    // "Copy from clipboard to stash": what you copy is added to this stash when you come back to Stashly (this browser). Turning it
     // on makes this the stash your clipboard goes to (one per person); My stashes shows and changes the choice too.
     function paintClipToStash() {
         var C = window.StashlyClipboard;

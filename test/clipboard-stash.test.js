@@ -265,21 +265,21 @@ test('saving before a stash is chosen says so', async () => {
 
 // ---- what the pages call the two directions ----
 
-test('the pages name the two directions "Auto-copy new notes" and "Save my clipboard here", in Options, the phone menu and My stashes', () => {
+test('the pages name the two directions "Copy from stash to clipboard" and "Copy from clipboard to stash", in Options, the phone menu and My stashes', () => {
     const fs = require('node:fs');
     const path = require('node:path');
     const read = name => fs.readFileSync(path.join(__dirname, '..', 'src', 'views', name), 'utf8');
     const stash = read('stash.html');
-    assert.match(stash, /id="autoCopyInput" \/> Auto-copy new notes/);
-    assert.match(stash, /id="clipToStashInput" \/> Save my clipboard here/);
+    assert.match(stash, /id="autoCopyInput" \/> Copy from stash to clipboard/);
+    assert.match(stash, /id="clipToStashInput" \/> Copy from clipboard to stash/);
     const more = read('stash-more.js');
-    assert.ok(more.includes("'Auto-copy new notes'") && more.includes("'Save my clipboard here'"));
+    assert.ok(more.includes("'Copy from stash to clipboard'") && more.includes("'Copy from clipboard to stash'"));
     // My stashes offers the same switch in each stash's menu; there is no separate card for it
-    assert.ok(read('account.js').includes("{ label: 'Save my clipboard here', onClick: function () { saveClipboardHere(stash); } }"));
+    assert.ok(read('account.js').includes("{ label: 'Copy from clipboard to stash', onClick: function () { saveClipboardHere(stash); } }"));
     assert.doesNotMatch(read('account.html'), /clipboardCard/);
     // The old mirror-image names are gone from the pages
     for (const name of ['stash.html', 'stash-more.js', 'stash-options.js', 'clipboard.js', 'account.js', 'account.html']) {
-        assert.doesNotMatch(read(name), /Copy from stash to clipboard|Copy clipboard to stash/, name);
+        assert.doesNotMatch(read(name), /Copy clipboard to stash|Auto-copy new notes|Save my clipboard here/, name);
     }
     // No page talks about a "Clipboard stash" any more
     for (const name of ['account.html', 'account.js', 'stash-core.js', 'stash-options.js', 'clipboard.js']) assert.doesNotMatch(read(name), /Clipboard stash/, name);

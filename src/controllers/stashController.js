@@ -796,7 +796,7 @@ class StashController {
             mcpEnabled: Boolean(this.config.mcpRunning),
             mcp: this.canManage(req, stash) ? { access: Boolean(stash.mcp_access), hideSensitive: Boolean(stash.mcp_hide_sensitive) } : null,
             // The display name the owner gave it (null = show its name), and whether this is the stash the signed-in user's
-            // copied text goes to ("Save my clipboard here")
+            // copied text goes to ("Copy from clipboard to stash")
             label: stash.label || null,
             clipboardTarget: this.isClipboardTarget(req, stash),
             fileTypes: fileTypesOf(stash),

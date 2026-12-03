@@ -483,14 +483,14 @@ audio.detail-media { max-height: none; }
 .composer-fields textarea { flex: 1; min-width: 0; height: 34px; min-height: 34px; max-height: 70vh; resize: vertical; padding: 8px 10px; line-height: 1.4; overflow: auto; }
 .composer-title { flex: 0 0 160px; width: 160px; height: 34px; }
 .composer-buttons { display: flex; gap: 6px; flex: none; }
+/* The same height as the title and note boxes beside them, so the row lines up */
+.composer-buttons button { height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
 .composer-bar .icon-collapse { display: none; }
 .composer-bar.expanded .icon-expand { display: none; }
 .composer-bar.expanded .icon-collapse { display: block; }
 .composer-bar.expanded .composer-fields { flex-direction: column; }
 .composer-bar.expanded .composer-title { flex: none; width: 100%; }
-.composer-bar.expanded .composer-fields textarea { flex: none; width: 100%; height: 150px; }
-/* On a wide screen the title and the note box are half the width (a full-width box is hard to read across); on a phone they fill the row */
-@media (min-width: 761px) { .composer-bar.expanded .composer-title, .composer-bar.expanded .composer-fields textarea { width: 50%; min-width: 320px; } }
+.composer-bar.expanded .composer-fields textarea { flex: none; width: 100%; height: 84px; }
 /* Closed until the + button above the list opens it: the list gets the whole height. A drop-box link has no list, so there the form is
    always showing, and a read-only link has no form at all (below). */
 .composer-bar.collapsed { display: none; }
@@ -847,6 +847,17 @@ body.pins-new .drawer-button::after { content: ''; position: absolute; top: 5px;
 
 /* ===== Header buttons: icon and word on wide screens, icon only on phones (one row instead of two) ===== */
 .icon-label svg { width: 15px; height: 15px; }
+/* Obvious icons (QR code, share, pin) show no word, even on a wide screen; the title and aria-label name them */
+.icon-label.icon-just { padding: 7px 8px; }
+.icon-label.icon-just svg { width: 18px; height: 18px; }
+.icon-label.icon-just .btn-label { display: none; }
+/* A tooltip that appears at once (the browser's own title tooltip is slow) and names the icon */
+.icon-label.icon-just { position: relative; }
+.icon-label.icon-just[data-tip]:hover::after, .icon-label.icon-just[data-tip]:focus-visible::after {
+    content: attr(data-tip); position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; white-space: nowrap;
+    padding: 5px 9px; border-radius: 6px; font-size: 12px; font-weight: 500; pointer-events: none;
+    background: #0f172a; color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3);
+}
 /* The buttons sit on the right, also when they wrap below the stash name */
 .header-actions { margin-left: auto; justify-content: flex-end; }
 /* On a phone, Options and Log out live in the top bar (moved there by stash.js) and look like its icons */

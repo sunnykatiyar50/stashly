@@ -1,8 +1,8 @@
-// "Save my clipboard here": saves what you copy to a stash you choose (one per person). A page cannot watch the clipboard
+// "Copy from clipboard to stash": saves what you copy to a stash you choose (one per person). A page cannot watch the clipboard
 // in the background: a browser lets it read the clipboard only while it is open and in focus. So this checks when you come
 // back to Stashly (the tab or the installed app gets focus) and adds the text on the clipboard if it is new. Text only.
 // Off until it is turned on for this device (account page or a stash's Options), because the clipboard often holds things
-// like passwords. The other direction, "Auto-copy new notes", is a separate per-tab option (stash-live.js).
+// like passwords. The other direction, "Copy from stash to clipboard", is a separate per-tab option (stash-live.js).
 (function () {
     'use strict';
 
@@ -86,7 +86,7 @@
                 else if (res.status === 409) {
                     // No stash chosen (or it is gone): say so once, and save this text when one is chosen
                     set(LAST_KEY, previous || '');
-                    if (!toldNoStash) { toldNoStash = true; toast('Pick a stash for your clipboard: "Save my clipboard here" in its menu on My stashes.', true); }
+                    if (!toldNoStash) { toldNoStash = true; toast('Pick a stash for your clipboard: "Copy from clipboard to stash" in its menu on My stashes.', true); }
                 }
                 else if (res.status === 413) toast((res.body && res.body.error) || 'That text is too long to save', true);
                 else if (res.body && res.body.error) toast(res.body.error, true);
