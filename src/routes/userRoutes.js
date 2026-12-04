@@ -2,7 +2,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 
 // Sign in, your own account, and the stashes you follow. Mounted at /api. All of it answers 404 when accounts are off.
-function createUserRoutes({ controller, config }) {
+function createUserRoutes({ controller, restore, config }) {
     const router = express.Router();
     const c = controller;
 
@@ -30,6 +30,14 @@ function createUserRoutes({ controller, config }) {
         standardHeaders: 'draft-8',
         legacyHeaders: false,
         message: { error: 'Too many exports. Try again in a few minutes.' },
+    });
+    // A restore is two requests (the zip, then the choices), and a name clash means another go: more room than an export
+    const restoreLimiter = rateLimit({
+        windowMs: 15 * 60 * 1000,
+        limit: 40,
+        standardHeaders: 'draft-8',
+        legacyHeaders: false,
+        message: { error: 'Too many restores. Try again in a few minutes.' },
     });
     const loginLimiter = wrongPasswords();
     const passwordLimiter = wrongPasswords();
@@ -82,6 +90,10 @@ function createUserRoutes({ controller, config }) {
     router.get('/me/stashes', c.requireUser, c.listStashes);
     // A zip of several of your stashes, one folder each (a big job: a few a quarter of an hour)
     router.get('/me/export', c.requireUser, exportLimiter, c.exportStashes);
+    // Restore from such a zip, in two steps: send the zip (the answer lists what is in it), then say what to do with each stash
+    router.post('/me/restore', c.requireUser, restoreLimiter, restore.upload);
+    router.post('/me/restore/:id', c.requireUser, restoreLimiter, restore.commit);
+    router.delete('/me/restore/:id', c.requireUser, restore.cancel);
     router.post('/me/stashes', c.requireUser, followLimiter, missLimiter, c.follow);
     router.delete('/me/stashes/:slug', c.requireUser, c.unfollow);
     router.post('/me/stashes/:slug/seen', c.requireUser, c.seen);

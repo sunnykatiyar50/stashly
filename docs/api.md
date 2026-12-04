@@ -50,6 +50,8 @@ Everything the web page does goes through this API, so scripts can do it too. Se
 | DELETE | `/api/stashes/:slug` | delete the stash |
 | GET | `/api/stashes/:slug/export` | the whole stash as `<slug>.zip` (full and read-only access; burn-after-reading notes are left out) |
 | GET | `/api/me/export` | sign-in needed. Several of your stashes as one zip, `stashly-export-DATE.zip`: a folder per stash (what `/export` holds) and `stashly-export.json` at the top. `?stash=a&stash=b` picks some, none means every stash you can read (your own, shared with you, followed ones you can open). 404 when a picked stash is not yours to read, 413 when too large |
+| POST | `/api/me/restore` | sign-in needed. The body is an export zip (`Content-Type: application/zip`). Answers `{ id, stashes: [{ key, slug, notes, files, taken, canAdd, suggestion, ... }] }` and keeps the zip for 30 minutes. 400 when it is not a backup, 413 when over `MAX_TOTAL_MB` |
+| POST | `/api/me/restore/:id` | `{ stashes: [{ key, action: "create" \| "add" \| "copy" \| "skip", name }] }` (`name` for a copy). Answers `{ results: [{ slug, created, notes, files, skipped }] }`; a stash that fails has `error`. 409 when a name is taken, 400 for a bad name or adding to a stash that is not yours. `DELETE` drops the waiting zip |
 | GET | `/api/stashes/:slug/export/clipper` | the notes as a Clipper for Android backup (`<slug>-clipper.json`): each tag a folder, files and burn notes left out (full and read-only access) |
 | POST | `/api/stashes/:slug/import` | `{items: [{text, title?, tags?, pinned?, createdAt?}]}` (1 to 500 per call) adds notes, keeping their dates; answers `{added, skipped: {empty, tooLong, full}, items}` (full access) |
 | GET | `/api/stashes/:slug/events` | live stream |

@@ -69,6 +69,7 @@
                 <div class="header-actions">
                     <button type="button" id="logoutButton" class="ghost small hidden">Sign out</button>
                     <button type="button" id="exportButton" class="ghost small hidden" aria-haspopup="dialog" title="Download your stashes as one zip">Export</button>
+                    <button type="button" id="restoreButton" class="ghost small hidden" aria-haspopup="dialog" title="Restore stashes from a zip made by Export">Restore</button>
                     <button type="button" id="addStashButton" class="primary add-stash" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Add stash</span></button>
                 </div>
             </header>
@@ -262,6 +263,22 @@
         </form>
     </dialog>
 
+    <!-- Restore stashes from an export zip: look inside, choose per stash (home-restore.js) -->
+    <dialog id="restoreDialog" class="qr-dialog share-dialog" aria-labelledby="restoreTitle">
+        <form id="restoreForm" class="qr-body share-body" novalidate>
+            <h2 id="restoreTitle">Restore stashes</h2>
+            <p class="muted">Choose a zip made with Export. You will see what is in it before anything is added.</p>
+            <label class="restore-file"><input type="file" id="restoreFile" accept=".zip,application/zip"></label>
+            <p id="restoreNotice" class="muted"></p>
+            <div id="restoreList" class="export-list"></div>
+            <p id="restoreStatus" class="form-status" role="status"></p>
+            <div class="qr-actions">
+                <button type="button" id="restoreCancel" class="ghost">Cancel</button>
+                <button type="submit" id="restoreGo" class="primary hidden" disabled>Restore</button>
+            </div>
+        </form>
+    </dialog>
+
     <dialog id="forgotDialog" class="qr-dialog share-dialog" aria-labelledby="forgotTitle">
         <form id="forgotForm" class="qr-body share-body" novalidate>
             <h2 id="forgotTitle">Reset your password</h2>
@@ -306,6 +323,7 @@
     <script src="/account.js"></script>
     <script src="/home-actions.js"></script>
     <script src="/home-export.js"></script>
+    <script src="/home-restore.js"></script>
     <div id="pageReady" hidden></div>
 </body>
 </html>

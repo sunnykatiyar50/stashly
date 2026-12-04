@@ -343,6 +343,14 @@ _Bring clips in from another app, or take them out._
 - It offers the stashes you can read: your own, the ones shared with you by name (read only too), and followed ones you still have the password for. The same rules apply (no burn-after-reading notes).
 - The same from a script: `GET /api/me/export` (every stash) or `GET /api/me/export?stash=a&stash=b` (some). At most 500 stashes and the same 4 GB limit; 10 exports per 15 minutes.
 
+### 📦 Restore
+
+- **Restore** (home page, next to Export) reads a zip made by Export, a whole backup or a single stash's **Everything (.zip)**. Choose the file and you see every stash in it, with its notes and files, before anything is added.
+- A stash whose name is free is created for you. If the name exists you choose: **add what is missing** (only into a stash you can change; notes and files already there are not repeated) or **restore as a copy** under another name (one is suggested). Untick a stash to skip it.
+- Restored stashes are **private to you** and expire like a new stash of yours; titles, pins, tags, secret flags and dates come back. Burn-after-reading notes were never in the zip. Size, type and count limits apply as for an upload; what does not fit is listed afterwards.
+- The zip waits on the server for 30 minutes at most (one per person), then is deleted; a damaged zip or file fails only that stash. The upload is capped by `MAX_TOTAL_MB`; 40 requests per 15 minutes.
+- Scripts: `POST /api/me/restore` (the zip as the body), then `POST /api/me/restore/ID` with the choices.
+
 ## 🖥️ The page itself
 
 _Layout, header and navigation._

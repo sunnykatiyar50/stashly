@@ -41,7 +41,7 @@
         var signedIn = name === 'account';
         $('homeTitle').textContent = signedIn ? 'My stashes' : 'Stashly';
         document.title = signedIn ? 'My stashes · Stashly' : 'Stashly';
-        ['whoInfo', 'roleChip', 'logoutButton', 'exportButton'].forEach(function (id) { $(id).classList.toggle('hidden', !signedIn); });
+        ['whoInfo', 'roleChip', 'logoutButton', 'exportButton', 'restoreButton'].forEach(function (id) { $(id).classList.toggle('hidden', !signedIn); });
         var guest = name === 'disabled' || name === 'login';
         $('recentGroup').classList.toggle('hidden', !guest);
         if (guest && window.StashlyHome) window.StashlyHome.paintRecent();

@@ -418,6 +418,34 @@ class StashModel {
         return rows.length;
     }
 
+    // Puts notes back from a backup (a restore), all or none. Each row is { text, title, tags, pinned, secret, createdAt, editedAt },
+    // given oldest first, so the newest ends on top. Keeps when each was made and last edited. Returns how many were added.
+    restoreNotes(stashId, rows) {
+        const insert = this.db.prepare(
+            `INSERT INTO items (stash_id, kind, title, text, created_at, pinned, secret, edited_at, sort_order, tags)
+             VALUES (?, 'note', ?, ?, ?, ?, ?, ?, ?, ?)`
+        );
+        this.db.exec('BEGIN');
+        try {
+            let order = this.nextOrder(stashId);
+            for (const row of rows) {
+                insert.run(stashId, row.title, row.text, row.createdAt, row.pinned ? 1 : 0, row.secret ? 1 : 0, row.editedAt || null, order++, row.tags.length ? JSON.stringify(row.tags) : null);
+            }
+            this.db.exec('COMMIT');
+        } catch (err) {
+            this.db.exec('ROLLBACK');
+            throw err;
+        }
+        return rows.length;
+    }
+
+    // What a restored item keeps beside its content: pinned, tags, and when it was last edited
+    restoreItemMeta(stashId, id, { pinned = false, tags = [], editedAt = null } = {}) {
+        this.db
+            .prepare('UPDATE items SET pinned = ?, tags = ?, edited_at = ? WHERE stash_id = ? AND id = ?')
+            .run(pinned ? 1 : 0, tags.length ? JSON.stringify(tags) : null, editedAt, stashId, id);
+    }
+
     // Deletes notes whose own expiry has passed. Returns { id, slug } for each, so pages can be told.
     purgeExpiredItems(now = new Date()) {
         const rows = this.db

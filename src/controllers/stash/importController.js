@@ -113,4 +113,4 @@ class ImportController extends StashPart {
     };
 }
 
-module.exports = { ImportController, MAX_IMPORT };
+module.exports = { ImportController, MAX_IMPORT, fitTags, whenOf };
