@@ -39,10 +39,10 @@
     function showAccountState() {
         api('/api/me').then(function (res) {
             if (res.ok && res.body && res.body.user) {
-                $('accountLinkLabel').textContent = 'My stashes';
+                $('accountLinkLabel').textContent = 'My Stashes';
                 $('accountLink').title = 'My stashes, signed in as ' + res.body.user.username;
             } else {
-                $('accountLinkLabel').textContent = 'Sign in';
+                $('accountLinkLabel').textContent = 'Sign In';
                 $('accountLink').title = 'Sign in to follow your stashes';
             }
         }).catch(function () { /* keeps the label it had */ });

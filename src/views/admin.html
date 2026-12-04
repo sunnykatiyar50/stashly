@@ -58,9 +58,9 @@
                 <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 <span class="label">Users</span>
             </a>
-            <a href="/admin/settings" class="nav-link admin-only hidden" title="Server settings">
+            <a href="/admin/settings" class="nav-link admin-only hidden" title="Server Settings">
                 <svg viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-                <span class="label">Server settings</span>
+                <span class="label">Server Settings</span>
             </a>
         </nav>
         <div class="sidebar-footer">
@@ -71,7 +71,7 @@
             </div>
             <button type="button" id="logoutButton" class="nav-link admin-only hidden" title="Sign out">
                 <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                <span class="label">Sign out</span>
+                <span class="label">Sign Out</span>
             </button>
         </div>
     </aside>
@@ -185,7 +185,7 @@
             <p class="muted">Everyone signs in on the account page, and users follow stashes to watch them in one place. A user cannot open a password-protected stash they have not followed with its password, and the admin cannot read what is in a stash from here.</p>
 
             <form id="userForm" class="card form-card users-card users-form hidden" novalidate aria-labelledby="userFormTitle">
-                <h2 id="userFormTitle">Add a user</h2>
+                <h2 id="userFormTitle">Add a User</h2>
                 <div class="field-row">
                     <div class="field">
                         <label for="newUsername">Username</label>
@@ -232,7 +232,7 @@
     </main>
     <dialog id="passwordDialog" class="qr-dialog share-dialog" aria-labelledby="passwordTitle">
         <form id="passwordForm" class="qr-body share-body" novalidate>
-            <h2 id="passwordTitle">Set password</h2>
+            <h2 id="passwordTitle">Set Password</h2>
             <p class="muted" id="passwordIntro"></p>
             <p class="muted">Setting a password signs everyone out of the stash and cancels its read-only and drop-box links. The notes and files are not touched. Whoever knows the new password can open the stash, you included, so only do this when the owner asks or the stash must be recovered.</p>
             <div class="field">
@@ -248,7 +248,7 @@
     </dialog>
     <dialog id="ownerDialog" class="qr-dialog share-dialog" aria-labelledby="ownerTitle">
         <form id="ownerForm" class="qr-body share-body" novalidate>
-            <h2 id="ownerTitle">Set owner</h2>
+            <h2 id="ownerTitle">Set Owner</h2>
             <p class="muted" id="ownerIntro"></p>
             <p class="muted">The user becomes the owner: the stash is always in their My stashes, they open it with no password, and they can change its password and pass it on. People already using it keep the access they have. Only an owner can pass a stash on later, so this cannot be changed from here afterwards.</p>
             <p class="muted hidden" id="ownerLockedNote">This stash has a password. Its new owner can open it without the password.</p>
@@ -265,7 +265,7 @@
     </dialog>
     <dialog id="userPasswordDialog" class="qr-dialog share-dialog" aria-labelledby="userPasswordTitle">
         <form id="userPasswordForm" class="qr-body share-body" novalidate>
-            <h2 id="userPasswordTitle">Reset password</h2>
+            <h2 id="userPasswordTitle">Reset Password</h2>
             <p class="muted">Sets a new password and signs the user out everywhere. Tell them the new password.</p>
             <div class="field">
                 <label for="userPasswordInput">New password</label>
@@ -280,7 +280,7 @@
     </dialog>
     <dialog id="userEditDialog" class="qr-dialog share-dialog" aria-labelledby="userEditTitle">
         <form id="userEditForm" class="qr-body share-body" novalidate>
-            <h2 id="userEditTitle">Edit details</h2>
+            <h2 id="userEditTitle">Edit Details</h2>
             <p class="muted">Their sessions stay signed in. A new email address is where password reset links go; leave it empty to remove it.</p>
             <div class="field">
                 <label for="userEditDisplayName">Name</label>

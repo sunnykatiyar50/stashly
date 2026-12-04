@@ -36,7 +36,7 @@ test('the account block asks who is signed in, shows the name, the username and 
     assert.ok(view('admin.js').includes('StashlyAccountNav.refresh'));
 });
 
-test('the footer reads User settings, the theme switch, the account card with its sign-out icon at the right, then the version', () => {
+test('the footer reads User Settings, the theme switch, the account card with its sign-out icon at the right, then the version', () => {
     const script = view('account-nav.js');
     assert.ok(script.includes('footer.appendChild(block)'));
     assert.ok(!script.includes('footer.insertBefore(block, footer.firstChild)'));

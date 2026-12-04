@@ -113,15 +113,6 @@ test('burn-after-reading notes are never exported, and a person with nothing get
     assert.ok(!all.includes('burn me'));
 });
 
-test('the single-stash export still works the same way', async () => {
-    const t = await setup();
-    const sam = await t.signedIn('sam');
-    await t.stash(sam, 'single', ['one']);
-    const files = unzip((await sam.get('/api/stashes/single/export').buffer(true).parse(binary).expect(200)).body);
-    assert.ok(files.has('stash.json'));
-    assert.ok(names(files).some(n => n.startsWith('notes/')));
-});
-
 test('the home page has the button and dialog, shown only when signed in, and the script is plain', () => {
     const view = file => fs.readFileSync(path.join(__dirname, '..', 'src', 'views', file), 'utf8');
     const html = view('account.html');

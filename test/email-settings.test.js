@@ -1,4 +1,4 @@
-// Email: the SMTP settings (Admin > Server settings > Email), how the password is kept, the test email, and the mailer's rules.
+// Email: the SMTP settings (Admin > Server Settings > Email), how the password is kept, the test email, and the mailer's rules.
 // Messages go to a real SMTP server on a local port (test/helpers/smtp.js), so the whole path is exercised.
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -79,7 +79,7 @@ function loadConfig(env = process.env, overrides = {}) {
         // It is read when the server starts, so a change takes effect after a restart. mcpRunning is what this run started with.
         mcpEnabled: Boolean(adminPassword) && flag(env.MCP_ENABLED),
         mcpRunning: false,
-        // Email (Admin > Server settings > Email). The environment gives the starting values; the SMTP password may be given here
+        // Email (Admin > Server Settings > Email). The environment gives the starting values; the SMTP password may be given here
         // too, but is better typed in the admin page, where it is kept encrypted.
         smtpEnabled: flag(env.SMTP_ENABLED),
         smtpHost: String(env.SMTP_HOST || '').trim(),

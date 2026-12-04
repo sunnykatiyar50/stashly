@@ -11,9 +11,9 @@ test('the page has four lists by what you can do, with counts, and the empty mes
     const html = await page(makeApp({ adminPassword: 'admin-pass-123' }), '/account');
     assert.match(html, /<section id="ownedGroup" class="stash-group hidden"[^>]*>\s*<h2 id="ownedTitle" class="group-title">Created by You <span id="ownedCount"/);
     assert.match(html, /<ul id="ownedList" class="follow-list"/);
-    assert.match(html, /<section id="editGroup" class="stash-group hidden"[^>]*>\s*<h2 id="editTitle" class="group-title">Can edit <span id="editCount"/);
-    assert.match(html, /<section id="viewGroup" class="stash-group hidden"[^>]*>\s*<h2 id="viewTitle" class="group-title">Read only <span id="viewCount"/);
-    assert.match(html, /<section id="lockedGroup" class="stash-group hidden"[^>]*>\s*<h2 id="lockedTitle" class="group-title">Needs the password <span id="lockedCount"/);
+    assert.match(html, /<section id="editGroup" class="stash-group hidden"[^>]*>\s*<h2 id="editTitle" class="group-title">Can Edit <span id="editCount"/);
+    assert.match(html, /<section id="viewGroup" class="stash-group hidden"[^>]*>\s*<h2 id="viewTitle" class="group-title">Read Only <span id="viewCount"/);
+    assert.match(html, /<section id="lockedGroup" class="stash-group hidden"[^>]*>\s*<h2 id="lockedTitle" class="group-title">Needs the Password <span id="lockedCount"/);
     for (const name of ['edit', 'view', 'locked']) assert.match(html, new RegExp(`<ul id="${name}List" class="follow-list"`));
     // The stashes you own first, then what you can edit, the read-only ones, and the ones that need the password again
     const order = ['ownedGroup', 'editGroup', 'viewGroup', 'lockedGroup', 'followEmpty'].map(id => html.indexOf(`id="${id}"`));
@@ -31,7 +31,7 @@ test('stashes are listed by what you can do; the name opens the stash, and Setti
     assert.match(js, /var open = make\('a', nameClass \+ ' row-link', shown\);\s*open\.href = '\/s\/' \+ encodeURIComponent\(stash\.slug\);/);
     assert.doesNotMatch(js, /'Open'\)/);
     // Settings opens the stash on its Options, only for a stash you own
-    assert.match(js, /if \(stash\.owned\) \{\s*items\.push\(\{ label: 'Stash settings', ariaLabel: 'Stash settings for ' \+ shown, onClick: function \(\) \{ location\.href = '\/s\/' \+ encodeURIComponent\(stash\.slug\) \+ '#options'; \} \}\);/);
+    assert.match(js, /if \(stash\.owned\) \{\s*items\.push\(\{ label: 'Stash Settings', ariaLabel: 'Stash Settings for ' \+ shown, onClick: function \(\) \{ location\.href = '\/s\/' \+ encodeURIComponent\(stash\.slug\) \+ '#options'; \} \}\);/);
     // The green Owner tag stays; Unfollow (red) only for stashes someone else made, after a divider
     assert.match(js, /if \(stash\.owned\) id\.appendChild\(make\('span', 'chip owner-chip', 'Owner'\)\)/);
     assert.match(js, /if \(!stash\.owned\) \{\s*if \(items\.length\) items\.push\(null\);\s*items\.push\(\{ label: 'Unfollow', danger: true/);

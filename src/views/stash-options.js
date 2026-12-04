@@ -81,7 +81,7 @@
         if (state.stash.expiresAt && !state.stash.neverAllowed) {
             var note = document.createElement('p');
             note.className = 'muted extend-note';
-            note.textContent = 'Never is not offered: this server does not allow stashes that never expire. An admin can turn it on in Admin > Server settings > Stash rules.';
+            note.textContent = 'Never is not offered: this server does not allow stashes that never expire. An admin can turn it on in Admin > Server Settings > Stash rules.';
             list.appendChild(note);
         }
         openDialog(extendDialog);

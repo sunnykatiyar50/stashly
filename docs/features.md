@@ -42,7 +42,7 @@ _What goes in a stash and how it looks._
 
 - A note can have an optional title (up to 150 characters).
 - Without one, the first 40 characters of the note are used.
-- The list shows the title and two lines of the note (**Stash settings > This device > Show note lines under each title** hides the note lines; the choice is kept per device); search matches titles too.
+- The list shows the title and two lines of the note (**Stash Settings > This device > Show note lines under each title** hides the note lines; the choice is kept per device); search matches titles too.
 
 ### 🔥 Note options
 
@@ -92,7 +92,7 @@ _Keep the clips you care about easy to find._
 - **Sort** (the small up-and-down arrows icon in the list's toolbar, beside Filter and Refresh; the current choice is ticked, and the icon is lit when it is not My order): **My order** (the saved order that dragging changes), or by **name**, **date added**, **date modified** (the last edit, else when it was added) or **tag** (the first tag in the alphabet, clips without a tag last), in either direction. Pinned clips always stay on top. It works with search, tags and dates, and a clip that arrives or changes while you watch goes where the order puts it. The choice is kept on this device only, and dragging is off while a sort other than My order is chosen.
 - **My stashes** has the same icon, in the heading row of the first list (usually "Created by You"), for the stash lists: pinned first, then by name, date added (to your list) or last activity (a new item). Kept on this device.
 - **Add a clip** form: it is kept out of the way, so the list gets the whole height (most of all on a phone). The **Add clip** button, first in the stash's header row (the first entry of the three-dot menu on a phone), opens and closes it, and the choice is kept on this device. It opens as one small row; **Expand** adds the title, a bigger note box, the note options and a slim line for dropping or choosing files. Pasting or dropping a file opens it so the upload progress shows. A drop-box link always shows it, and a read-only link has none.
-- **Start page**: **Stash settings > This device > Open this stash when I start Stashly on this device** makes this stash the one the installed app opens when launched, and a new tab on the home page. Home in the menu (and Back) still shows the home page, and `/account` (My stashes) is never redirected. It is kept in this browser only, so each device has its own (or none); it follows a rename and is forgotten when the stash is deleted or expires. It replaces "reopen the last stash" for the installed app while it is set.
+- **Start page**: **Stash Settings > This device > Open this stash when I start Stashly on this device** makes this stash the one the installed app opens when launched, and a new tab on the home page. Home in the menu (and Back) still shows the home page, and `/account` (My stashes) is never redirected. It is kept in this browser only, so each device has its own (or none); it follows a rename and is forgotten when the stash is deleted or expires. It replaces "reopen the last stash" for the installed app while it is set.
 - The order is saved and other open pages follow.
 - New clips still arrive on top, and pinned clips stay above the rest.
 
@@ -133,13 +133,13 @@ _Full access._
 - **Edit** changes a note's title and text in place (its date and options stay; burn-after-reading notes cannot be edited), or gives a file a title of its own, so a file called `IMG_20261122_104512.jpg` can show as "Receipt".
 - The download keeps the real name, and the list shows it under the title.
 - A title typed in the composer before dropping a single file becomes that file's title.
-- **Stash settings > Keep only the last** deletes the oldest unpinned items as new ones arrive, so a stash can behave like a rolling clipboard; lowering it deletes straight away, after a confirmation.
+- **Stash Settings > Keep only the last** deletes the oldest unpinned items as new ones arrive, so a stash can behave like a rolling clipboard; lowering it deletes straight away, after a confirmation.
 
 ### 📦 Move or copy clips to another stash
 
 _Full access, signed in._
 
-- **Stash settings > Organize > Select clips** (or the select button above the list), tick clips, then **Move to...**; for just one clip, open it and press its **Move** button (next to Share and Pin).
+- **Stash Settings > Organize > Select clips** (or the select button above the list), tick clips, then **Move to...**; for just one clip, open it and press its **Move** button (next to Share and Pin).
 - Pick one of your **other stashes** (a stash you own; a guest has none, so this needs an account) and **Move** or **Copy**.
 - A moved clip keeps its id, title, tags, pin and expiry, takes the top places in the target in the same order, a file keeps its bytes, and a link made to the clip ends; a copy is a new item (a file's bytes and thumbnail are copied; the pin, edit time and links stay with the original).
 - Clips that cannot go are left out and named: no longer there, a burn-after-reading note being copied, or a kind the target does not take (notes only / files only).
@@ -152,7 +152,7 @@ _Full access, signed in._
 ### ↩️ Undo a delete
 
 - When someone with full access deletes a note or file, a toast with an **Undo** button appears and stays for up to 10 seconds.
-- The item is not destroyed at once: it waits in a trash for `UNDO_SECONDS` (default 120, or Admin > Server settings; **0 turns undo off**, and deletes are immediate and final, as in earlier versions), and **Undo** (`POST /api/stashes/NAME/items/ID/restore`) puts it back with the same id, place in the list and pin.
+- The item is not destroyed at once: it waits in a trash for `UNDO_SECONDS` (default 120, or Admin > Server Settings; **0 turns undo off**, and deletes are immediate and final, as in earlier versions), and **Undo** (`POST /api/stashes/NAME/items/ID/restore`) puts it back with the same id, place in the list and pin.
 - While it waits it is invisible everywhere (list, counts, search, `latest`, export, downloads) and does not count towards the limits; bringing it back checks the limits again (items, files, space) and is refused with the usual 413 or 507 if there is no room, leaving it in the trash until the time is up.
 - An uploaded file's bytes stay on disk in the `files` folder during that time and are wiped when the entry is purged (the cleanup job runs every minute, so removal can lag the deadline by up to a minute; a restore after the deadline is refused even before that).
 - **Never undoable**, because their point is that they cannot be read back or because nobody asked for them: burn-after-reading and secret notes, "keep the last N" trimming, a note's own expiry, and a stash that is deleted or expires (which also removes its trash).
@@ -238,37 +238,37 @@ _Who can open a stash, and for how long._
 
 _Optional, per stash._
 
-At least 10 characters (`MIN_PASSWORD_LENGTH`, or Admin > Server settings; passwords set before the rule keep working), stored as a salted scrypt hash; unlocking sets an HttpOnly cookie for that stash only.
+At least 10 characters (`MIN_PASSWORD_LENGTH`, or Admin > Server Settings; passwords set before the rule keep working), stored as a salted scrypt hash; unlocking sets an HttpOnly cookie for that stash only.
 
 ### 🤖 AI assistants (MCP)
 
 _Let an AI assistant keep notes in your stashes, only where you allow it._
 
-If the admin switched MCP on, each signed-in user makes named access tokens under User settings > MCP, and connects Claude Code, Codex, opencode, VS Code, Antigravity or another MCP client with them.
-An assistant acts as you, and only in stashes you switched on: Stash settings > Access > "Let AI assistants use this stash", or the stash's menu in My stashes.
-To switch on every stash you make from now on, tick the option in User settings > MCP.
+If the admin switched MCP on, each signed-in user makes named access tokens under User Settings > MCP, and connects Claude Code, Codex, opencode, VS Code, Antigravity or another MCP client with them.
+An assistant acts as you, and only in stashes you switched on: Stash Settings > Access > "Let AI assistants use this stash", or the stash's menu in My stashes.
+To switch on every stash you make from now on, tick the option in User Settings > MCP.
 It can add notes, read them, edit their text, titles and tags, and see when a stash and its notes expire. It cannot delete anything.
 Secret and burn-after-reading notes are kept from it unless you allow them for that stash.
 Setup, the tools and the safety notes are in the MCP docs.
 
 ### 🏷️ Names are the lock
 
-- **Names are the lock** on a stash without a password, so such a name must be at least 10 characters (`MIN_OPEN_NAME_LENGTH`, or Admin > Server settings; 0 turns it off).
+- **Names are the lock** on a stash without a password, so such a name must be at least 10 characters (`MIN_OPEN_NAME_LENGTH`, or Admin > Server Settings; 0 turns it off).
 - Shorter names need a password.
 - Existing stashes are not changed.
 
 ### 🚫 Reserved names
 
-When a stash is deleted, expires or is renamed, its old name can't be used by a new stash for 30 days (`RESERVE_OLD_NAMES_DAYS`, or Admin > Server settings; 0 turns it off). A phone, bookmark or curl script still using the old name then gets "not found" instead of quietly sending to whoever took the name next.
+When a stash is deleted, expires or is renamed, its old name can't be used by a new stash for 30 days (`RESERVE_OLD_NAMES_DAYS`, or Admin > Server Settings; 0 turns it off). A phone, bookmark or curl script still using the old name then gets "not found" instead of quietly sending to whoever took the name next.
 
 ### 🚪 Sessions and logging out
 
 - When you unlock a stash you choose how long to **stay signed in** in that browser (30 minutes, 2 hours, 12 hours, 24 hours, 7 days or 30 days; 24 hours by default; never longer than the stash itself, so a 30 day sign-in needs a stash that lives that long).
 - Longer sign-ins are convenient on your own computer; pick a short one on a shared machine or log out when you are done.
-- **Stash settings > Sign-in** shows when it ends and lets you change that from now, but never to more than 30 days after you signed in (unlock again to start a new 30 days), so a copied sign-in cannot be kept alive forever.
+- **Stash Settings > Sign-in** shows when it ends and lets you change that from now, but never to more than 30 days after you signed in (unlock again to start a new 30 days), so a copied sign-in cannot be kept alive forever.
 - **Log out** in the stash header (**Exit** on a stash with no password) clears the sign-in and goes home.
 - Other browsers are not affected.
-- **Sign out other devices** (Stash settings > Sign-in) ends every other sign-in to the stash at once, such as a browser you left signed in somewhere or a copied cookie, plus the sessions opened from read-only and drop-box links, and keeps you signed in.
+- **Sign out other devices** (Stash Settings > Sign-in) ends every other sign-in to the stash at once, such as a browser you left signed in somewhere or a copied cookie, plus the sessions opened from read-only and drop-box links, and keeps you signed in.
 - The password and the share links still work for new sign-ins; cancel the links under Share links if needed.
 - If the stash's password is changed, every open page is asked for the new one.
 
@@ -276,7 +276,7 @@ When a stash is deleted, expires or is renamed, its old name can't be used by a 
 
 - A stash made by a guest has no owner, so whoever knows the current password is in charge of it.
 - A stash made by a signed-in user is owned by them (see **Owners** under Accounts), and the owner may set a new password without typing the old one.
-- **Stash settings > Sign-in > Change password** asks for the current password again (so a browser someone walked away from cannot be used to take the stash over), then the new one twice.
+- **Stash Settings > Sign-in > Change password** asks for the current password again (so a browser someone walked away from cannot be used to take the stash over), then the new one twice.
 - Everyone else is signed out and the read-only and drop-box links are cancelled; the person who changed it stays signed in for the time they had left.
 - Wrong current passwords count towards the same lockout as unlocking.
 - A stash with no password cannot get one this way, because anyone with its name could then lock everyone else out; only the admin can do that.
@@ -289,13 +289,13 @@ _How long a stash lives, and what it is set up to hold._
 ### ⏳ Auto-expiry
 
 - Pick 1 hour to 1 year (and "Never" when the admin allows it).
-- The box starts on 1 day, or on 30 days when you are signed in; the admin can change both in Admin > Server settings > Stash rules.
+- The box starts on 1 day, or on 30 days when you are signed in; the admin can change both in Admin > Server Settings > Stash rules.
 - A stash is deleted with everything in it when its time is up.
 - "Extend" restarts the timer.
 
 ### ⏰ Extend a stash
 
-- The clock chip in the header (the time left) is a button when you may extend the stash, and so are **Extend** (in the three-dot menu on a phone) and **Stash settings > Stash > Expires**.
+- The clock chip in the header (the time left) is a button when you may extend the stash, and so are **Extend** (in the three-dot menu on a phone) and **Stash Settings > Stash > Expires**.
 - They open one dialog: pick how long the stash should live from now (1 hour, 1 day, 7 days, 30 days, and **Never** when the server allows stashes that never expire).
 - Only lengths that end later than the stash does now are offered, the stash's usual length is marked as the way to restart its timer, and a message says which stash was extended and when it now ends.
 - **Who may**: for a stash with an **owner**, only the owner (a person who merely knows its password cannot, and neither can an admin); for a guest's stash, anyone with full access, as before.
@@ -304,14 +304,14 @@ _How long a stash lives, and what it is set up to hold._
 
 ### ✏️ Renaming a stash
 
-- **Stash settings > General > Stash name** (the field is always there: change it and press Rename; its owner, or anyone with full access on a guest's stash).
+- **Stash Settings > General > Stash name** (the field is always there: change it and press Rename; its owner, or anyone with full access on a guest's stash).
 - The note count, pins, expiry and password stay.
 - The old address stops working at once and the old name stays reserved (see **Reserved names** below), read-only and drop-box links are cancelled (they carry the old name), and on a password-protected stash everyone else has to sign in again while the person who renamed it stays signed in.
 - Open pages on other devices follow the new address.
 
 ### 🧰 What a stash can hold
 
-- **Stash settings > Organize** sets it to notes and files (the default), **notes only** or **files only**.
+- **Stash Settings > Organize** sets it to notes and files (the default), **notes only** or **files only**.
 - It applies to everyone who can add, drop-box links and the API too; the page hides what cannot be added, and the server refuses it (403) before reading an upload.
 - What is already in the stash stays.
 
@@ -321,7 +321,7 @@ _Bring clips in from another app, or take them out._
 
 ### 📥 Import from a file
 
-- **Stash settings > Import / Export > Choose a file** reads a **Clipper for Android** backup (`.json`), or Stashly's own simple format. **Download a sample file** shows that format, so clips from any other app can be moved in by writing them in it. Whoever has full access can import, into a stash that takes notes.
+- **Stash Settings > Import / Export > Choose a file** reads a **Clipper for Android** backup (`.json`), or Stashly's own simple format. **Download a sample file** shows that format, so clips from any other app can be moved in by writing them in it. Whoever has full access can import, into a stash that takes notes.
 - Each Clipper folder is a tick box, so some can be left out (**Select all** and **Select none** help with a long list). **Make folders into tags** turns each folder into a tag on its clips: a folder called "Work notes" becomes `work-notes`.
 - Clips keep the date they were made and whether they were pinned. Empty clips, and ones bigger than a note can be on this server, are left out and counted.
 - A lone carriage return in a clip (some Android apps write one) becomes a normal line break. A tag from the file is made to fit: lower case, `-` for other characters, 24 characters, 8 per clip.
@@ -343,6 +343,14 @@ _Bring clips in from another app, or take them out._
 - It offers the stashes you can read: your own, the ones shared with you by name (read only too), and followed ones you still have the password for. The same rules apply (no burn-after-reading notes).
 - The same from a script: `GET /api/me/export` (every stash) or `GET /api/me/export?stash=a&stash=b` (some). At most 500 stashes and the same 4 GB limit; 10 exports per 15 minutes.
 
+### 📦 Restore
+
+- **Restore** (home page, next to Export) reads a zip made by Export, a whole backup or a single stash's **Everything (.zip)**. Choose the file and you see every stash in it, with its notes and files, before anything is added.
+- A stash whose name is free is created for you. If the name exists you choose: **add what is missing** (only into a stash you can change; notes and files already there are not repeated) or **restore as a copy** under another name (one is suggested). Untick a stash to skip it.
+- Restored stashes are **private to you** and expire like a new stash of yours; titles, pins, tags, secret flags and dates come back. Burn-after-reading notes were never in the zip. Size, type and count limits apply as for an upload; what does not fit is listed afterwards.
+- The zip waits on the server for 30 minutes at most (one per person), then is deleted; a damaged zip or file fails only that stash. The upload is capped by `MAX_TOTAL_MB`; 40 requests per 15 minutes.
+- Scripts: `POST /api/me/restore` (the zip as the body), then `POST /api/me/restore/ID` with the choices.
+
 ## 🖥️ The page itself
 
 _Layout, header and navigation._
@@ -351,10 +359,10 @@ _Layout, header and navigation._
 
 Drag the divider between the clip list and the open clip to make the list wider or narrower (double-click it, or press Home, to reset; the arrow keys work when it is focused). The width is remembered in your browser.
 
-### 🧭 The header and Stash settings
+### 🧭 The header and Stash Settings
 
 - **On a phone** the header is one row under the top bar: the stash name (cut with "..." when it is long), the padlock, the clip count, a green Live dot, the time left and the pages open, as on a wide screen.
-- The buttons (Copy latest, Copy link, QR code, Share links, Extend, and Follow and Pin when you are signed in) are in a **three-dot menu** in the top bar, next to Close and Stash settings, with their words.
+- The buttons (Copy latest, Copy link, QR code, Share links, Extend, and Follow and Pin when you are signed in) are in a **three-dot menu** in the top bar, next to Close and Stash Settings, with their words.
 - The menu lists only the buttons that apply to you, shows Follow and Pin as on or off, and works with the keyboard (arrows, Escape); it is hidden while a clip is open, where the clip's own buttons take over. the header keeps the everyday buttons (QR code, Copy latest, Copy link, Share links, Extend, Log out or Exit).
 - Everything rarely needed is behind the **gear icon** at its right end. The groups are down the left side (tabs across the top on a phone), one group at a time, with a short hint on each setting and the detail in its tooltip (or under it from the small **i**):
 - **General**: the stash's **name**, as a field you change and press Rename on; **Expires** with Extend; **Owner**, to pass it on.
@@ -371,6 +379,6 @@ Drag the divider between the clip list and the open clip to make the list wider 
 _The Android back gesture, a browser's Back, in the installed app too._
 
 - It closes what is open on top of the page before it leaves the page.
-- Opening a dialog (Stash settings, QR code, Share links and the rest), the phone's side menu, the three-dot menu, or a clip on a phone (where it fills the screen) adds one step to the history, so Back closes that and nothing else; Back again, with nothing open, goes to the page before, and from the first page of the installed app it closes the app as any app does.
+- Opening a dialog (Stash Settings, QR code, Share links and the rest), the phone's side menu, the three-dot menu, or a clip on a phone (where it fills the screen) adds one step to the history, so Back closes that and nothing else; Back again, with nothing open, goes to the page before, and from the first page of the installed app it closes the app as any app does.
 - Closing something with its own button, Escape or a tap outside takes its step away again, so Back never lands on a screen that is already closed.
 - The stash's own address does not change.

@@ -56,7 +56,7 @@
     }
 
     function show(clip) {
-        var title = clip.title || 'Shared clip';
+        var title = clip.title || 'Shared Clip';
         document.title = title + ' · Stashly';
         $('clipTitle').textContent = title;
         var when = new Date(clip.createdAt).toLocaleString();

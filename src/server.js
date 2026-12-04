@@ -9,6 +9,7 @@ const { createMcpRoutes } = require('./routes/mcpRoutes');
 const { createOAuthRoutes } = require('./routes/oauthRoutes');
 const createAdminRoutes = require('./routes/adminRoutes');
 const createUserRoutes = require('./routes/userRoutes');
+const { RestoreController } = require('./controllers/restoreController');
 const UserController = require('./controllers/userController');
 const { UserModel } = require('./models/userModel');
 const { UserAuth } = require('./utils/userAuth');
@@ -170,7 +171,7 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
     app.use('/api/stashes', createStashRoutes({ controller, config }));
     // A link to one clip: public, the token is the access (no stash, no cookie)
     app.use('/api/clips', createClipRoutes({ controller, config }));
-    // The MCP endpoint exists only when it was switched on (Admin > Server settings > MCP) as the server started, so turning it on or
+    // The MCP endpoint exists only when it was switched on (Admin > Server Settings > MCP) as the server started, so turning it on or
     // off takes effect after a restart. Off, /mcp is simply not there.
     config.mcpRunning = Boolean(config.mcpEnabled);
     if (config.mcpRunning) {
@@ -179,7 +180,8 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
         app.use(createOAuthRoutes({ users, userAuth, config, audit, now }));
     }
     app.use('/api/admin', createAdminRoutes({ controller: adminController, users: userController, adminAuth, config }));
-    app.use('/api', createUserRoutes({ controller: userController, config }));
+    const restore = new RestoreController({ model, users, stashes: controller, readable: user => userController.readableStashes(user), config, now, audit });
+    app.use('/api', createUserRoutes({ controller: userController, restore, config }));
     app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
     // Pages and static files read from disk, so they are rate limited too (per IP, the same budget as other reads)

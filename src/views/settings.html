@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
-    <title>User settings · Stashly</title>
+    <title>User Settings · Stashly</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/icons/icon-180.png">
@@ -70,23 +70,23 @@
         <section id="stateLogin" class="view hidden">
             <div class="state-card card">
                 <h2>Sign in to see your user settings</h2>
-                <p>User settings belong to your account.</p>
+                <p>User Settings belong to your account.</p>
                 <a class="button-link" href="/account">Sign in</a>
             </div>
         </section>
 
         <section id="stateNotAdmin" class="view hidden">
             <div class="state-card card">
-                <h2>Server settings are for admins</h2>
-                <p>Sign in as an admin to change how this server behaves. Your own settings are under User settings.</p>
-                <a class="button-link" href="/settings">User settings</a>
+                <h2>Server Settings are for admins</h2>
+                <p>Sign in as an admin to change how this server behaves. Your own settings are under User Settings.</p>
+                <a class="button-link" href="/settings">User Settings</a>
             </div>
         </section>
 
         <section id="viewSettings" class="view hidden">
             <header class="view-header">
                 <div class="view-title">
-                    <h1 id="pageTitle">User settings</h1>
+                    <h1 id="pageTitle">User Settings</h1>
                     <span id="whoInfo" class="muted"></span>
                     <span id="roleChip" class="chip"></span>
                 </div>
@@ -106,12 +106,12 @@
             <div id="accountStash" hidden>
                 <div id="accountContent" class="settings-stack">
                     <section id="managedNote" class="card settings-section hidden" aria-labelledby="managedTitle">
-                        <h2 id="managedTitle">Managed by the server</h2>
+                        <h2 id="managedTitle">Managed by the Server</h2>
                         <p class="muted">This account is set by <code>ADMIN_USERNAME</code> and <code>ADMIN_PASSWORD</code> in the server's environment, so its details are changed there.</p>
                     </section>
                     <!-- New sections go here as their own card: <section class="card settings-section"> with an h2 and its form -->
                     <section class="card settings-section" id="profileSection" aria-labelledby="profileTitle">
-                        <h2 id="profileTitle">Your details</h2>
+                        <h2 id="profileTitle">Your Details</h2>
                         <form id="profileForm" novalidate>
                             <div class="field">
                                 <label for="profileName">Name <span class="optional">(optional)</span></label>
@@ -164,11 +164,11 @@
                     </section>
 
                     <section class="card settings-section hidden" id="mcpSection" aria-labelledby="mcpTitle">
-                        <h2 id="mcpTitle">AI assistants</h2>
-                        <p class="muted">A token lets an AI assistant (Claude Code, Codex, opencode, VS Code, Cursor, Gemini CLI, Antigravity and others) act as you. It only reaches stashes whose Stash settings have &ldquo;Let AI assistants use this stash&rdquo; switched on. Name each token after where it is used; the last four characters help you match it to the one in a client.</p>
+                        <h2 id="mcpTitle">AI Assistants</h2>
+                        <p class="muted">A token lets an AI assistant (Claude Code, Codex, opencode, VS Code, Cursor, Gemini CLI, Antigravity and others) act as you. It only reaches stashes whose Stash Settings have &ldquo;Let AI assistants use this stash&rdquo; switched on. Name each token after where it is used; the last four characters help you match it to the one in a client.</p>
                         <div class="mcp-default">
                             <label class="opt"><input type="checkbox" id="mcpDefaultToggle" /> Let AI assistants use the stashes I make from now on</label>
-                            <span class="muted">Secret and burn-after-reading notes stay hidden from them. Each stash has its own switch in its Stash settings, and in the menu on My stashes.</span>
+                            <span class="muted">Secret and burn-after-reading notes stay hidden from them. Each stash has its own switch in its Stash Settings, and in the menu on My stashes.</span>
                         </div>
                         <ul id="mcpTokenList" class="mcp-tokens" aria-label="Your tokens"></ul>
                         <form id="mcpTokenForm" novalidate>

@@ -69,6 +69,7 @@
                 <div class="header-actions">
                     <button type="button" id="logoutButton" class="ghost small hidden">Sign out</button>
                     <button type="button" id="exportButton" class="ghost small hidden" aria-haspopup="dialog" title="Download your stashes as one zip">Export</button>
+                    <button type="button" id="restoreButton" class="ghost small hidden" aria-haspopup="dialog" title="Restore stashes from a zip made by Export">Restore</button>
                     <button type="button" id="addStashButton" class="primary add-stash" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Add stash</span></button>
                 </div>
             </header>
@@ -105,7 +106,7 @@
 
         <section id="stateLogin" class="view hidden">
             <form id="loginForm" class="state-card card" novalidate>
-                <h2>Sign in</h2>
+                <h2>Sign In</h2>
                 <p>Sign in to follow stashes and see them all in one place. You do not need an account to use a stash.</p>
                 <div class="field">
                     <label for="loginUsername">Username</label>
@@ -125,7 +126,7 @@
         <!-- Opened from the link in a reset email: /account#reset=TOKEN -->
         <section id="stateReset" class="view hidden">
             <form id="resetForm" class="state-card card" novalidate>
-                <h2>Choose a new password</h2>
+                <h2>Choose a New Password</h2>
                 <p>This signs you out everywhere. Then sign in with the new password.</p>
                 <div class="field">
                     <label for="resetPassword">New password</label>
@@ -173,15 +174,15 @@
                 <ul id="ownedList" class="follow-list" aria-label="Created by You"></ul>
             </section>
             <section id="editGroup" class="stash-group hidden" aria-labelledby="editTitle">
-                <h2 id="editTitle" class="group-title">Can edit <span id="editCount" class="group-count"></span></h2>
+                <h2 id="editTitle" class="group-title">Can Edit <span id="editCount" class="group-count"></span></h2>
                 <ul id="editList" class="follow-list" aria-label="Stashes you can edit"></ul>
             </section>
             <section id="viewGroup" class="stash-group hidden" aria-labelledby="viewTitle">
-                <h2 id="viewTitle" class="group-title">Read only <span id="viewCount" class="group-count"></span></h2>
+                <h2 id="viewTitle" class="group-title">Read Only <span id="viewCount" class="group-count"></span></h2>
                 <ul id="viewList" class="follow-list" aria-label="Read-only stashes"></ul>
             </section>
             <section id="lockedGroup" class="stash-group hidden" aria-labelledby="lockedTitle">
-                <h2 id="lockedTitle" class="group-title">Needs the password <span id="lockedCount" class="group-count"></span></h2>
+                <h2 id="lockedTitle" class="group-title">Needs the Password <span id="lockedCount" class="group-count"></span></h2>
                 <ul id="lockedList" class="follow-list" aria-label="Stashes that need the password again"></ul>
             </section>
             <div id="followEmpty" class="card empty-guide hidden">
@@ -198,7 +199,7 @@
         </section>
         <!-- Not signed in (or no accounts): the stashes opened on this device, from this browser's own memory (home-actions.js) -->
         <section id="recentGroup" class="view stash-group hidden" aria-labelledby="recentTitle">
-            <h2 id="recentTitle" class="group-title">Opened on this device <span id="recentCount" class="group-count"></span></h2>
+            <h2 id="recentTitle" class="group-title">Opened on This Device <span id="recentCount" class="group-count"></span></h2>
             <ul id="recentList" class="follow-list" aria-label="Stashes opened on this device"></ul>
             <p id="recentEmpty" class="empty-state hidden">Stashes you open here are listed so you can find them again. Nothing yet: open one above, or press <b>Add stash</b>.</p>
         </section>
@@ -207,7 +208,7 @@
     <!-- Add stash: the create form, in a popup (home-actions.js) -->
     <dialog id="createDialog" class="qr-dialog share-dialog" aria-labelledby="createTitle">
         <form id="createForm" class="qr-body share-body" novalidate>
-            <h2 id="createTitle">Add a stash</h2>
+            <h2 id="createTitle">Add a Stash</h2>
             <p class="muted">A name, and anything you want to lock it with.</p>
             <div id="createFields">
                 <div class="field">
@@ -247,7 +248,7 @@
     <!-- Export my stashes: pick which, download one zip with a folder for each (home-export.js) -->
     <dialog id="exportDialog" class="qr-dialog share-dialog" aria-labelledby="exportTitle">
         <form id="exportForm" class="qr-body share-body" novalidate>
-            <h2 id="exportTitle">Export my stashes</h2>
+            <h2 id="exportTitle">Export My Stashes</h2>
             <p class="muted">One zip, a folder for each stash you tick. Burn-after-reading notes are left out.</p>
             <div class="export-tools">
                 <button type="button" id="exportSelectAll" class="link-button">Select all</button>
@@ -262,9 +263,25 @@
         </form>
     </dialog>
 
+    <!-- Restore stashes from an export zip: look inside, choose per stash (home-restore.js) -->
+    <dialog id="restoreDialog" class="qr-dialog share-dialog" aria-labelledby="restoreTitle">
+        <form id="restoreForm" class="qr-body share-body" novalidate>
+            <h2 id="restoreTitle">Restore Stashes</h2>
+            <p class="muted">Choose a zip made with Export. You will see what is in it before anything is added.</p>
+            <label class="restore-file"><input type="file" id="restoreFile" accept=".zip,application/zip"></label>
+            <p id="restoreNotice" class="muted"></p>
+            <div id="restoreList" class="export-list"></div>
+            <p id="restoreStatus" class="form-status" role="status"></p>
+            <div class="qr-actions">
+                <button type="button" id="restoreCancel" class="ghost">Cancel</button>
+                <button type="submit" id="restoreGo" class="primary hidden" disabled>Restore</button>
+            </div>
+        </form>
+    </dialog>
+
     <dialog id="forgotDialog" class="qr-dialog share-dialog" aria-labelledby="forgotTitle">
         <form id="forgotForm" class="qr-body share-body" novalidate>
-            <h2 id="forgotTitle">Reset your password</h2>
+            <h2 id="forgotTitle">Reset Your Password</h2>
             <p class="muted">Enter your username or the email address on your account. If we find it, we send a link to choose a new password.</p>
             <div class="field">
                 <label for="forgotIdentifier">Username or email</label>
@@ -281,7 +298,7 @@
 
     <dialog id="refollowDialog" class="qr-dialog share-dialog" aria-labelledby="refollowTitle">
         <form id="refollowForm" class="qr-body share-body" novalidate>
-            <h2 id="refollowTitle">Enter the password again</h2>
+            <h2 id="refollowTitle">Enter the Password Again</h2>
             <p class="muted" id="refollowIntro"></p>
             <div class="field">
                 <label for="refollowPassword">Password</label>
@@ -306,6 +323,7 @@
     <script src="/account.js"></script>
     <script src="/home-actions.js"></script>
     <script src="/home-export.js"></script>
+    <script src="/home-restore.js"></script>
     <div id="pageReady" hidden></div>
 </body>
 </html>

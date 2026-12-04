@@ -172,7 +172,7 @@
         $('importGo').disabled = true;
         busy = false;
         doneMode = false;
-        $('importTitle').textContent = 'Import clips';
+        $('importTitle').textContent = 'Import Clips';
         $('importCancel').classList.remove('hidden');
         $('importModeRow').classList.add('hidden');
         document.querySelector('input[name="importMode"][value="tags"]').checked = true;

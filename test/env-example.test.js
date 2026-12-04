@@ -1,4 +1,4 @@
-// .env.example holds what must be set before the server starts. Everything that can be changed in Admin > Server settings is
+// .env.example holds what must be set before the server starts. Everything that can be changed in Admin > Server Settings is
 // left out of it (the environment can still give those a starting value, and the README lists them). This test keeps
 // the file, the settings page and the code in step: add a variable to the code and it has to be in one place or the other.
 const test = require('node:test');
@@ -47,9 +47,9 @@ test('every variable the server reads is in .env.example or is a starting value 
 
 test('.env.example does not list what the admin page already controls', () => {
     const doubled = IN_SETTINGS.filter(name => inExample.has(name));
-    assert.deepEqual(doubled, [], `these are in Admin > Server settings, so they do not belong in .env.example: ${doubled.join(' ')}`);
+    assert.deepEqual(doubled, [], `these are in Admin > Server Settings, so they do not belong in .env.example: ${doubled.join(' ')}`);
     // it says where the rest went
-    assert.match(example, /Admin > Settings/);
+    assert.match(example, /Admin > Server Settings/);
 });
 
 test('.env.example only names variables the server reads', () => {
@@ -62,7 +62,7 @@ test('every variable that has a setting is a real setting, and is documented in 
         assert.ok(read.has(name), `${name} is read by the server`);
         const row = readme.split('\n').find(line => line.startsWith(`| \`${name}\` |`));
         assert.ok(row, `${name} has a row in docs/configuration.md`);
-        assert.ok(row.includes('Admin > Server settings'), `${name}'s configuration row points to Admin > Server settings`);
+        assert.ok(row.includes('Admin > Server Settings'), `${name}'s configuration row points to Admin > Server Settings`);
     }
     // the settings page has a setting for each group the configuration doc names
     const groups = new Set(Object.values(FIELDS).map(field => field.group));

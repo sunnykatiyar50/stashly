@@ -1,4 +1,4 @@
-// Settings that used to be set only in the environment and can now be changed in Admin > Server settings, with no restart
+// Settings that used to be set only in the environment and can now be changed in Admin > Server Settings, with no restart
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');

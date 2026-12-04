@@ -914,7 +914,7 @@ body:not(.stash-open) .in-topbar { display: none; }
     .chip .chip-short svg { width: 13px; height: 13px; }
 }
 
-/* ===== Admin settings: centred on the page, roomier tabs and rows ===== */
+/* ===== Admin Settings: centred on the page, roomier tabs and rows ===== */
 #viewSettings > .view-header, #viewSettings > .settings-card { width: 100%; max-width: 1000px; margin-left: auto; margin-right: auto; }
 #viewSettings { padding-top: 22px; gap: 14px; }
 #viewSettings .view-title { flex-direction: column; align-items: flex-start; gap: 4px; }
@@ -1269,3 +1269,9 @@ body.sidebar-collapsed .nav-link.has-sub::after { display: none; }
 .export-row:hover { background: var(--surface-alt); }
 .export-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .export-who { font-size: 12.5px; white-space: nowrap; }
+.restore-row + .restore-row { border-top: 1px solid var(--border); }
+.restore-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 12px 9px 40px; font-size: 13px; }
+.restore-more select, .restore-more input[type="text"] { min-width: 0; max-width: 100%; }
+.restore-result { padding: 7px 12px; font-size: 13.5px; overflow-wrap: anywhere; }
+.restore-result.error { color: var(--danger, #b3261e); }
+.restore-file { display: block; margin: 4px 0 8px; }
