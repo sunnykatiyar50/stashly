@@ -240,11 +240,11 @@
                     <label for="vaultRepeatInput">Repeat the passphrase</label>
                     <input type="password" id="vaultRepeatInput" autocomplete="new-password" maxlength="1000" aria-describedby="vaultRepeatError" />
                     <small class="field-error" id="vaultRepeatError" role="alert"></small>
-                    <div class="field vault-field">
-                    <label class="opt" title="Notes and files are locked in this browser with your passphrase. The server never sees the passphrase or the content, so even whoever runs it cannot read them."><input type="checkbox" id="vaultInput" /> Vault: end-to-end encrypted</label>
-                    <small class="field-hint hidden" id="vaultHint">Notes and files are locked in your browser with the passphrase below, and the server only holds scrambled data. Nobody can reset a forgotten passphrase: you get a recovery code to keep. A Vault stash has no share links or search on the server, and it must be opened over https.</small>
                 </div>
-            </div>
+                <div class="field vault-field">
+                    <label class="opt" title="Notes and files are locked in this browser with your passphrase. The server never sees the passphrase or the content, so even whoever runs it cannot read them."><input type="checkbox" id="vaultInput" /> Vault: end-to-end encrypted</label>
+                    <small class="field-hint hidden" id="vaultHint">Notes and files are locked in your browser with the passphrase above, and the server only holds scrambled data. Nobody can reset a forgotten passphrase: you get a recovery code to keep. A Vault stash has no share links or search on the server, and it must be opened over https.</small>
+                </div>
             </div>
             <div id="vaultCodeBox" class="hidden">
                 <p><strong>Your recovery code.</strong> It is the only way back in if the passphrase is forgotten, and it is shown once. Keep it somewhere safe, apart from the passphrase (a password manager or on paper).</p>

@@ -432,3 +432,11 @@ test('notes imported into a Vault are sealed in the page: the server stores ciph
     }
     assert.equal((await agent.post(`${base}/query`).send({ preview: false, limit: 50 }).expect(200)).body.items.length, 2);
 });
+
+test('the Add stash form: the Vault checkbox is not inside the hidden repeat-passphrase field', () => {
+    const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'views', 'account.html'), 'utf8');
+    const start = html.indexOf('id="vaultRepeatField"');
+    const end = html.indexOf('</div>', start);
+    assert.ok(start > 0 && html.indexOf('id="vaultInput"') > end, 'the checkbox sits outside the repeat field');
+    assert.equal((html.match(/<div/g) || []).length, (html.match(/<\/div>/g) || []).length);
+});
