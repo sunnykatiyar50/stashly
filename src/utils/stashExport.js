@@ -1,3 +1,4 @@
+const { once } = require('events');
 const { safeEntryName, fitsInZip, STORE, DEFLATE } = require('./zipWriter');
 const { deriveTitle } = require('./title');
 const { tagsOf } = require('./tags');
@@ -72,4 +73,34 @@ function planExport({ stash, rows, fileSize, now }) {
     return { entries: all, fits: fitsInZip(all.length, bytes, nameBytes) };
 }
 
-module.exports = { planExport };
+// Writes a plan's entries to a zip, each under `prefix` (a folder, with its slash) when one is given. Files are opened first and
+// streamed from disk, so a file that has vanished since the listing is skipped instead of left as a broken entry. Throws when the
+// connection closes or a read fails: the zip is then incomplete, and the caller must cut the connection.
+async function writeEntries(zip, entries, { files, prefix = '' }) {
+    for (const entry of entries) {
+        const name = prefix + entry.name;
+        if (entry.kind === 'file') {
+            const source = files.stream(entry.id);
+            try {
+                await once(source, 'open', { signal: zip.signal });
+            } catch (err) {
+                source.destroy();
+                if (zip.signal.aborted) throw err;
+                continue;
+            }
+            await zip.addStream(name, source, { method: entry.method });
+        } else {
+            await zip.addBuffer(name, entry.kind === 'note' ? entry.text : entry.data, { method: entry.method });
+        }
+    }
+}
+
+// Whether the entries of several plans, with extra names for the folders, fit one zip
+function fitsTogether(plans, extra = []) {
+    const all = [...plans.flatMap(plan => plan.entries), ...extra];
+    const bytes = all.reduce((sum, e) => sum + e.size, 0);
+    const nameBytes = all.reduce((sum, e) => sum + Buffer.byteLength(e.name), 0) + plans.length * 120;
+    return fitsInZip(all.length, bytes, nameBytes);
+}
+
+module.exports = { planExport, writeEntries, fitsTogether };
