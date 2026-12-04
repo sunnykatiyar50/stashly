@@ -49,7 +49,7 @@ test('.env.example does not list what the admin page already controls', () => {
     const doubled = IN_SETTINGS.filter(name => inExample.has(name));
     assert.deepEqual(doubled, [], `these are in Admin > Server settings, so they do not belong in .env.example: ${doubled.join(' ')}`);
     // it says where the rest went
-    assert.match(example, /Admin > Settings/);
+    assert.match(example, /Admin > Server Settings/);
 });
 
 test('.env.example only names variables the server reads', () => {
