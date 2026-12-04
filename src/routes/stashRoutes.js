@@ -22,7 +22,7 @@ function createStashRoutes({ controller, config }) {
     const write = [c.loadStash, c.allow('full', 'drop')];
     const anyRole = [c.loadStash, c.allow('full', 'view', 'drop')];
 
-    // The limits that can be changed in Admin > Server settings are read on each request (a function), so a change applies at once
+    // The limits that can be changed in Admin > Server Settings are read on each request (a function), so a change applies at once
     const createLimiter = limiter(60 * 1000, () => config.rateCreate, 'Too many stashes created, slow down.');
     const postLimiter = limiter(60 * 1000, () => config.ratePost, 'Too many notes, slow down.');
     const uploadLimiter = limiter(60 * 1000, () => config.rateUpload, 'Too many uploads, slow down.');

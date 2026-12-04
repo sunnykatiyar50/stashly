@@ -914,7 +914,7 @@ body:not(.stash-open) .in-topbar { display: none; }
     .chip .chip-short svg { width: 13px; height: 13px; }
 }
 
-/* ===== Admin settings: centred on the page, roomier tabs and rows ===== */
+/* ===== Admin Settings: centred on the page, roomier tabs and rows ===== */
 #viewSettings > .view-header, #viewSettings > .settings-card { width: 100%; max-width: 1000px; margin-left: auto; margin-right: auto; }
 #viewSettings { padding-top: 22px; gap: 14px; }
 #viewSettings .view-title { flex-direction: column; align-items: flex-start; gap: 4px; }

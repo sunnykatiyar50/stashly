@@ -133,7 +133,7 @@ function detectFile(fileName, buffer, mode = 'safe') {
 
     // Any other file: text is always fine; other content depends on the mode
     if (isText(buffer)) return { mime: PLAIN, image: false };
-    if (mode === 'safe') return { error: `This file type isn't allowed. Allowed: ${ALLOWED_SUMMARY}. Whoever manages the stash can allow more in its Stash settings.` };
+    if (mode === 'safe') return { error: `This file type isn't allowed. Allowed: ${ALLOWED_SUMMARY}. Whoever manages the stash can allow more in its Stash Settings.` };
     if (mode === 'no-programs' && isProgram(buffer)) return { error: "Programs aren't allowed." };
     return { mime: OCTET, image: false };
 }

@@ -31,7 +31,7 @@ test('stashes are listed by what you can do; the name opens the stash, and Setti
     assert.match(js, /var open = make\('a', nameClass \+ ' row-link', shown\);\s*open\.href = '\/s\/' \+ encodeURIComponent\(stash\.slug\);/);
     assert.doesNotMatch(js, /'Open'\)/);
     // Settings opens the stash on its Options, only for a stash you own
-    assert.match(js, /if \(stash\.owned\) \{\s*items\.push\(\{ label: 'Stash settings', ariaLabel: 'Stash settings for ' \+ shown, onClick: function \(\) \{ location\.href = '\/s\/' \+ encodeURIComponent\(stash\.slug\) \+ '#options'; \} \}\);/);
+    assert.match(js, /if \(stash\.owned\) \{\s*items\.push\(\{ label: 'Stash Settings', ariaLabel: 'Stash Settings for ' \+ shown, onClick: function \(\) \{ location\.href = '\/s\/' \+ encodeURIComponent\(stash\.slug\) \+ '#options'; \} \}\);/);
     // The green Owner tag stays; Unfollow (red) only for stashes someone else made, after a divider
     assert.match(js, /if \(stash\.owned\) id\.appendChild\(make\('span', 'chip owner-chip', 'Owner'\)\)/);
     assert.match(js, /if \(!stash\.owned\) \{\s*if \(items\.length\) items\.push\(null\);\s*items\.push\(\{ label: 'Unfollow', danger: true/);

@@ -8,7 +8,7 @@ const { generateLinkToken, hashLinkToken } = require('../utils/token');
 // registers itself (POST /oauth/register), sends the person to /oauth/authorize to approve it, and then trades the code it is
 // handed for tokens (POST /oauth/token). Only public apps with PKCE (S256) are supported: nothing secret is kept by an app.
 //
-// What an app ends up with is an access token that acts exactly like one made under User settings > MCP: it is a row of mcp_tokens,
+// What an app ends up with is an access token that acts exactly like one made under User Settings > MCP: it is a row of mcp_tokens,
 // so it is listed and revoked there, and the stashes it reaches are the ones their owner switched on for assistants. The difference
 // is that it expires (an hour), and a refresh token (used once, 90 days) gets the app a new one without asking the person again.
 // Mounted only while the MCP server runs.
@@ -173,7 +173,7 @@ function createOAuthRoutes({ users, userAuth, config, audit, now = () => new Dat
             return res.json({ redirect: redirectBack(body.redirect_uri, { error: 'access_denied', error_description: 'The user did not approve.', state }) });
         }
         if (!users.hasOAuthToken(req.user.id, found.client.id) && users.countMcpTokens(req.user.id) >= MAX_TOKENS) {
-            return res.status(409).json({ error: 'too_many_tokens', error_description: `You already have ${MAX_TOKENS} tokens. Revoke one under User settings > MCP first.` });
+            return res.status(409).json({ error: 'too_many_tokens', error_description: `You already have ${MAX_TOKENS} tokens. Revoke one under User Settings > MCP first.` });
         }
         sweep();
         if (codes.size > 2000) return res.status(503).json({ error: 'temporarily_unavailable', error_description: 'Try again in a moment.' });

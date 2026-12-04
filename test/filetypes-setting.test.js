@@ -42,7 +42,7 @@ test('only a known mode is accepted, and the refusal tells where to change it', 
     }
     assert.equal((await request(ctx.app).get(base).expect(200)).body.fileTypes, 'safe');
     const refused = await upload(ctx, base, 'app.apk').expect(415);
-    assert.match(refused.body.error, /Stash settings/);
+    assert.match(refused.body.error, /Stash Settings/);
 });
 
 test('a resumable upload follows the stash choice too', async () => {

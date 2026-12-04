@@ -1,5 +1,5 @@
 // Two pages share this script. Settings (/settings) is personal and the same for everyone: My account (your name, username, email
-// and password) and MCP (the tokens that let an AI assistant act as you). Server settings (/admin/settings, admins only, under the
+// and password) and MCP (the tokens that let an AI assistant act as you). Server Settings (/admin/settings, admins only, under the
 // Admin menu) holds how the server behaves, one tab per group (Limits, Security, Email, ...), saved with their own buttons.
 (function () {
     'use strict';
@@ -352,7 +352,7 @@
             detail.appendChild(readonlyRow(url, 'MCP address'));
 
             detail.appendChild(el('strong', null, 'Access tokens'));
-            detail.appendChild(el('small', 'field-hint', 'Every user makes their own under User settings > MCP (only a hash is kept). You can revoke any of them here, and each stash\'s owner chooses which stashes assistants may use.'));
+            detail.appendChild(el('small', 'field-hint', 'Every user makes their own under User Settings > MCP (only a hash is kept). You can revoke any of them here, and each stash\'s owner chooses which stashes assistants may use.'));
             if (!state.tokens.length) {
                 detail.appendChild(el('small', 'field-hint', 'No tokens yet.'));
             }
@@ -847,8 +847,8 @@
         $('passwordSection').classList.toggle('hidden', managed);
         if (SERVER_PAGE) {
             // How the server behaves: admins only
-            document.title = 'Server settings · Stashly';
-            $('pageTitle').textContent = 'Server settings';
+            document.title = 'Server Settings · Stashly';
+            $('pageTitle').textContent = 'Server Settings';
             if (me.role !== 'admin') return show('notAdmin');
             show('settings');
             return loadSettings();

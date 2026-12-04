@@ -415,7 +415,7 @@
         var shown = stash.label || stash.slug;
         var items = [];
         if (stash.owned) {
-            items.push({ label: 'Stash settings', ariaLabel: 'Stash settings for ' + shown, onClick: function () { location.href = '/s/' + encodeURIComponent(stash.slug) + '#options'; } });
+            items.push({ label: 'Stash Settings', ariaLabel: 'Stash Settings for ' + shown, onClick: function () { location.href = '/s/' + encodeURIComponent(stash.slug) + '#options'; } });
         }
         if (!stash.needsPassword) {
             items.push({

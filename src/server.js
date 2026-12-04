@@ -171,7 +171,7 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
     app.use('/api/stashes', createStashRoutes({ controller, config }));
     // A link to one clip: public, the token is the access (no stash, no cookie)
     app.use('/api/clips', createClipRoutes({ controller, config }));
-    // The MCP endpoint exists only when it was switched on (Admin > Server settings > MCP) as the server started, so turning it on or
+    // The MCP endpoint exists only when it was switched on (Admin > Server Settings > MCP) as the server started, so turning it on or
     // off takes effect after a restart. Off, /mcp is simply not there.
     config.mcpRunning = Boolean(config.mcpEnabled);
     if (config.mcpRunning) {

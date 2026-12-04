@@ -1,9 +1,9 @@
-// Sends email through the SMTP server set in Admin > Server settings > Email. Nothing else in the server talks to a mail server:
+// Sends email through the SMTP server set in Admin > Server Settings > Email. Nothing else in the server talks to a mail server:
 // everything that sends goes through send(), so the rules below hold for every kind of message.
 //
 //  - Off until the admin turns it on and the server and the From address are filled in.
 //  - Addresses and subjects are checked: no line breaks (header injection), a sane shape, at most MAX_RECIPIENTS.
-//  - A cap on how many messages go out an hour (Admin > Server settings > Email), so a stolen account or a bug cannot turn
+//  - A cap on how many messages go out an hour (Admin > Server Settings > Email), so a stolen account or a bug cannot turn
 //    the server into a mail cannon.
 //  - Failures are described in plain words. The password never appears in an error, a log or a response.
 const nodemailer = require('nodemailer');

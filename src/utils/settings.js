@@ -201,7 +201,7 @@ const FIELDS = {
     },
     mcpEnabled: {
         group: 'MCP', label: 'Enable the MCP server', type: 'bool',
-        help: 'Lets AI assistants (Claude Code, Codex, Cursor and other MCP clients) create stashes, add and update notes and read them through this server, at /mcp. Each user makes their own access tokens under User settings > MCP, and an assistant can only use the stashes whose owner switched MCP on. It starts only when the server starts, so a change here takes effect after a restart. Needs the admin area.',
+        help: 'Lets AI assistants (Claude Code, Codex, Cursor and other MCP clients) create stashes, add and update notes and read them through this server, at /mcp. Each user makes their own access tokens under User Settings > MCP, and an assistant can only use the stashes whose owner switched MCP on. It starts only when the server starts, so a change here takes effect after a restart. Needs the admin area.',
         read: c => c.mcpEnabled, write: (c, v) => { c.mcpEnabled = v; },
     },
 };

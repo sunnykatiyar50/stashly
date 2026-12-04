@@ -1,6 +1,6 @@
 'use strict';
 // The Model Context Protocol side of Stashly, shared by the two ways of reaching it: bin/stashly-mcp.js (stdio, started by the
-// AI client) and the server's own POST /mcp endpoint (HTTP, switched on in Admin > Server settings > MCP). Both run exactly this code:
+// AI client) and the server's own POST /mcp endpoint (HTTP, switched on in Admin > Server Settings > MCP). Both run exactly this code:
 // the protocol (JSON-RPC) and four tools that let an assistant create a stash for a topic, push notes into it and read
 // them back. The tools talk to Stashly through its normal HTTP API, so every limit and rule of the server applies to them.
 //
@@ -43,7 +43,7 @@ function stashName(raw) {
 // is private to someone else is not given away by being asked about.
 async function usable(api, name) {
     const policy = await api.policy(name);
-    if (!policy.allowed) fail(`There is no stash called ${name}, or its owner has not switched on MCP access for it (Stash settings > Access).`);
+    if (!policy.allowed) fail(`There is no stash called ${name}, or its owner has not switched on MCP access for it (Stash Settings > Access).`);
     return policy;
 }
 
@@ -173,7 +173,7 @@ const TOOLS = [
             const all = await api.mine();
             const found = word ? all.filter(row => `${row.slug} ${row.label || ''}`.toLowerCase().includes(word)) : all;
             if (!found.length) {
-                return word ? 'No stash you can use matches.' : 'No stash is switched on for AI assistants yet. The owner of a stash turns it on in Stash settings > Access (or in User settings > MCP for the ones they make from now on). create_stash makes a new one.';
+                return word ? 'No stash you can use matches.' : 'No stash is switched on for AI assistants yet. The owner of a stash turns it on in Stash Settings > Access (or in User Settings > MCP for the ones they make from now on). create_stash makes a new one.';
             }
             const lines = found.slice(0, limit).map(row => {
                 const who = row.owned ? 'yours' : row.role === 'view' ? 'shared with you, read only' : 'shared with you, read and write';
@@ -206,7 +206,7 @@ const TOOLS = [
             return [
                 `Created stash "${name}".`,
                 `Link: ${api.link(name)}`,
-                made.private ? 'It is private: only the owner of this token, signed in, can open it. They can open it up in Stash settings > Access.'
+                made.private ? 'It is private: only the owner of this token, signed in, can open it. They can open it up in Stash Settings > Access.'
                     : password ? 'It is password protected; give the password to anyone who should open it.' : 'Anyone with this link can read and add to it.',
                 'Use the name above as `stash` in add_note and list_notes.',
             ].join('\n');

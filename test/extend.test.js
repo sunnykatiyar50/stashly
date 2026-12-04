@@ -207,5 +207,5 @@ test('the listing says whether Never is allowed, and the Extend dialog explains 
 
     const options = (await request(ctx.app).get('/stash-options.js').expect(200)).text;
     assert.match(options, /state\.stash\.expiresAt && !state\.stash\.neverAllowed/);
-    assert.match(options, /Never is not offered: this server does not allow stashes that never expire\. An admin can turn it on in Admin > Server settings > Stash rules\./);
+    assert.match(options, /Never is not offered: this server does not allow stashes that never expire\. An admin can turn it on in Admin > Server Settings > Stash rules\./);
 });
