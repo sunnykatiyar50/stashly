@@ -90,7 +90,7 @@ function createStashRoutes({ controller, config }) {
     router.get('/:slug/export', readLimiter, ...read, c.notVault, c.files.exportZip);
     router.get('/:slug/export/clipper', readLimiter, ...read, c.notVault, c.imports.exportClipper);
     // Clips brought in from a file: the page sends them in pieces of up to 500, so this body is bigger than a note's
-    router.post('/:slug/import', postLimiter, ...full, c.notVault, importBody, c.imports.importClips);
+    router.post('/:slug/import', postLimiter, ...full, importBody, c.imports.importClips);
     router.get('/:slug/events', readLimiter, ...read, c.stream);
     // GET never changes anything. POST also reads a burn-after-reading note, which deletes it.
     router.get('/:slug/latest', readLimiter, ...read, c.latest);

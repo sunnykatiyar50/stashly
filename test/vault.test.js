@@ -400,3 +400,35 @@ test('the export zip is a real zip: listed by the zip reader, with the right che
     // the stored bytes of the first entry are the notes, untouched
     assert.ok(zip.subarray(30 + 'notes.json'.length, 30 + 'notes.json'.length + a.length).equals(a));
 });
+
+test('notes imported into a Vault are sealed in the page: the server stores ciphertext, and a plain import is refused', async () => {
+    const ctx = makeApp();
+    const { made, base } = await vaultStash(ctx);
+    const agent = request.agent(ctx.app);
+    await agent.post(`${base}/unlock`).send({ password: made.authKey, session: '24h' }).expect(200);
+    const body = await V.encryptRequest(made.stashKey, 'POST', '/import', { items: [
+        { text: 'first secret 7741', title: 'One', tags: ['Work', '#Tax 2026'], pinned: true, createdAt: '2024-03-01T09:30:00Z' },
+        { text: 'second secret', createdAt: '2024-03-02T09:30:00Z' },
+        { text: '   ' },
+    ] });
+    assert.equal(body.items.length, 2);
+    assert.ok(body.items.every(item => V.isSealed(item.text)));
+    assert.ok(V.isSealed(body.items[0].title) && V.isSealed(body.items[0].sealedTags));
+    const res = await agent.post(`${base}/import`).send(body);
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.equal(res.body.added, 2);
+    const listing = (await agent.post(`${base}/query`).send({ preview: false, limit: 50 }).expect(200)).body;
+    assert.equal(listing.items.length, 2);
+    const opened = await Promise.all(listing.items.map(item => V.decryptItem(made.stashKey, { ...item, kind: 'note' })));
+    const first = opened.find(item => item.text === 'first secret 7741');
+    assert.ok(first && first.pinned && first.title === 'One');
+    assert.deepEqual(first.tags, ['work', 'tax-2026']);
+    assert.equal(first.createdAt, '2024-03-01T09:30:00.000Z');
+    const dump = JSON.stringify(ctx.db.prepare('SELECT * FROM items').all());
+    assert.ok(!/first secret|second secret|7741|tax-2026/.test(dump));
+    // plain text, a plain title or plain tags are refused, and nothing is added
+    for (const item of [{ text: 'plain' }, { ...body.items[1], title: 'Plain title' }, { ...body.items[1], sealedTags: 'work' }]) {
+        assert.equal((await agent.post(`${base}/import`).send({ items: [body.items[0], item] })).status, 400);
+    }
+    assert.equal((await agent.post(`${base}/query`).send({ preview: false, limit: 50 }).expect(200)).body.items.length, 2);
+});

@@ -4,6 +4,7 @@ const { StashPart } = require('./part');
 const { parseTitle, MAX_TITLE } = require('../../utils/title');
 const { MAX_TAGS, MAX_TAG, tagsOf } = require('../../utils/tags');
 const { contentOf } = require('./shared');
+const { isSealed, parseSealedTitle } = require('../../utils/vault');
 
 // A request carries at most this many clips (the page sends a big file in pieces)
 const MAX_IMPORT = 500;
@@ -48,7 +49,29 @@ class ImportController extends StashPart {
         const skipped = { empty: 0, tooLong: 0, full: 0 };
         const rows = [];
         const room = Math.max(0, this.config.maxItemsPerStash - this.model.usage(stash.id).items);
+        // A Vault stash: the page sealed every text, so the server only checks the shape and stores it as it came
+        const vault = Boolean(stash.vault);
         for (const item of items) {
+            if (vault) {
+                const sealedText = item && item.text;
+                if (typeof sealedText === 'string' && sealedText.length > this.config.maxNoteBytes) { skipped.tooLong++; continue; }
+                if (!isSealed(sealedText, this.config.maxNoteBytes)) return res.status(400).json({ error: 'The notes of a Vault are sent sealed.', vault: true });
+                if (rows.length >= room) { skipped.full++; continue; }
+                const sealedTitle = parseSealedTitle(item.title);
+                const tags = item.sealedTags;
+                if (sealedTitle.error || (tags !== undefined && tags !== null && !(typeof tags === 'string' && /^v1\.[A-Za-z0-9_-]{38,4000}$/.test(tags)))) {
+                    return res.status(400).json({ error: 'The notes of a Vault are sent sealed.', vault: true });
+                }
+                rows.push({
+                    text: sealedText,
+                    title: sealedTitle.value,
+                    tags: [],
+                    sealedTags: tags || null,
+                    pinned: item.pinned === true,
+                    createdAt: whenOf(item.createdAt, now) || now.toISOString(),
+                });
+                continue;
+            }
             const raw = item && typeof item.text === 'string' ? item.text : '';
             // A lone carriage return (some apps) is a line break too
             const text = raw.replace(/\r\n?/g, '\n');

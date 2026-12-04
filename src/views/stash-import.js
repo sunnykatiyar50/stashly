@@ -184,7 +184,8 @@
             if (!current || !res.ok) return;
             current.config = res.body;
             var several = current.groups.filter(function (group) { return group.clips.length; }).length > 1;
-            $('importModeRow').classList.toggle('hidden', !(several && P.signedIn() && res.body.canCreate));
+            // (not for a Vault: its notes are sealed one by one into this stash, and a new stash per folder would not be a Vault)
+            $('importModeRow').classList.toggle('hidden', !(several && P.signedIn() && res.body.canCreate) || Boolean(state.stash && state.stash.vault));
             $('importStashHint').textContent = (neverAllowed()
                 ? 'The new stashes never expire (you can change that in each stash\'s settings). '
                 : 'This server does not allow stashes that never expire, so they last for your usual time. ')

@@ -521,9 +521,32 @@
     }
 
     // The body of a request that carries a note's text or title -> the same with them sealed. Anything else is left alone.
+    // An import's clips ({ text, title, tags, pinned, createdAt }) sealed one by one: the text, the title, and the tags as one sealed list.
+    // A clip with no text is left out here, like the server does for a normal stash.
+    function sealImport(stashKey, body) {
+        var fitTag = function (raw) {
+            if (typeof raw !== 'string') return '';
+            var value = raw.trim().replace(/^#+/, '').toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '');
+            return Array.from(value).slice(0, MAX_TAG).join('').replace(/-+$/g, '');
+        };
+        return Promise.all(body.items.map(function (item) {
+            var text = item && typeof item.text === 'string' ? item.text.replace(/\r\n?/g, '\n') : '';
+            if (!text.trim()) return null;
+            var title = item.title ? tidy(Array.from(String(item.title)).slice(0, 150).join('')) : '';
+            var tags = (Array.isArray(item.tags) ? item.tags : []).map(fitTag).filter(Boolean);
+            return Promise.all([seal(stashKey, 'text', text), title ? seal(stashKey, 'title', title) : null, sealTags(stashKey, tags)]).then(function (parts) {
+                var out = { text: parts[0], pinned: item.pinned === true, createdAt: item.createdAt };
+                if (parts[1]) out.title = parts[1];
+                if (parts[2]) out.sealedTags = parts[2];
+                return out;
+            });
+        })).then(function (items) { return Object.assign({}, body, { items: items.filter(Boolean) }); });
+    }
+
     function encryptRequest(stashKey, method, path, body) {
         // A note's tags go as one sealed list, and the server never sees a name
         if (method === 'PUT' && /\/items\/\d+\/tags$/.test(path) && body && Array.isArray(body.tags)) return sealTags(stashKey, body.tags).then(function (sealed) { return { sealedTags: sealed }; });
+        if (method === 'POST' && /\/import$/.test(path) && body && Array.isArray(body.items)) return sealImport(stashKey, body);
         var writesNote = (method === 'POST' && /\/notes$/.test(path)) || (method === 'PUT' && /\/items\/\d+$/.test(path));
         if (!writesNote || !body || typeof body !== 'object') return Promise.resolve(body);
         var out = Object.assign({}, body);

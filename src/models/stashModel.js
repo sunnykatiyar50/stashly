@@ -408,13 +408,13 @@ class StashModel {
     // each goes on top of the last, so the newest ends up on top. Keeps the time the clip was made. Returns how many were added.
     importNotes(stashId, rows) {
         const insert = this.db.prepare(
-            `INSERT INTO items (stash_id, kind, title, text, created_at, pinned, sort_order, tags)
-             VALUES (?, 'note', ?, ?, ?, ?, ?, ?)`
+            `INSERT INTO items (stash_id, kind, title, text, created_at, pinned, sort_order, tags, sealed_tags)
+             VALUES (?, 'note', ?, ?, ?, ?, ?, ?, ?)`
         );
         this.db.exec('BEGIN');
         try {
             let order = this.nextOrder(stashId);
-            for (const row of rows) insert.run(stashId, row.title, row.text, row.createdAt, row.pinned ? 1 : 0, order++, row.tags.length ? JSON.stringify(row.tags) : null);
+            for (const row of rows) insert.run(stashId, row.title, row.text, row.createdAt, row.pinned ? 1 : 0, order++, row.tags && row.tags.length ? JSON.stringify(row.tags) : null, row.sealedTags || null);
             this.db.exec('COMMIT');
         } catch (err) {
             this.db.exec('ROLLBACK');
