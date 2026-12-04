@@ -1177,7 +1177,7 @@ body:not(.stash-open) .in-topbar { display: none; }
 .home-top + #viewAccount, .home-top ~ #viewAccount { padding-top: 18px; }
 #stateLogin, #stateReset { flex: none; overflow: visible; }
 #stateDisabled { flex: none; padding: 0; }
-#recentGroup .empty-state { margin: 0; }
+#recentGroup .empty-state { margin: 0 auto; }
 .add-stash { display: inline-flex; align-items: center; gap: 6px; }
 .add-stash svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .home-open { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; }
