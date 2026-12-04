@@ -89,7 +89,8 @@
 
     function updateHeader() {
         var stash = state.stash;
-        $('lockChip').classList.toggle('hidden', !stash.hasPassword);
+        $('lockChip').classList.toggle('hidden', !stash.hasPassword || Boolean(stash.vault));
+        if (P.vaultPaintStash) P.vaultPaintStash(stash);
         $('extendButton').classList.toggle('hidden', !stash.canExtend);
         // The clock chip is the way in to extending, when this person may (stash-options.js)
         if (P.paintExpiryAction) P.paintExpiryAction();
@@ -323,6 +324,7 @@
     function locked() {
         closeStream();
         state.stash = null;
+        if (P.vaultPaintLock) P.vaultPaintLock();
         show('locked');
         $('unlockInput').focus();
     }
@@ -334,7 +336,11 @@
         var password = $('unlockInput').value;
         if (!password) { error.textContent = 'Enter the password.'; return; }
         $('unlockButton').disabled = true;
-        api(base + '/unlock', { method: 'POST', body: { password: password, session: $('sessionSelect').value } }).then(function (res) {
+        // A Vault stash: the passphrase is turned into keys here, and only a key made from it is sent (stash-vault.js)
+        var sending = P.vaultKnown && P.vaultKnown()
+            ? P.vaultUnlock(password, $('sessionSelect').value, $('unlockKeep').checked)
+            : api(base + '/unlock', { method: 'POST', body: { password: password, session: $('sessionSelect').value } });
+        sending.then(function (res) {
             $('unlockButton').disabled = false;
             if (res.ok) {
                 $('unlockInput').value = '';

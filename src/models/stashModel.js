@@ -158,16 +158,16 @@ class StashModel {
     // ---- stashes ----
 
     // ownerId: the signed-in user who made it, or null for a guest
-    createStash({ slug, passwordHash = null, passwordSalt = null, ttlMs = null, ownerId = null, now = new Date() }) {
+    createStash({ slug, passwordHash = null, passwordSalt = null, ttlMs = null, ownerId = null, vault = null, now = new Date() }) {
         const createdAt = now.toISOString();
         const expiresAt = ttlMs ? new Date(now.getTime() + ttlMs).toISOString() : null;
         try {
             const result = this.db
                 .prepare(
-                    `INSERT INTO stashes (slug, password_hash, password_salt, ttl_ms, created_at, expires_at, owner_id)
-                     VALUES (?, ?, ?, ?, ?, ?, ?)`
+                    `INSERT INTO stashes (slug, password_hash, password_salt, ttl_ms, created_at, expires_at, owner_id, vault)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
                 )
-                .run(slug, passwordHash, passwordSalt, ttlMs, createdAt, expiresAt, ownerId);
+                .run(slug, passwordHash, passwordSalt, ttlMs, createdAt, expiresAt, ownerId, vault);
             return this.getStashById(Number(result.lastInsertRowid));
         } catch (err) {
             if (/UNIQUE/i.test(String(err.message))) {
@@ -217,6 +217,11 @@ class StashModel {
             .run(hash, salt, resetAt, id);
         this.deleteSharesOfStash(id);
         return this.getStashById(id);
+    }
+
+    // A Vault stash's key details (after a recovery with the code: a new passphrase wraps the same stash key again)
+    setVault(id, json) {
+        this.db.prepare('UPDATE stashes SET vault = ? WHERE id = ?').run(json, id);
     }
 
     // Takes the password off a stash (it is then open to anyone with its name). Share links and sign-ins went with the password.
@@ -677,6 +682,12 @@ class StashModel {
         return changed ? this.getItem(stashId, id) : null;
     }
 
+    // A Vault note's tags: one sealed text, or null for none
+    setSealedTags(stashId, id, sealed) {
+        const changed = this.db.prepare('UPDATE items SET sealed_tags = ? WHERE stash_id = ? AND id = ?').run(sealed, stashId, id).changes;
+        return changed ? this.getItem(stashId, id) : null;
+    }
+
     // Adds or removes one tag on a clip. Returns the clip, or null when it is gone; `full` is set on the result when the
     // clip is already at the tag limit and the tag could not be added.
     changeTag(stashId, id, tag, add, maxTags) {
@@ -895,7 +906,7 @@ class StashModel {
         const params = search ? [`%${escapeLike(search.toLowerCase())}%`] : [];
         return this.db
             .prepare(
-                `SELECT s.id, s.slug, s.ttl_ms, s.created_at, s.expires_at, s.owner_id,
+                `SELECT s.id, s.slug, s.ttl_ms, s.created_at, s.expires_at, s.owner_id, s.vault IS NOT NULL AS is_vault,
                         (SELECT username FROM users WHERE id = s.owner_id) AS owner,
                         CASE WHEN s.password_hash IS NULL THEN 0 ELSE 1 END AS has_password,
                         COUNT(i.id) AS items,

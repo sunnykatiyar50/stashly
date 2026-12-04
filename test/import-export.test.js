@@ -132,8 +132,8 @@ test('what is exported as a Clipper backup can be imported again: the folder bec
 
 test('the routes and the controller are wired in: the import needs full access and the export read access', () => {
     const routes = read('src', 'routes', 'stashRoutes.js');
-    assert.match(routes, /router\.post\('\/:slug\/import', postLimiter, \.\.\.full, importBody, c\.imports\.importClips\)/);
-    assert.match(routes, /router\.get\('\/:slug\/export\/clipper', readLimiter, \.\.\.read, c\.imports\.exportClipper\)/);
+    assert.match(routes, /router\.post\('\/:slug\/import', postLimiter, \.\.\.full, c\.notVault, importBody, c\.imports\.importClips\)/);
+    assert.match(routes, /router\.get\('\/:slug\/export\/clipper', readLimiter, \.\.\.read, c\.notVault, c\.imports\.exportClipper\)/);
     // the shared JSON parser leaves this route's body alone
     assert.match(read('src', 'server.js'), /\\\/stashes\\\/\[\^\/\]\+\\\/import\$/);
 });

@@ -81,14 +81,16 @@ function createStashRoutes({ controller, config }) {
     router.post('/:slug/query', readLimiter, ...anyRole, c.get);
     router.post('/:slug/unlock', unlockLimiter, c.loadStash, c.unlock);
     router.post('/:slug/redeem', unlockLimiter, c.loadStash, c.redeem);
+    // A Vault stash's way back in with its recovery code (a new passphrase)
+    router.post('/:slug/vault/recover', unlockLimiter, c.loadStash, c.recoverVault);
     // Always allowed: signing out must work even when the session has already ended
     router.post('/:slug/logout', c.loadStash, c.logout);
     router.post('/:slug/session', ...anyRole, c.setSession);
     // The whole stash as a zip (not for drop-box links, which cannot read)
-    router.get('/:slug/export', readLimiter, ...read, c.files.exportZip);
-    router.get('/:slug/export/clipper', readLimiter, ...read, c.imports.exportClipper);
+    router.get('/:slug/export', readLimiter, ...read, c.notVault, c.files.exportZip);
+    router.get('/:slug/export/clipper', readLimiter, ...read, c.notVault, c.imports.exportClipper);
     // Clips brought in from a file: the page sends them in pieces of up to 500, so this body is bigger than a note's
-    router.post('/:slug/import', postLimiter, ...full, importBody, c.imports.importClips);
+    router.post('/:slug/import', postLimiter, ...full, c.notVault, importBody, c.imports.importClips);
     router.get('/:slug/events', readLimiter, ...read, c.stream);
     // GET never changes anything. POST also reads a burn-after-reading note, which deletes it.
     router.get('/:slug/latest', readLimiter, ...read, c.latest);
@@ -121,32 +123,32 @@ function createStashRoutes({ controller, config }) {
     router.put('/:slug/items/:id/tags', ...full, c.tags.setTags);
     // A link to just this one clip (see the public routes in clipRoutes.js)
     router.get('/:slug/items/:id/share', readLimiter, ...full, c.clips.getClipShare);
-    router.post('/:slug/items/:id/share', postLimiter, ...full, c.clips.createClipShare);
+    router.post('/:slug/items/:id/share', postLimiter, ...full, c.notVault, c.clips.createClipShare);
     router.delete('/:slug/items/:id/share', postLimiter, ...full, c.clips.revokeClipShare);
     // Dragging clips into a new order; a read-only or drop-box link cannot rearrange
     router.post('/:slug/reorder', ...full, c.reorder);
     router.put('/:slug/keep-last', ...manage, c.setKeepLast);
     router.put('/:slug/content', ...manage, c.setContent);
     router.put('/:slug/file-types', ...manage, c.setFileTypes);
-    router.put('/:slug/private', ...manage, c.setPrivate);
+    router.put('/:slug/private', ...manage, c.notVault, c.setPrivate);
     // Who can open the stash: private, named people, the password, or anyone (the owner only)
-    router.put('/:slug/access', ...manage, c.setAccess);
-    router.put('/:slug/mcp', ...manage, c.setMcp);
-    router.get('/:slug/members', ...manage, c.members.listMembers);
-    router.put('/:slug/members', ...manage, c.members.setMember);
-    router.delete('/:slug/members/:username', ...manage, c.members.removeMember);
+    router.put('/:slug/access', ...manage, c.notVault, c.setAccess);
+    router.put('/:slug/mcp', ...manage, c.notVault, c.setMcp);
+    router.get('/:slug/members', ...manage, c.notVault, c.members.listMembers);
+    router.put('/:slug/members', ...manage, c.notVault, c.members.setMember);
+    router.delete('/:slug/members/:username', ...manage, c.notVault, c.members.removeMember);
     router.put('/:slug/display-name', ...manage, c.setDisplayName);
     router.post('/:slug/extend', ...full, c.extend);
     // The wrong-password limit applies here too: a stranger at an unlocked browser cannot guess the current password
-    router.post('/:slug/password', unlockLimiter, ...full, c.changePassword);
+    router.post('/:slug/password', unlockLimiter, ...full, c.notVault, c.changePassword);
     router.post('/:slug/rename', postLimiter, ...manage, c.rename);
     // Tags across the whole stash, and moving or copying clips to another stash of yours
-    router.post('/:slug/tags/rename', postLimiter, ...manage, c.tags.renameTag);
-    router.delete('/:slug/tags/:name', postLimiter, ...manage, c.tags.deleteTag);
-    router.post('/:slug/items/move', postLimiter, ...manage, c.tags.moveClips);
+    router.post('/:slug/tags/rename', postLimiter, ...manage, c.notVault, c.tags.renameTag);
+    router.delete('/:slug/tags/:name', postLimiter, ...manage, c.notVault, c.tags.deleteTag);
+    router.post('/:slug/items/move', postLimiter, ...manage, c.notVault, c.tags.moveClips);
     router.post('/:slug/owner', postLimiter, ...full, c.transferOwner);
     router.post('/:slug/sign-out-others', ...full, c.signOutOthers);
-    router.post('/:slug/share-links', ...full, c.createShareLink);
+    router.post('/:slug/share-links', ...full, c.notVault, c.createShareLink);
     router.delete('/:slug/share-links/:kind', ...full, c.revokeShareLink);
     router.delete('/:slug', ...manage, c.remove);
 

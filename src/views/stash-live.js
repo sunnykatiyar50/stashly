@@ -200,8 +200,18 @@
         };
         // A change to the clips is applied to the list on screen now and, while a load is on its way, kept to be applied
         // again to the list that load brings (its answer may predate the change). Each run reads the event afresh.
+        var vaultQueue = Promise.resolve();
         function itemChange(apply) {
             return function (event) {
+                // A Vault stash: the event is ciphertext, opened first. Events are handled in the order they came.
+                if (P.vaultActive && P.vaultActive()) {
+                    vaultQueue = vaultQueue.then(function () { return P.vaultOpenEvent(event.data); }).then(function (data) {
+                        if (!data) return;
+                        apply(data, true);
+                        if (state.pending) state.pending.push(function () { apply(JSON.parse(JSON.stringify(data)), false); });
+                    });
+                    return;
+                }
                 var data = parse(event);
                 if (!data) return;
                 apply(data, true);

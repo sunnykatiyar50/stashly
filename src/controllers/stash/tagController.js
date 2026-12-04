@@ -8,6 +8,8 @@ class TagController extends StashPart {
     setTags = (req, res) => {
         const stash = req.stash;
         const id = Number(req.params.id);
+        // A Vault note's tags are sealed in the browser: the server stores that one text and never sees a tag name
+        if (stash.vault) return this.setSealedTags(req, res);
         const tags = parseTags(req.body && req.body.tags);
         if (tags.error) return res.status(400).json({ error: tags.error, field: 'tags' });
         const row = Number.isInteger(id) ? this.model.getLiveItem(stash.id, id, this.now()) : null;
@@ -17,6 +19,22 @@ class TagController extends StashPart {
         this.events.publish(stash.slug, 'item-updated', item);
         res.json(item);
     };
+
+    setSealedTags(req, res) {
+        const stash = req.stash;
+        const id = Number(req.params.id);
+        const sealed = req.body && req.body.sealedTags;
+        const empty = sealed === null || sealed === '';
+        if (!empty && !(typeof sealed === 'string' && /^v1\.[A-Za-z0-9_-]{38,4000}$/.test(sealed))) {
+            return res.status(400).json({ error: 'The tags of a Vault note are sent sealed.', field: 'tags', vault: true });
+        }
+        const row = Number.isInteger(id) ? this.model.getLiveItem(stash.id, id, this.now()) : null;
+        const updated = row ? this.model.setSealedTags(stash.id, id, empty ? null : sealed) : null;
+        if (!updated) return res.status(404).json({ error: 'Item not found.' });
+        const item = this.presentItem(stash.slug, updated);
+        this.events.publish(stash.slug, 'item-updated', item);
+        res.json(item);
+    }
 
     // ---- tags across the stash (Options > Organize) ----
 

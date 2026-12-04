@@ -16,9 +16,13 @@
 
     // Shared helpers (common.js). X-Tab-Id lets the server's live events say which page added an item, so a page knows its own.
     var U = window.StashlyUtil;
-    function api(path, options) {
+    function rawApi(path, options) {
         options = options || {};
         return U.api(path, { method: options.method, body: options.body, headers: { 'X-Tab-Id': tabId } });
+    }
+    // A Vault stash (stash-vault.js) seals what goes out and opens what comes back; every other stash goes straight through
+    function api(path, options) {
+        return P.vaultWrap ? P.vaultWrap(path, options || {}, rawApi) : rawApi(path, options);
     }
     var make = U.make;
     function relativeTime(iso) { return U.relativeTime(iso, { olderAsDate: true }); }
@@ -366,6 +370,7 @@
     P.sections = sections;
     P.narrow = narrow;
     P.api = api;
+    P.rawApi = rawApi;
     P.toast = toast;
     P.show = show;
     P.make = make;
