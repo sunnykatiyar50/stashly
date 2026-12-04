@@ -11,7 +11,9 @@
     var slug = P.slug;
     var $ = P.$;
     var MAX_PAGE = 200;
-    var REMEMBER_MS = 24 * 60 * 60 * 1000;
+    // How long the key is kept on this device: as long as the person chose to stay signed in (the same choices as the server's)
+    var HOUR = 60 * 60 * 1000;
+    var REMEMBER = { '30m': HOUR / 2, '2h': 2 * HOUR, '12h': 12 * HOUR, '24h': 24 * HOUR, '7d': 168 * HOUR, '30d': 720 * HOUR };
 
     var key = null;   // the stash key once opened: a CryptoKey that page code can use but not read out
     var info = null;  // { kdf } as the server told us: when set, this stash is a vault
@@ -41,8 +43,9 @@
         });
     }
 
-    function remember(stashKey, wrapped) {
-        return stored('readwrite', function (s) { return s.put({ slug: slug, key: stashKey, wrapped: wrapped, until: Date.now() + REMEMBER_MS }); }).catch(function () { /* not kept */ });
+    function remember(stashKey, wrapped, session) {
+        var ms = REMEMBER[session] || REMEMBER['24h'];
+        return stored('readwrite', function (s) { return s.put({ slug: slug, key: stashKey, wrapped: wrapped, until: Date.now() + ms }); }).catch(function () { /* not kept */ });
     }
 
     function forgetStored() {
@@ -109,7 +112,7 @@
             if (!done.key) return done; // the server said no: its answer, as it is
             key = done.key;
             cache = null;
-            if (keep) remember(key, blob.wrapped);
+            if (keep) remember(key, blob.wrapped, session);
             return done.res;
         }, function (err) {
             return { ok: false, status: 400, body: { error: err && err.code === 'WRONG_PASSPHRASE' ? 'That passphrase is not right.' : 'Could not open the vault.' } };
