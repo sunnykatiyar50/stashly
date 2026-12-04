@@ -1185,7 +1185,7 @@ body:not(.stash-open) .in-topbar { display: none; }
 .home-open .form-status:empty { display: none; }
 .empty-guide { padding: 20px 24px; }
 .empty-guide h2 { margin: 0 0 6px; font-size: 18px; }
-#createFields .field-row { margin-top: 12px; }
+#createFields .field-row, #createFields .vault-field { margin-top: 12px; }
 .empty-steps { margin: 8px 0; padding-left: 20px; color: var(--text-soft); line-height: 1.7; font-size: 14px; }
 /* The docs pages are listed in the sidebar, under the Docs link; on the page, the search and "On this page" are on top */
 .nav-sub { list-style: none; margin: 0 0 4px; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 1px; }
