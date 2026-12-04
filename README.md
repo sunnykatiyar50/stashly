@@ -14,7 +14,7 @@ Stashly is self-hosted: you run it on your own machine or server, and your notes
 Everything else is optional:
 
 - **Protect it**: set a password, and share a **read-only link** or a **drop-box link** (add but not see) from the **Share links** button.
-- **Keep it private from the server too**: a **Vault** stash is encrypted in your browser with a passphrase, so even whoever runs the server cannot read it (notes and files; see Features).
+- **Keep it private from the server too**: a **Vault** stash is end-to-end encrypted in your browser (AES-256-GCM, key made from your passphrase). Note text, titles, tags, file names and file contents are sealed before they are sent, so even whoever runs the server, or copies its database or backups, sees only scrambled data. You get a one-time **recovery code** (nobody can reset a forgotten passphrase), the key can stay open on your device for as long as you stay signed in, and you can **export** a Vault to a readable file or **import** notes into one (that is how an existing stash is moved in). Vaults have no share links, server search or admin reset, and need https (see Features).
 - **Share one clip**: press **Share** on a note or file for a link that opens only that clip, no sign-in and nothing else from the stash. It expires (7 days by default) and can be cancelled.
 - **Let it expire**: a stash and everything in it is deleted after 1 hour to 1 year (new stashes made while signed in start on 30 days). **Extend** restarts the timer.
 - **Keep it tidy**: pin items, drag to reorder, search, filter by date, or keep only the last N items so a stash works like a rolling clipboard.
@@ -102,7 +102,7 @@ docker run -d --name stashly --restart unless-stopped -p 3000:3000 \
 ## Keep in mind
 
 - A stash name is its key. Random names can't be guessed; short custom names can, so add a password for anything private. Stashes without a password need a name of at least 10 characters.
-- Content is stored unencrypted on the server's disk, so protect the server and its backups.
+- Content is stored unencrypted on the server's disk, so protect the server and its backups. The exception is a **Vault** stash, which the server cannot read; it still sees that the stash exists, its name and size, and a server owner who rewrites the page's code could capture a passphrase, so a Vault protects against a server that is read or copied, not one actively turned against you. Stash passwords are stored as salted scrypt hashes.
 - Uploads are not scanned for viruses. Treat Stashly as a personal or team tool, not a public file host.
 
 ## More documentation
