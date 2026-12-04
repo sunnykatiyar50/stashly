@@ -240,6 +240,21 @@ _Optional, per stash._
 
 At least 10 characters (`MIN_PASSWORD_LENGTH`, or Admin > Server Settings; passwords set before the rule keep working), stored as a salted scrypt hash; unlocking sets an HttpOnly cookie for that stash only.
 
+### 🔐 Vault stashes
+
+_End-to-end encrypted, for notes that even whoever runs the server must not read. Optional, per stash, and most stashes do not need it._
+
+Tick **Vault: end-to-end encrypted** in **Add stash**. You choose a passphrase (at least 12 characters, nothing else is asked of it) and get a **recovery code**, shown once: keep it apart from the passphrase.
+
+- **What it protects.** Titles and note text are encrypted in your browser (AES-256-GCM, with a key made from the passphrase by PBKDF2 and wrapped by it) before they are sent. The server, its admin, its backups and anyone who copies the database hold only scrambled text. The passphrase and the key never leave the browser; the stash password the server checks is a different key made from the passphrase.
+- **What it does not.** The server still sees that the stash exists, its name, its size, when notes are added and how often, and who connects. And the server sends the page's own JavaScript, so a server owner willing to tamper with that code could capture a passphrase the next time it is typed. A Vault protects against a server that is read, copied or breached, not against one that is actively rewritten against you.
+- **Opening it.** Every visit asks for the passphrase (unlocking is a few tenths of a second of deliberate work). "Keep it open on this device" keeps the key in this browser for 24 hours, so reloading does not ask; anyone using that browser can then open the vault. **Close** forgets it.
+- **Forgotten passphrase.** On the lock screen, **Forgot the passphrase?** takes the recovery code and a new passphrase; the notes stay. Without the passphrase and the recovery code nothing can open the notes: the admin cannot reset it, and a lost pair means the notes are gone.
+- **Tags work as in any stash**, and are encrypted too: the server stores each note's tags as one sealed text and cannot see a tag name. Adding, filtering by tag or `#tag`, renaming and removing a tag, and tagging several notes at once are all done in your browser (renaming a tag re-saves each note that has it, one at a time).
+- **Export.** Stash Settings > Import / Export > **Export notes (.json)** decrypts in your browser and saves every note (text, title, tags, pinned, time) as an unencrypted file the importer reads, so the notes can be moved into a normal stash. Vault stashes are left out of "Export my stashes" and of the server's own export, which cannot read them.
+- **What is left out**, because the server cannot read the stash: files, share links, drop-box and read-only links, search on the server (the page searches and sorts what it has opened), burn-after-reading, secret and auto-delete notes, import, moving clips, AI assistant (MCP) access, other people's access by account, and the admin's password reset. Notes only, for now.
+- A normal stash and a Vault stash can sit side by side; nothing changes for stashes that are not Vaults.
+
 ### 🤖 AI assistants (MCP)
 
 _Let an AI assistant keep notes in your stashes, only where you allow it._

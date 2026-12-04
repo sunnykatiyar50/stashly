@@ -15,6 +15,7 @@ const { TagController } = require('./stash/tagController');
 const { ImportController } = require('./stash/importController');
 const { MemberController } = require('./stash/memberController');
 const { FileController } = require('./stash/fileController');
+const { parseVault, parseRewrap, vaultOf, vaultView, vaultPublic, isAuthKey } = require('../utils/vault');
 const { MAX_BULK, CONTENT_KINDS, contentOf, FILE_MODES, fileTypesOf } = require('./stash/shared');
 
 // Three cookies per stash: full access (the password), or one of the two share links. The names cannot collide,
@@ -32,6 +33,8 @@ const MAX_LIST_LIMIT = 200;
 // A listing asked for with `preview` carries only this many characters of each note (the rest comes from
 // GET .../items/:id), so a stash full of large notes does not make every page load huge
 const PREVIEW_CHARS = 2000;
+// Said when something a Vault stash cannot do is asked of one
+const VAULT_MESSAGE = 'Not available in a Vault stash: the server cannot read it.';
 
 // The first PREVIEW_CHARS characters of a note, without cutting a character in half
 function previewOf(text) {
@@ -134,6 +137,7 @@ class StashController {
             secret,
             pinned: Boolean(row.pinned),
             tags: tagsOf(row),
+            ...(row.sealed_tags ? { sealedTags: row.sealed_tags } : {}),
             // The item's place in the list (higher is nearer the top); the page sorts by it
             order: row.sort_order,
             editedAt: row.edited_at || null,
@@ -168,7 +172,7 @@ class StashController {
     exists = (req, res) => {
         const stash = this.liveStash(req.params.slug);
         if (!stash || this.hiddenFrom(req.user, stash)) return res.status(404).json({ exists: false });
-        res.json({ exists: true, locked: Boolean(stash.password_hash) });
+        res.json({ exists: true, locked: Boolean(stash.password_hash), ...(stash.vault ? { vault: vaultPublic(stash) } : {}) });
     };
 
     // Finds the stash named in the URL. A stash whose time is up is deleted on the spot.
@@ -297,7 +301,7 @@ class StashController {
     // visitor who goes beyond what the link allows is told no.
     allow = (...roles) => (req, res, next) => {
         const { role, token } = this.access(req, req.stash);
-        if (!role) return res.status(401).json({ error: 'This stash is locked. Enter the password.', locked: true });
+        if (!role) return res.status(401).json({ error: 'This stash is locked. Enter the password.', locked: true, ...(req.stash.vault ? { vault: vaultPublic(req.stash) } : {}) });
         if (!roles.includes(role)) {
             return res.status(403).json({ error: role === 'view' ? 'This link is read-only.' : 'This drop-box link can only add things.', role });
         }
@@ -373,10 +377,23 @@ class StashController {
         const ttl = this.config.ttlOptions.find(option => option.key === ttlKey);
         if (!ttl) return res.status(400).json({ error: 'Pick one of the listed expiry times.', field: 'ttl' });
 
+        // A Vault stash: the page made the key material in the browser (utils/vault.js). Its "password" is a key derived from the
+        // passphrase, so the password rules (which are about what a person types) do not apply to it.
+        let vault = null;
+        if (body.vault !== undefined && body.vault !== null) {
+            const parsedVault = parseVault(body.vault);
+            if (parsedVault.error) return res.status(400).json({ error: parsedVault.error, field: 'vault' });
+            if (!isAuthKey(body.password)) return res.status(400).json({ error: 'A vault needs the key made from its passphrase.', field: 'password' });
+            vault = parsedVault.value;
+            const proof = await hashPassword(parsedVault.recoveryAuthKey);
+            vault.recovery.hash = proof.hash;
+            vault.recovery.hsalt = proof.salt;
+        }
+
         let password = null;
         if (body.password !== undefined && body.password !== null && body.password !== '') {
             const min = this.config.minPasswordLength;
-            if (typeof body.password !== 'string' || body.password.length < min || body.password.length > MAX_PASSWORD) {
+            if (!vault && (typeof body.password !== 'string' || body.password.length < min || body.password.length > MAX_PASSWORD)) {
                 return res
                     .status(400)
                     .json({ error: `The password must be ${min} to ${MAX_PASSWORD} characters.`, field: 'password' });
@@ -408,10 +425,12 @@ class StashController {
                 ttlMs: ttl.ms,
                 // A signed-in user owns what they create; a guest's stash has no owner
                 ownerId: req.user ? req.user.id : null,
+                vault: vault ? JSON.stringify(vault) : null,
                 now: this.now(),
             });
-            // A person who lets assistants use their new stashes gets this one switched on, with the secret and burn notes kept from them
-            if (req.user && this.users && this.users.getMcpDefault(req.user.id)) this.model.setMcp(stash.id, { access: true, hideSensitive: true });
+            // A person who lets assistants use their new stashes gets this one switched on, with the secret and burn notes kept from them.
+            // Never a Vault stash: an assistant cannot read it.
+            if (!vault && req.user && this.users && this.users.getMcpDefault(req.user.id)) this.model.setMcp(stash.id, { access: true, hideSensitive: true });
             // The creator is let in without retyping the password
             if (stash.password_hash) this.setAccessCookie(req, res, stash);
             this.audit('stash.created', { req, stash, detail: { password: Boolean(password), ttl: ttl.key, owned: Boolean(req.user) } });
@@ -426,6 +445,7 @@ class StashController {
                 createdAt: stash.created_at,
                 expiresAt: stash.expires_at,
                 hasPassword: Boolean(stash.password_hash),
+                ...(vault ? { vault: true } : {}),
             });
         } catch (err) {
             if (err.code === 'DUPLICATE') return res.status(409).json({ error: err.message, field: 'slug' });
@@ -534,6 +554,35 @@ class StashController {
         }
         this.lockout.clear(stash.slug);
         this.setAccessCookie(req, res, stash, 'full', session.ms);
+        res.json({ ok: true, sessionEndsAt: new Date(this.now().getTime() + session.ms).toISOString() });
+    };
+
+    // A Vault stash's way back in when the passphrase is forgotten. The recovery code proves itself with a key made from it
+    // (the server keeps a hash, as for a password, and the wrong-password limit applies). Sent alone, the proof is answered with
+    // the stash key wrapped by the code: the page opens it, wraps it again under a new passphrase and sends that with the proof.
+    recoverVault = async (req, res) => {
+        const stash = req.stash;
+        const vault = vaultOf(stash);
+        if (!vault) return res.status(400).json({ error: 'This is not a Vault stash.' });
+        if (this.refuseIfLocked(req, res)) return;
+        const { recoveryKey, password, vault: next } = req.body || {};
+        if (!isAuthKey(recoveryKey) || !(await verifyPassword(recoveryKey, vault.recovery.hash, vault.recovery.hsalt))) {
+            this.noteFailure(req, stash, 'vault_recover');
+            return res.status(401).json({ error: 'That recovery code is not right.' });
+        }
+        if (password === undefined) return res.json({ recovery: { wrapped: vault.recovery.wrapped } });
+        const rewrap = parseRewrap(next);
+        if (rewrap.error) return res.status(400).json({ error: rewrap.error, field: 'vault' });
+        if (!isAuthKey(password)) return res.status(400).json({ error: 'A vault needs the key made from its passphrase.', field: 'password' });
+        const session = this.sessionOptionFor(req.body.session) || this.sessionOptionFor(this.config.sessionOptions[0].key);
+        const hashed = await hashPassword(password);
+        // Everyone else is signed out: a new password means a new salt, which the sign-in cookies are tied to
+        this.model.setVault(stash.id, JSON.stringify({ ...vault, kdf: rewrap.kdf, wrapped: rewrap.wrapped }));
+        const updated = this.model.setPassword(stash.id, hashed.hash, hashed.salt);
+        this.lockout.clear(stash.slug);
+        this.setAccessCookie(req, res, updated, 'full', session.ms);
+        this.audit('stash.vault_recovered', { req, stash });
+        this.events.closeAll(stash.slug, 'access-changed', { origin: this.withOrigin({}, req).origin });
         res.json({ ok: true, sessionEndsAt: new Date(this.now().getTime() + session.ms).toISOString() });
     };
 
@@ -718,6 +767,7 @@ class StashController {
     initialPage(req, slug) {
         const stash = this.model.findBySlug(String(slug || '').toLowerCase());
         if (!stash || (stash.expires_at && stash.expires_at <= this.now().toISOString())) return null;
+        if (stash.vault) return null;
         const { role, token } = this.access(req, stash);
         if (!role) return null;
         const known = Boolean(stash.password_hash) || this.ownedBy(req.user, stash) || Boolean(this.memberRole(req.user, stash)) ||
@@ -770,6 +820,8 @@ class StashController {
             slug: stash.slug,
             role: req.role,
             hasPassword: Boolean(stash.password_hash),
+            // A Vault stash: the key settings and wrapped keys the page needs to open it (see utils/vault.js). Titles and texts below are ciphertext.
+            ...(stash.vault ? { vault: vaultView(stash) } : {}),
             // Whether the signed-in visitor made this stash (it is then always in their list, and they need no password)
             owned: this.isOwner(req, stash),
             // When an admin last chose this stash's password, so the people using it can see it happened
@@ -849,6 +901,7 @@ class StashController {
         }
         const options = this.noteOptions(req);
         if (options.error) return res.status(400).json({ error: options.error, field: 'expires' });
+        if (stash.vault && (options.burn || options.secret || options.ttl)) return res.status(400).json({ error: VAULT_MESSAGE, vault: true });
         const now = this.now();
         // A note never outlives its stash
         let expiresAt = options.ttl ? new Date(now.getTime() + options.ttl.ms) : null;
@@ -1104,7 +1157,14 @@ class StashController {
         next();
     };
 
+    // What needs the server to read, share or reach into a stash is not available in a Vault stash
+    notVault = (req, res, next) => {
+        if (req.stash && req.stash.vault) return res.status(400).json({ error: VAULT_MESSAGE, vault: true });
+        next();
+    };
+
     acceptsFiles = (req, res, next) => {
+        if (req.stash.vault) return res.status(400).json({ error: 'Files are not supported in a Vault stash yet.', vault: true });
         if (contentOf(req.stash) === 'notes') return res.status(403).json({ error: 'This stash only takes notes, not files.' });
         next();
     };
@@ -1250,6 +1310,7 @@ class StashController {
         if (!Array.isArray(ids) || !ids.length || ids.length > MAX_BULK || !ids.every(id => Number.isInteger(id) && id > 0)) {
             return res.status(400).json({ error: `Send between 1 and ${MAX_BULK} clip ids.` });
         }
+        if (stash.vault && action === 'secret') return res.status(400).json({ error: VAULT_MESSAGE, vault: true });
         const unique = Array.from(new Set(ids));
         const now = this.now();
 

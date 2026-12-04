@@ -26,9 +26,10 @@
     var ttlSelect = $('ttlSelect');
     var createButton = $('createButton');
     var createStatus = $('createStatus');
+    var vaultInput = $('vaultInput');
     var slugHint = $('slugHint');
     var DEFAULT_HINT = slugHint.textContent;
-    var errors = { open: $('openError'), slug: $('slugError'), password: $('passwordError'), ttl: $('ttlError') };
+    var errors = { open: $('openError'), slug: $('slugError'), password: $('passwordError'), ttl: $('ttlError'), vaultRepeat: $('vaultRepeatError') };
 
     function say(status, message, isError) {
         status.textContent = message;
@@ -147,7 +148,7 @@
     }
 
     function clearCreate() {
-        ['slug', 'password', 'ttl'].forEach(function (key) { errors[key].textContent = ''; });
+        ['slug', 'password', 'ttl', 'vaultRepeat'].forEach(function (key) { errors[key].textContent = ''; });
         say(createStatus, '', false);
     }
 
@@ -156,6 +157,14 @@
         clearCreate();
         slugInput.value = name || '';
         passwordInput.value = '';
+        vaultInput.checked = false;
+        $('vaultRepeatInput').value = '';
+        $('createFields').classList.remove('hidden');
+        $('vaultCodeBox').classList.add('hidden');
+        $('createCancel').classList.remove('hidden');
+        createButton.textContent = 'Create';
+        createButton.onclick = null;
+        paintVaultOption();
         updateHint();
         if (message) say(createStatus, message, false);
         // A fresh answer: someone who just signed in may start on another expiry, and the limits may have changed
@@ -164,6 +173,74 @@
         createButton.disabled = false;
         U.openDialog(dialog);
         slugInput.focus();
+    }
+
+    // ---- Vault stashes: end-to-end encrypted, made in the browser (vault.js) ----
+
+    function paintVaultOption() {
+        var on = vaultInput.checked;
+        $('vaultHint').classList.toggle('hidden', !on);
+        $('vaultRepeatField').classList.toggle('hidden', !on);
+        var field = passwordInput.closest('.field');
+        field.querySelector('label').firstChild.textContent = on ? 'Passphrase ' : 'Password ';
+        var optional = field.querySelector('.optional');
+        if (optional) optional.classList.toggle('hidden', on);
+        passwordInput.maxLength = on ? 1000 : 200;
+    }
+
+    function createVaultStash(name) {
+        var V = window.StashlyVault;
+        if (!V || !window.crypto || !window.crypto.subtle) {
+            say(createStatus, 'A Vault needs a secure connection (https). This page is not on one.', true);
+            return;
+        }
+        if (passwordInput.value.length < V.MIN_PASSPHRASE) {
+            errors.password.textContent = 'Use a passphrase of at least ' + V.MIN_PASSPHRASE + ' characters. Several words is easiest to remember.';
+            passwordInput.focus();
+            return;
+        }
+        if (passwordInput.value !== $('vaultRepeatInput').value) {
+            errors.vaultRepeat.textContent = 'The two passphrases are not the same.';
+            $('vaultRepeatInput').focus();
+            return;
+        }
+        createButton.disabled = true;
+        createStatus.textContent = 'Making the keys...';
+        V.createVault(passwordInput.value).then(function (made) {
+            return api('/api/stashes', {
+                method: 'POST',
+                body: { slug: name, password: made.authKey, ttl: ttlSelect.value, vault: made.vault },
+            }).then(function (res) {
+                if (!res.ok) throw res;
+                showRecoveryCode(made.recoveryCode, res.body.url);
+            });
+        }).catch(function (res) {
+            createButton.disabled = !canCreate;
+            createStatus.textContent = '';
+            var message = (res && res.body && res.body.error) || (res && res.message) || 'Could not create the Vault. Try again.';
+            var field = res && res.body && res.body.field;
+            if (field && errors[field]) { errors[field].textContent = message; } else { say(createStatus, message, true); }
+        });
+    }
+
+    // The recovery code is shown once, and the page does not go on until it has been saved
+    function showRecoveryCode(code, url) {
+        $('createFields').classList.add('hidden');
+        $('vaultCode').textContent = code;
+        $('vaultCodeBox').classList.remove('hidden');
+        say(createStatus, 'The Vault is created.', false);
+        createButton.textContent = 'Open the Vault';
+        createButton.disabled = true;
+        $('vaultCodeSaved').checked = false;
+        $('createCancel').classList.add('hidden');
+        createButton.onclick = function (event) {
+            event.preventDefault();
+            window.location.href = url;
+        };
+        $('vaultCodeSaved').onchange = function () { createButton.disabled = !this.checked; };
+        $('vaultCodeCopy').onclick = function () {
+            if (navigator.clipboard) navigator.clipboard.writeText(code).then(function () { say(createStatus, 'Copied. Now keep it somewhere safe.', false); }, function () { /* select it by hand */ });
+        };
     }
 
     function createStash() {
@@ -176,6 +253,7 @@
             slugInput.focus();
             return;
         }
+        if (vaultInput.checked) { createVaultStash(name); return; }
         if (!passwordInput.value && minOpen && name.length < minOpen) {
             errors.slug.textContent = 'Without a password the name must be at least ' + minOpen + ' characters. Add a password, or use a longer name.';
             slugInput.focus();
@@ -252,6 +330,7 @@
     });
     slugInput.addEventListener('input', function () { errors.slug.textContent = ''; updateHint(); });
     passwordInput.addEventListener('input', function () { errors.password.textContent = ''; updateHint(); });
+    vaultInput.addEventListener('change', function () { paintVaultOption(); updateHint(); });
 
     window.StashlyHome = { paintRecent: paintRecent, refresh: loadConfig };
 

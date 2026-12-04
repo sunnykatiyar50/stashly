@@ -437,7 +437,7 @@ class UserModel {
         return this.db
             .prepare(
                 `SELECT us.stash_id, us.pinned_at, us.added_at, us.last_seen_at, us.grant_role, us.grant_salt, us.grant_version, us.grant_view_hash,
-                        s.slug, s.label, s.mcp_access, (s.id = (SELECT clipboard_stash_id FROM users WHERE id = us.user_id)) AS is_clipboard_target, s.owner_id, s.is_private, s.password_hash, s.password_salt, s.session_version, s.view_token_hash, s.expires_at,
+                        s.slug, s.label, s.mcp_access, (s.id = (SELECT clipboard_stash_id FROM users WHERE id = us.user_id)) AS is_clipboard_target, s.owner_id, s.is_private, s.vault IS NOT NULL AS is_vault, s.password_hash, s.password_salt, s.session_version, s.view_token_hash, s.expires_at,
                         (SELECT role FROM stash_members m WHERE m.stash_id = s.id AND m.user_id = us.user_id) AS member_role,
                         (SELECT COUNT(*) FROM items i WHERE i.stash_id = s.id AND (i.expires_at IS NULL OR i.expires_at > ?)) AS items,
                         (SELECT COUNT(*) FROM items i WHERE i.stash_id = s.id AND i.kind = 'file' AND (i.expires_at IS NULL OR i.expires_at > ?)) AS files,

@@ -347,6 +347,17 @@ const MIGRATIONS = [
         addColumn(db, 'mcp_tokens', 'refresh_expires_at', 'TEXT');
         db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_mcp_tokens_refresh ON mcp_tokens (refresh_hash) WHERE refresh_hash IS NOT NULL');
     },
+
+    // 21: Vault stashes, encrypted in the browser. `vault` holds the public key-stretching settings and the wrapped stash keys
+    // (JSON, see utils/vault.js); null for a normal stash. A vault is chosen when the stash is made and never changes.
+    db => {
+        addColumn(db, 'stashes', 'vault', 'TEXT');
+    },
+
+    // 22: a Vault note's tags, as one text sealed in the browser (the server cannot read tag names, so it cannot count or search them)
+    db => {
+        addColumn(db, 'items', 'sealed_tags', 'TEXT');
+    },
 ];
 
 const SCHEMA_VERSION = MIGRATIONS.length;

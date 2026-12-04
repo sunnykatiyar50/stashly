@@ -1275,3 +1275,13 @@ body.sidebar-collapsed .nav-link.has-sub::after { display: none; }
 .restore-result { padding: 7px 12px; font-size: 13.5px; overflow-wrap: anywhere; }
 .restore-result.error { color: var(--danger, #b3261e); }
 .restore-file { display: block; margin: 4px 0 8px; }
+
+/* Vault stashes: the server cannot read them, so what needs the server to read, share or sort them is left out */
+.vault-chip { font-weight: 600; }
+body.vault-stash #shareButton, body.vault-stash #attachButton, body.vault-stash #dropZone, body.vault-stash .note-options,
+body.vault-stash [data-option="import"], body.vault-stash [data-option="export"],
+body.vault-stash [id="optNav-access"] { display: none !important; }
+.vault-code { font-size: 1.15rem; letter-spacing: 0.04em; padding: 10px 12px; border: 1px dashed var(--border, #888); border-radius: 8px; user-select: all; overflow-wrap: anywhere; }
+.vault-field .opt { font-weight: 600; }
+.vault-only { display: none; }
+body.vault-stash .vault-only { display: block; }

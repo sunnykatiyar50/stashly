@@ -64,6 +64,7 @@ class AdminController {
         return {
             slug: row.slug,
             hasPassword: Boolean(row.has_password),
+            vault: Boolean(row.is_vault),
             items: row.items,
             files: row.files,
             bytes: row.bytes,
@@ -73,7 +74,7 @@ class AdminController {
             canExtend: Boolean(row.ttl_ms) && !row.owner_id,
             // The user who made it (null: a guest did). An admin cannot reset the password of a stash that has an owner.
             owner: row.owner || null,
-            canResetPassword: this.config.adminCanResetStashPasswords && !row.owner_id,
+            canResetPassword: this.config.adminCanResetStashPasswords && !row.owner_id && !row.is_vault,
             // An admin can give a guest's stash to a user. On a password-protected one that also lets that user in without the
             // password, which is the same power as resetting its password, so it is switched off together with it.
             canSetOwner: Boolean(this.users) && !row.owner_id && (!row.has_password || this.config.adminCanResetStashPasswords),
@@ -142,6 +143,8 @@ class AdminController {
     setPassword = async (req, res) => {
         const stash = this.findStash(req, res);
         if (!stash) return;
+        // A Vault stash opens with a key made from its owner's passphrase: a password chosen here would only lock them out
+        if (stash.vault) return res.status(400).json({ error: 'A Vault stash has no password the admin can reset: it opens with its owner\'s passphrase.' });
         if (!this.config.adminCanResetStashPasswords) {
             return res.status(403).json({ error: 'Resetting stash passwords is switched off on this server.' });
         }

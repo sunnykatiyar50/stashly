@@ -641,6 +641,8 @@ class UserController {
         this.users.ensureOwnerFollows(user.id);
         return this.users.listFollows(user.id, this.now())
             .filter(row => !(row.is_private && row.owner_id && row.owner_id !== user.id && !row.member_role))
+            // A Vault stash is ciphertext to the server: it cannot be exported or restored into here
+            .filter(row => !row.is_vault)
             .map(row => ({ row, owned: row.owner_id === user.id, role: row.owner_id === user.id ? 'full' : row.member_role || grantRole(row, row) }))
             .filter(found => found.role);
     }

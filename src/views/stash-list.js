@@ -359,7 +359,7 @@
             ? 'No clips match your search or filters.'
             : 'Nothing here yet. Add a note or drop a file.';
         // An empty stash can be filled from a file (a Clipper backup, say), for whoever may add clips
-        if (n === 0 && !filtersActive() && P.role() === 'full' && P.stashContent() !== 'files' && P.openOptions) {
+        if (n === 0 && !filtersActive() && P.role() === 'full' && P.stashContent() !== 'files' && P.openOptions && !(state.stash && state.stash.vault)) {
             var importLink = make('button', 'link-button', 'Or import clips from a file');
             importLink.type = 'button';
             importLink.addEventListener('click', function () { P.openOptions('import'); });
