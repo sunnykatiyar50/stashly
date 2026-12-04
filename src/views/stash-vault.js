@@ -61,6 +61,8 @@
     function forget() {
         key = null;
         cache = null;
+        openedFiles = {};
+        openedThumbs = {};
         return forgetStored();
     }
 
@@ -303,19 +305,86 @@
         });
     }
 
+    // ---- files: sealed on the server, opened here and shown from memory ----
+
+    var openedFiles = {}; // item id -> promise of { blob, url }
+    var openedThumbs = {}; // item id -> promise of a blob URL
+
+    function download(url) {
+        return fetch(url, { credentials: 'same-origin' }).then(function (res) {
+            if (!res.ok) throw new Error('download');
+            return res.arrayBuffer();
+        });
+    }
+
+    function openedFile(item) {
+        if (!openedFiles[item.id]) {
+            var source = item.vaultUrl || item.url;
+            openedFiles[item.id] = download(source).then(function (buffer) { return V.openFile(key, buffer, item.fileType); }).then(function (blob) {
+                return { blob: blob, url: URL.createObjectURL(blob) };
+            });
+            openedFiles[item.id].catch(function () { delete openedFiles[item.id]; });
+        }
+        return openedFiles[item.id];
+    }
+
+    // Makes item.url the opened file (what the detail view and its downloads use)
+    P.vaultOpenFile = function (item) {
+        item.vaultUrl = item.vaultUrl || item.url;
+        return openedFile(item).then(function (opened) {
+            item.url = opened.url;
+            item.vaultReady = true;
+            return item;
+        });
+    };
+    P.vaultFileBlob = function (item) { return openedFile(item).then(function (opened) { return opened.blob; }); };
+    P.vaultThumb = function (item) {
+        if (!openedThumbs[item.id]) {
+            openedThumbs[item.id] = download(item.thumbUrl).then(function (buffer) { return V.openThumb(key, buffer); }).then(function (blob) { return URL.createObjectURL(blob); });
+            openedThumbs[item.id].catch(function () { delete openedThumbs[item.id]; });
+        }
+        return openedThumbs[item.id];
+    };
+    P.vaultPrepare = function (file, name, title) { return key === null ? null : V.prepareUpload(key, file, name, title); };
+    P.vaultSealBlob = function (blob) { return V.sealFile(key, blob); };
+    P.vaultOpenItem = function (item) { return V.decryptDeep(key, item); };
+
     // ---- export: the notes opened here and saved as a file the importer reads ----
+
+    // Opens every file and zips them with the notes. A file that does not open is counted by missed() and left out.
+    function exportFiles(files, json, missed) {
+        var used = {};
+        var entries = [{ name: 'notes.json', blob: json }];
+        function safeName(item) {
+            var base = String(item.fileName || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120) || 'file';
+            var name = 'files/' + base;
+            for (var n = 2; used[name.toLowerCase()]; n++) name = 'files/' + n + '-' + base;
+            used[name.toLowerCase()] = true;
+            return name;
+        }
+        function next(i, count) {
+            if (i >= files.length) return V.zipStore(entries).then(function (blob) { return { blob: blob, name: slug + '-vault-export.zip', files: count }; });
+            return openedFile(files[i]).then(function (opened) {
+                entries.push({ name: safeName(files[i]), blob: opened.blob });
+                return next(i + 1, count + 1);
+            }, function () { missed(); return next(i + 1, count); });
+        }
+        return next(0, 0);
+    }
 
     $('exportVault').addEventListener('click', function () {
         var error = $('exportVaultError');
         error.textContent = '';
         if (key === null) { error.textContent = 'Unlock the Vault first.'; return; }
-        if (!window.confirm('This saves every note as plain, unencrypted text in a file. Anyone who gets the file can read it. Continue?')) return;
+        if (!window.confirm('This saves every note and file as plain, unencrypted data. Anyone who gets what it saves can read it. Continue?')) return;
         fetchAll(String(new Date().getTimezoneOffset()), P.rawApi).then(function (out) {
             if (out.error) { error.textContent = 'Could not read the Vault.'; return; }
             var skipped = 0;
             var items = [];
+            var files = [];
             // oldest first, so importing keeps the order
             out.items.slice().reverse().forEach(function (item) {
+                if (item.kind === 'file' && !item.unreadable && item.vaultFile) { files.push(item); return; }
                 if (item.kind !== 'note' || item.unreadable || typeof item.text !== 'string') { skipped++; return; }
                 var row = { text: item.text, createdAt: item.createdAt };
                 if (item.hasTitle) row.title = item.title;
@@ -323,15 +392,20 @@
                 if (item.pinned) row.pinned = true;
                 items.push(row);
             });
-            var blob = new Blob([JSON.stringify({ items: items }, null, 2) + '\n'], { type: 'application/json' });
-            var link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
-            link.download = slug + '-vault-export.json';
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            setTimeout(function () { URL.revokeObjectURL(link.href); }, 10000);
-            P.toast('Exported ' + items.length + (items.length === 1 ? ' note' : ' notes') + (skipped ? ' (' + skipped + ' could not be read and were left out)' : ''));
+            var json = new Blob([JSON.stringify({ items: items }, null, 2) + '\n'], { type: 'application/json' });
+            // Files make it a zip: notes.json (what the importer reads) and a files folder, each file opened and named as it was
+            var made = files.length ? exportFiles(files, json, function () { skipped++; }) : Promise.resolve({ blob: json, name: slug + '-vault-export.json' });
+            return made.then(function (result) {
+                var link = document.createElement('a');
+                link.href = URL.createObjectURL(result.blob);
+                link.download = result.name;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(function () { URL.revokeObjectURL(link.href); }, 10000);
+                var count = function (n, what) { return n + ' ' + what + (n === 1 ? '' : 's'); };
+                P.toast('Exported ' + count(items.length, 'note') + (result.files ? ' and ' + count(result.files, 'file') : '') + (skipped ? ' (' + skipped + ' could not be read and were left out)' : ''));
+            });
         }).catch(function () { error.textContent = 'Could not read the Vault.'; });
     });
 

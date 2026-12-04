@@ -219,6 +219,195 @@
 
     var isSealed = function (value) { return typeof value === 'string' && SEALED.test(value); };
 
+    // ---- files: sealed in 64 KiB blocks ----
+    //
+    //   "STF1" | iv (12) | the file's own key sealed by the stash key (32 + 16) | nonce prefix (8) | block, block, ...
+    //
+    // Every file has a key of its own. A block is AES-GCM with that key, its nonce is the prefix plus the block's number, and the last
+    // block says so in what it authenticates, so a file cut short, blocks moved around or blocks of another file never open.
+
+    var BLOCK = 65536;
+    var GCM_TAG = 16;
+    var FILE_HEAD = 4 + 12 + 48 + 8;
+    var FILE_MAGIC = [0x53, 0x54, 0x46, 0x31];
+    var FILEKEY_AAD = enc.encode('stashly vault filekey v1');
+
+    function blockAad(last) { return enc.encode(last ? 'stashly vault file v1 last' : 'stashly vault file v1'); }
+
+    function blockIv(prefix, number) {
+        var iv = new Uint8Array(12);
+        iv.set(prefix, 0);
+        new DataView(iv.buffer).setUint32(8, number, false);
+        return iv;
+    }
+
+    // blob (a File or Blob) -> Promise of a Blob in the format above
+    function sealFile(stashKey, blob) {
+        var fileKeyRaw = random(32);
+        var prefix = random(8);
+        var wrapIv = random(12);
+        return Promise.all([
+            subtle.importKey('raw', fileKeyRaw, { name: 'AES-GCM' }, false, ['encrypt']),
+            subtle.encrypt({ name: 'AES-GCM', iv: wrapIv, additionalData: FILEKEY_AAD }, stashKey, fileKeyRaw),
+        ]).then(function (parts) {
+            var fileKey = parts[0];
+            var head = new Uint8Array(FILE_HEAD);
+            head.set(FILE_MAGIC, 0);
+            head.set(wrapIv, 4);
+            head.set(new Uint8Array(parts[1]), 16);
+            head.set(prefix, 64);
+            var total = blob.size;
+            var count = Math.max(1, Math.ceil(total / BLOCK));
+            var out = [head];
+            function step(i) {
+                if (i >= count) return Promise.resolve(new Blob(out, { type: 'application/octet-stream' }));
+                return blob.slice(i * BLOCK, Math.min(total, (i + 1) * BLOCK)).arrayBuffer().then(function (plain) {
+                    return subtle.encrypt({ name: 'AES-GCM', iv: blockIv(prefix, i), additionalData: blockAad(i === count - 1) }, fileKey, plain);
+                }).then(function (sealed) {
+                    out.push(sealed);
+                    return step(i + 1);
+                });
+            }
+            return step(0);
+        });
+    }
+
+    // What a file may be shown as once opened. The page never lets a Vault file be displayed as a web page, an SVG or anything
+    // else a browser would run: those open as plain bytes (a download).
+    function safeType(type) {
+        var t = String(type || '').toLowerCase().split(';')[0].trim();
+        if (/^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(t) || /^(audio|video)\/[a-z0-9.+-]+$/.test(t) || t === 'application/pdf') return t;
+        if (/^text\//.test(t)) return 'text/plain';
+        return 'application/octet-stream';
+    }
+
+    // ArrayBuffer of a sealed file -> Promise of a Blob of its bytes (typed `type`). A wrong key, a damaged or cut-short file is BAD_FILE.
+    function openFile(stashKey, buffer, type) {
+        var bad = function () { return VaultError('BAD_FILE', 'This file could not be decrypted.'); };
+        var bytes = new Uint8Array(buffer);
+        if (bytes.length < FILE_HEAD + GCM_TAG || FILE_MAGIC.some(function (b, i) { return bytes[i] !== b; })) return Promise.reject(bad());
+        var prefix = bytes.slice(64, 72);
+        return subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(4, 16), additionalData: FILEKEY_AAD }, stashKey, bytes.slice(16, 64)).then(function (raw) {
+            return subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['decrypt']);
+        }).then(function (fileKey) {
+            var body = bytes.length - FILE_HEAD;
+            var count = Math.ceil(body / (BLOCK + GCM_TAG));
+            var out = [];
+            function step(i) {
+                if (i >= count) return Promise.resolve(new Blob(out, { type: safeType(type) }));
+                var start = FILE_HEAD + i * (BLOCK + GCM_TAG);
+                var end = Math.min(bytes.length, start + BLOCK + GCM_TAG);
+                return subtle.decrypt({ name: 'AES-GCM', iv: blockIv(prefix, i), additionalData: blockAad(i === count - 1) }, fileKey, bytes.slice(start, end)).then(function (plain) {
+                    out.push(plain);
+                    return step(i + 1);
+                });
+            }
+            return step(0);
+        }).then(null, function () { throw bad(); });
+    }
+
+    // A thumbnail is sealed like a file; what it shows is told by its first bytes (the page makes WebP, or JPEG)
+    function openThumb(stashKey, buffer) {
+        return openFile(stashKey, buffer, 'image/jpeg').then(function (blob) {
+            return blob.slice(0, 12).arrayBuffer().then(function (head) {
+                var h = new Uint8Array(head);
+                var webp = h[0] === 0x52 && h[1] === 0x49 && h[2] === 0x46 && h[3] === 0x46 && h[8] === 0x57;
+                var png = h[0] === 0x89 && h[1] === 0x50;
+                return blob.slice(0, blob.size, webp ? 'image/webp' : png ? 'image/png' : 'image/jpeg');
+            });
+        });
+    }
+
+    // A file chosen on the page -> what is sent: the sealed bytes (as a File, so the uploader treats it like any other), the file's
+    // sealed name and type, and the sealed title if there is one.
+    function prepareUpload(stashKey, file, name, title) {
+        var meta = JSON.stringify({ name: name, type: file.type || 'application/octet-stream', size: file.size });
+        return Promise.all([
+            sealFile(stashKey, file),
+            seal(stashKey, 'filemeta', meta),
+            title && tidy(title) ? seal(stashKey, 'title', tidy(title)) : Promise.resolve(''),
+        ]).then(function (parts) {
+            return { file: new File([parts[0]], 'vault-' + b64(random(6)), { type: 'application/octet-stream' }), name: parts[1], title: parts[2] };
+        });
+    }
+
+    // ---- a zip of opened files, for the export (stored, not compressed: the point is a readable copy) ----
+
+    var CRC_TABLE = null;
+    function crc32(bytes) {
+        if (!CRC_TABLE) {
+            CRC_TABLE = new Uint32Array(256);
+            for (var n = 0; n < 256; n++) {
+                var c = n;
+                for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+                CRC_TABLE[n] = c >>> 0;
+            }
+        }
+        var crc = 0xFFFFFFFF;
+        for (var i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+        return (crc ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    // entries: [{ name, blob }] -> Promise of a zip Blob. Names are UTF-8; each file must be under 4 GB.
+    function zipStore(entries, when) {
+        var date = when || new Date();
+        var dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
+        var dosDate = ((Math.max(1980, date.getFullYear()) - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+        var parts = [];
+        var central = [];
+        var offset = 0;
+        function next(i) {
+            if (i >= entries.length) {
+                var size = central.reduce(function (sum, p) { return sum + p.length; }, 0);
+                var end = new Uint8Array(22);
+                var ev = new DataView(end.buffer);
+                ev.setUint32(0, 0x06054b50, true);
+                ev.setUint16(8, entries.length, true);
+                ev.setUint16(10, entries.length, true);
+                ev.setUint32(12, size, true);
+                ev.setUint32(16, offset, true);
+                return Promise.resolve(new Blob(parts.concat(central, [end]), { type: 'application/zip' }));
+            }
+            var entry = entries[i];
+            var name = enc.encode(entry.name);
+            return entry.blob.arrayBuffer().then(function (buffer) {
+                var data = new Uint8Array(buffer);
+                var crc = crc32(data);
+                var local = new Uint8Array(30 + name.length);
+                var lv = new DataView(local.buffer);
+                lv.setUint32(0, 0x04034b50, true);
+                lv.setUint16(4, 20, true);
+                lv.setUint16(6, 0x0800, true);
+                lv.setUint16(10, dosTime, true);
+                lv.setUint16(12, dosDate, true);
+                lv.setUint32(14, crc, true);
+                lv.setUint32(18, data.length, true);
+                lv.setUint32(22, data.length, true);
+                lv.setUint16(26, name.length, true);
+                local.set(name, 30);
+                var head = new Uint8Array(46 + name.length);
+                var hv = new DataView(head.buffer);
+                hv.setUint32(0, 0x02014b50, true);
+                hv.setUint16(4, 20, true);
+                hv.setUint16(6, 20, true);
+                hv.setUint16(8, 0x0800, true);
+                hv.setUint16(12, dosTime, true);
+                hv.setUint16(14, dosDate, true);
+                hv.setUint32(16, crc, true);
+                hv.setUint32(20, data.length, true);
+                hv.setUint32(24, data.length, true);
+                hv.setUint16(28, name.length, true);
+                hv.setUint32(42, offset, true);
+                head.set(name, 46);
+                central.push(head);
+                parts.push(local, entry.blob);
+                offset += local.length + data.length;
+                return next(i + 1);
+            });
+        }
+        return next(0);
+    }
+
     // ---- tags: a short list of words kept inside the vault, sealed as one text ----
 
     var MAX_TAGS = 8;
@@ -291,11 +480,38 @@
         });
     }
 
+    // A file as the server sent it (its name and type sealed, its title sealed if it has one) -> a file the page can show. The bytes stay
+    // sealed until the file is opened (see stash-vault.js).
+    function decryptFileItem(stashKey, item) {
+        var out = Object.assign({}, item, { vaultFile: true });
+        var work = [open(stashKey, 'filemeta', item.fileName).then(function (text) {
+            var meta = JSON.parse(text);
+            out.fileName = String(meta.name || 'file');
+            out.fileType = safeType(meta.type);
+            out.fileSize = Number(meta.size) || 0;
+            out.isImage = /^image\//.test(out.fileType);
+        })];
+        if (item.hasTitle && isSealed(item.title)) work.push(open(stashKey, 'title', item.title).then(function (t) { out.title = t; }));
+        if (isSealed(item.sealedTags)) work.push(open(stashKey, 'tags', item.sealedTags).then(function (t) { out.tags = parseList(t); }));
+        return Promise.all(work).then(function () {
+            if (!item.hasTitle) out.title = out.fileName;
+            return out;
+        }, function () {
+            out.fileName = 'Unreadable file';
+            out.title = UNREADABLE;
+            out.fileType = 'application/octet-stream';
+            out.isImage = false;
+            out.unreadable = true;
+            return out;
+        });
+    }
+
     // Opens every note anywhere inside a response or a live event (a list, one item, a restored batch...)
     function decryptDeep(stashKey, value) {
         if (Array.isArray(value)) return Promise.all(value.map(function (v) { return decryptDeep(stashKey, v); }));
         if (!value || typeof value !== 'object') return Promise.resolve(value);
         if (value.kind === 'note' && (isSealed(value.text) || isSealed(value.title) || isSealed(value.sealedTags))) return decryptItem(stashKey, value);
+        if (value.kind === 'file' && isSealed(value.fileName)) return decryptFileItem(stashKey, value);
         var keys = Object.keys(value);
         return Promise.all(keys.map(function (k) { return decryptDeep(stashKey, value[k]); })).then(function (parts) {
             var out = {};
@@ -386,6 +602,13 @@
         decryptDeep: decryptDeep,
         encryptRequest: encryptRequest,
         localQuery: localQuery,
+        sealFile: sealFile,
+        openFile: openFile,
+        openThumb: openThumb,
+        prepareUpload: prepareUpload,
+        zipStore: zipStore,
+        crc32: crc32,
+        safeType: safeType,
         cleanTag: cleanTag,
         tagCounts: tagCounts,
         sealTags: sealTags,

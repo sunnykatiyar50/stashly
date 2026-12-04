@@ -149,16 +149,23 @@
 
     function maxThumbBytes() {
         var limits = state.stash && state.stash.limits;
-        return (limits && limits.maxThumbBytes) || 200 * 1024;
+        var limit = (limits && limits.maxThumbBytes) || 200 * 1024;
+        // A Vault's thumbnail grows a little when it is sealed
+        return P.vaultActive && P.vaultActive() ? limit - 1024 : limit;
     }
 
     function sendThumb(item, blob) {
-        return fetch(base + '/files/' + item.id + '/thumb', {
-            method: 'PUT',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': blob.type, 'X-Tab-Id': tabId },
-            body: blob,
-        }).then(function (res) { return res.ok ? res.json() : null; });
+        // In a Vault the thumbnail is sealed first, and what comes back is opened
+        var vault = Boolean(P.vaultActive && P.vaultActive());
+        return (vault ? P.vaultSealBlob(blob) : Promise.resolve(blob)).then(function (payload) {
+            return fetch(base + '/files/' + item.id + '/thumb', {
+                method: 'PUT',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': vault ? 'application/octet-stream' : blob.type, 'X-Tab-Id': tabId },
+                body: payload,
+            });
+        }).then(function (res) { return res.ok ? res.json() : null; })
+            .then(function (json) { return json && vault ? P.vaultOpenItem(json) : json; });
     }
 
     // getBlob() gives the image's bytes (the file just uploaded, or a download of it)
@@ -178,6 +185,12 @@
     // An image upload just finished: its thumbnail comes from the file in hand
     function uploaded(item, file) {
         if (!item) return;
+        // A Vault's answer is sealed: open it first
+        if (P.vaultActive && P.vaultActive()) { P.vaultOpenItem(item).then(function (opened) { uploadedItem(opened, file); }); return; }
+        uploadedItem(item, file);
+    }
+
+    function uploadedItem(item, file) {
         onItemAdded(item);
         if (item.isImage && !item.thumbUrl && file) queueThumb(item, function () { return file; });
     }
@@ -188,6 +201,7 @@
     function lazyThumb(item) {
         if (item.fileSize > BIGGEST_LAZY) return;
         queueThumb(item, function () {
+            if (item.vaultFile) return P.vaultFileBlob(item);
             return fetch(item.url, { credentials: 'same-origin' }).then(function (res) {
                 if (!res.ok) throw new Error('download');
                 return res.blob();
@@ -218,6 +232,7 @@
         uploadsUrl: base + '/uploads',
         maxBytes: 0,
         tabId: tabId,
+        prepare: function (file, name, title) { return P.vaultPrepare ? P.vaultPrepare(file, name, title) : null; },
         onDone: uploaded,
         onLocked: locked,
     });
@@ -246,6 +261,7 @@
             uploadsUrl: base + '/uploads',
             maxBytes: maxBytes,
             tabId: tabId,
+            prepare: function (file, name, title) { return P.vaultPrepare ? P.vaultPrepare(file, name, title) : null; },
             onDone: uploaded,
             onLocked: locked,
         });

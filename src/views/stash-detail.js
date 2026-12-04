@@ -250,6 +250,17 @@
         actions.textContent = '';
         body.textContent = '';
         paintTitle(item);
+        // A Vault's file is sealed on the server: it is downloaded and opened first, and then shown from memory
+        if (item.kind === 'file' && item.vaultFile && !item.vaultReady) {
+            var wanted = item.id;
+            $('detailMeta').textContent = 'Decrypting...';
+            P.vaultOpenFile(item).then(function () {
+                if (state.selectedId === wanted) renderDetail(findItem(wanted) || item);
+            }, function () {
+                if (state.selectedId === wanted) body.appendChild(make('p', 'muted', 'This file could not be decrypted.'));
+            });
+            return;
+        }
         var when = new Date(item.createdAt).toLocaleString();
 
         if (item.kind === 'note' && item.burn) {
@@ -319,7 +330,7 @@
 
             var download = make('a', 'button-link primary-link');
             setLabel(download, 'Download');
-            download.href = item.url + '?download=1';
+            download.href = item.vaultFile ? item.url : item.url + '?download=1';
             download.setAttribute('download', item.fileName);
             actions.appendChild(download);
 
@@ -362,11 +373,11 @@
                 } else if (mediaType === 'application/pdf') {
                     var open = make('a', 'button-link');
                     setLabel(open, 'Open');
-                    open.href = item.url + '?view=1';
+                    open.href = item.vaultFile ? item.url : item.url + '?view=1';
                     open.target = '_blank';
                     open.rel = 'noopener';
                     actions.appendChild(open);
-                } else if (mediaType === 'application/zip' && /\.zip$/i.test(item.fileName)) {
+                } else if (mediaType === 'application/zip' && /\.zip$/i.test(item.fileName) && !item.vaultFile) {
                     showZipContents(item, body);
                 }
 

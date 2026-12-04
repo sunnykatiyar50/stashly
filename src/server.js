@@ -79,7 +79,10 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
                     'default-src': ["'self'"],
                     'script-src': ["'self'"],
                     'style-src': ["'self'"],
-                    'img-src': ["'self'", 'data:'],
+                    // blob: is what a Vault file is shown from once the page has decrypted it (never a script or a frame)
+                    'img-src': ["'self'", 'data:', 'blob:'],
+                    'media-src': ["'self'", 'blob:'],
+                    'connect-src': ["'self'", 'blob:'],
                     'form-action': ["'self'"],
                     'frame-ancestors': ["'none'"],
                     // often served over plain HTTP on a LAN address

@@ -276,3 +276,127 @@ test('a tag must follow the same rule as in a normal stash, and the list is filt
     assert.deepEqual(V.localQuery(list, { sort: 'tags', dir: 'asc' }).items.map(i => i.id), [2, 3, 1]);
     assert.deepEqual(V.tagCounts(list), [{ name: 'b', count: 2 }, { name: 'a', count: 1 }]);
 });
+
+// ---- files in a Vault ----
+
+const sealedUpload = async (made, bytes, name = 'photo.png', type = 'image/png') => {
+    const file = new File([bytes], 'x', { type });
+    const prepared = await V.prepareUpload(made.stashKey, file, name, '');
+    return { body: Buffer.from(await prepared.file.arrayBuffer()), name: prepared.name };
+};
+
+test('a file is sealed in blocks and opens only whole: cut short, reordered or with the wrong key it does not', async () => {
+    const made = await V.createVault(PASS);
+    const other = await V.createVault(PASS);
+    const plain = Buffer.alloc(65536 * 2 + 100, 7);
+    plain.write('hello vault file', 0);
+    const sealed = Buffer.from(await (await V.sealFile(made.stashKey, new Blob([plain]))).arrayBuffer());
+    assert.equal(sealed.subarray(0, 4).toString(), 'STF1');
+    assert.ok(!sealed.includes(Buffer.from('hello vault file')));
+    const opened = Buffer.from(await (await V.openFile(made.stashKey, sealed, 'application/octet-stream')).arrayBuffer());
+    assert.ok(opened.equals(plain));
+    // an empty file is one block
+    const empty = Buffer.from(await (await V.sealFile(made.stashKey, new Blob([]))).arrayBuffer());
+    assert.equal((await V.openFile(made.stashKey, empty, '')).size, 0);
+    // cut short at a block edge, one block swapped for another, a flipped byte, another stash's key
+    const block = 65536 + 16;
+    await assert.rejects(V.openFile(made.stashKey, sealed.subarray(0, 72 + block * 2)), { code: 'BAD_FILE' });
+    const swapped = Buffer.from(sealed);
+    sealed.copy(swapped, 72, 72 + block, 72 + block * 2);
+    sealed.copy(swapped, 72 + block, 72, 72 + block);
+    await assert.rejects(V.openFile(made.stashKey, swapped), { code: 'BAD_FILE' });
+    const flipped = Buffer.from(sealed);
+    flipped[flipped.length - 1] ^= 1;
+    await assert.rejects(V.openFile(made.stashKey, flipped), { code: 'BAD_FILE' });
+    await assert.rejects(V.openFile(other.stashKey, sealed), { code: 'BAD_FILE' });
+    await assert.rejects(V.openFile(made.stashKey, Buffer.from('not a vault file at all, just text........................................')), { code: 'BAD_FILE' });
+});
+
+test('what a Vault file may be shown as: never a page or an SVG', () => {
+    assert.equal(V.safeType('image/png'), 'image/png');
+    assert.equal(V.safeType('application/pdf'), 'application/pdf');
+    assert.equal(V.safeType('text/html'), 'text/plain');
+    assert.equal(V.safeType('image/svg+xml'), 'application/octet-stream');
+    assert.equal(V.safeType('application/x-sh'), 'application/octet-stream');
+});
+
+test('a Vault file is kept as ciphertext with a sealed name; the server refuses plain files and plain names', async () => {
+    const ctx = makeApp();
+    const { made, base } = await vaultStash(ctx);
+    const agent = request.agent(ctx.app);
+    await agent.post(`${base}/unlock`).send({ password: made.authKey, session: '24h' }).expect(200);
+    const secret = Buffer.from('top secret picture bytes, definitely not a png');
+    const { body, name } = await sealedUpload(made, secret, 'tax-return-2025.pdf', 'application/pdf');
+    const post = (bytes, fileName) => agent.post(`${base}/files`).set('X-File-Name', encodeURIComponent(fileName)).set('Content-Type', 'application/octet-stream').send(bytes);
+    // plain bytes, and a plain name, are refused
+    assert.equal((await post(secret, name)).status, 415);
+    assert.equal((await post(body, 'tax-return-2025.pdf')).status, 400);
+    const added = await post(body, name);
+    assert.equal(added.status, 201, JSON.stringify(added.body));
+    assert.ok(V.isSealed(added.body.fileName));
+    assert.equal(added.body.fileType, 'application/octet-stream');
+    // the server holds the sealed bytes only, and the name nowhere in clear
+    const dump = JSON.stringify(ctx.db.prepare('SELECT * FROM items').all());
+    assert.ok(!dump.includes('tax-return') && !dump.includes('pdf'));
+    const download = await agent.get(added.body.url).buffer(true).parse((res, cb) => { const chunks = []; res.on('data', c => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks))); });
+    assert.equal(download.status, 200);
+    assert.ok(download.body.equals(body));
+    assert.ok(!download.body.includes(secret));
+    // the page opens it
+    const item = await V.decryptDeep(made.stashKey, added.body);
+    assert.equal(item.fileName, 'tax-return-2025.pdf');
+    assert.equal(item.fileType, 'application/pdf');
+    assert.equal(item.fileSize, secret.length);
+    assert.ok((await (await V.openFile(made.stashKey, download.body, item.fileType)).arrayBuffer()).byteLength === secret.length);
+});
+
+test('a Vault file has a sealed thumbnail, and the server refuses a plain one', async () => {
+    const ctx = makeApp();
+    const { made, base } = await vaultStash(ctx);
+    const agent = request.agent(ctx.app);
+    await agent.post(`${base}/unlock`).send({ password: made.authKey, session: '24h' }).expect(200);
+    const { body, name } = await sealedUpload(made, Buffer.from('pixels'), 'cat.png');
+    const added = (await agent.post(`${base}/files`).set('X-File-Name', encodeURIComponent(name)).set('Content-Type', 'application/octet-stream').send(body).expect(201)).body;
+    const put = bytes => agent.put(`${base}/files/${added.id}/thumb`).set('Content-Type', 'application/octet-stream').send(bytes);
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+    assert.equal((await put(png)).status, 415);
+    const thumb = Buffer.from(await (await V.sealFile(made.stashKey, new Blob([png]))).arrayBuffer());
+    assert.equal((await put(thumb)).status, 200);
+    const got = await agent.get(`${base}/files/${added.id}/thumb`).buffer(true).parse((res, cb) => { const chunks = []; res.on('data', c => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks))); });
+    assert.equal(got.status, 200);
+    assert.ok(got.body.equals(thumb));
+    assert.equal((await V.openThumb(made.stashKey, got.body)).type, 'image/png');
+});
+
+test('a sealed title is longer than a plain one can be, and still has to be sealed', async () => {
+    const ctx = makeApp();
+    const { made, base } = await vaultStash(ctx);
+    const agent = request.agent(ctx.app);
+    await agent.post(`${base}/unlock`).send({ password: made.authKey, session: '24h' }).expect(200);
+    const long = 'A long title '.repeat(10).trim();
+    const sent = await V.encryptRequest(made.stashKey, 'POST', '/notes', { text: 'x', title: long });
+    assert.ok(sent.title.length > 150);
+    assert.equal((await agent.post(`${base}/notes`).set('Content-Type', 'application/json').send(sent)).status, 201);
+    assert.equal((await agent.post(`${base}/notes`).set('Content-Type', 'application/json').send({ ...sent, title: 'plain title' })).status, 400);
+});
+
+test('the export zip is a real zip: listed by the zip reader, with the right checksums and UTF-8 names', async () => {
+    const { listZip } = require('../src/utils/zip');
+    const zlib = require('node:zlib');
+    const a = Buffer.from('{"items":[]}\n');
+    const b = Buffer.alloc(70000, 3);
+    const zip = Buffer.from(await (await V.zipStore([
+        { name: 'notes.json', blob: new Blob([a]) },
+        { name: 'files/tax éè.pdf', blob: new Blob([b]) },
+        { name: 'files/empty', blob: new Blob([]) },
+    ])).arrayBuffer());
+    const listing = listZip(zip);
+    assert.deepEqual(listing.entries.map(e => [e.name, e.size]), [['notes.json', a.length], ['files/tax éè.pdf', 70000], ['files/empty', 0]]);
+    if (zlib.crc32) {
+        assert.equal(V.crc32(b), zlib.crc32(b));
+        assert.equal(V.crc32(new Uint8Array(0)), 0);
+        assert.equal(V.crc32(Buffer.from('123456789')), 0xCBF43926);
+    }
+    // the stored bytes of the first entry are the notes, untouched
+    assert.ok(zip.subarray(30 + 'notes.json'.length, 30 + 'notes.json'.length + a.length).equals(a));
+});

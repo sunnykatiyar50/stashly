@@ -15,7 +15,7 @@ const { TagController } = require('./stash/tagController');
 const { ImportController } = require('./stash/importController');
 const { MemberController } = require('./stash/memberController');
 const { FileController } = require('./stash/fileController');
-const { parseVault, parseRewrap, vaultOf, vaultView, vaultPublic, isAuthKey } = require('../utils/vault');
+const { parseVault, parseRewrap, vaultOf, vaultView, vaultPublic, isAuthKey, parseSealedTitle } = require('../utils/vault');
 const { MAX_BULK, CONTENT_KINDS, contentOf, FILE_MODES, fileTypesOf } = require('./stash/shared');
 
 // Three cookies per stash: full access (the password), or one of the two share links. The names cannot collide,
@@ -890,7 +890,7 @@ class StashController {
         // JSON { title?, text } from the page, or a plain-text body from curl (which has no title)
         const raw = typeof req.body === 'string' ? req.body : req.body && req.body.text;
         if (typeof raw !== 'string' || !raw.trim()) return res.status(400).json({ error: 'Write something first.', field: 'text' });
-        const title = parseTitle(typeof req.body === 'string' ? undefined : req.body && req.body.title);
+        const title = this.titleOf(stash, typeof req.body === 'string' ? undefined : req.body && req.body.title);
         if (title.error) return res.status(400).json({ error: title.error, field: 'title' });
         const text = raw.replace(/\r\n/g, '\n');
         if (Buffer.byteLength(text) > this.config.maxNoteBytes) {
@@ -968,7 +968,7 @@ class StashController {
         if (titleOnly && req.body.title === undefined) return res.status(400).json({ error: 'Send the title, the text, or both.', field: 'title' });
         const raw = titleOnly ? row.text : req.body && req.body.text;
         if (typeof raw !== 'string' || !raw.trim()) return res.status(400).json({ error: 'A note cannot be empty.', field: 'text' });
-        const title = parseTitle(req.body.title);
+        const title = this.titleOf(stash, req.body.title);
         if (title.error) return res.status(400).json({ error: title.error, field: 'title' });
         const text = raw.replace(/\r\n/g, '\n');
         // A note already stored is kept as it is, even if the size limit was lowered since
@@ -985,7 +985,7 @@ class StashController {
     editFileTitle(req, res, row) {
         const stash = req.stash;
         if (req.body && req.body.text !== undefined) return res.status(400).json({ error: "A file's content cannot be edited, only its title.", field: 'text' });
-        const title = parseTitle(req.body && req.body.title);
+        const title = this.titleOf(stash, req.body && req.body.title);
         if (title.error) return res.status(400).json({ error: title.error, field: 'title' });
         const updated = this.model.setFileTitle(stash.id, row.id, title.value, this.now());
         const item = this.presentItem(stash.slug, updated);
@@ -1163,8 +1163,12 @@ class StashController {
         next();
     };
 
+    // A title is plain text, or in a Vault stash one sealed text
+    titleOf(stash, raw) {
+        return stash.vault ? parseSealedTitle(raw) : parseTitle(raw);
+    }
+
     acceptsFiles = (req, res, next) => {
-        if (req.stash.vault) return res.status(400).json({ error: 'Files are not supported in a Vault stash yet.', vault: true });
         if (contentOf(req.stash) === 'notes') return res.status(403).json({ error: 'This stash only takes notes, not files.' });
         next();
     };

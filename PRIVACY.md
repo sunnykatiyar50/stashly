@@ -54,9 +54,9 @@ what is stored there. As built, the server:
 - stores the notes and files you add, until you delete them, the note's own expiry passes, the stash expires, or the
   admin deletes the stash
 - stores stash passwords only as salted hashes, never in plain text
-- for a **Vault stash** (an option you choose when you make a stash), stores titles and notes only as text encrypted in
+- for a **Vault stash** (an option you choose when you make a stash), stores titles, notes, file names and files only as data encrypted in
   your browser; the passphrase and the key never reach the server, so the server cannot read them. It can still see
-  that the stash exists, its name and size, and when and how often it is used
+  that the stash exists, its name and size, how many files it holds and how big they are, and when and how often it is used
 - uses cookies only to keep you signed in to a password-protected stash, to the admin page and, if the server has
   accounts, to your account; there are no tracking or advertising cookies
 - keeps visitors' IP addresses only in memory, briefly, to limit repeated requests and wrong passwords; it does not

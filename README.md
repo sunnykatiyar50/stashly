@@ -14,7 +14,7 @@ Stashly is self-hosted: you run it on your own machine or server, and your notes
 Everything else is optional:
 
 - **Protect it**: set a password, and share a **read-only link** or a **drop-box link** (add but not see) from the **Share links** button.
-- **Keep it private from the server too**: a **Vault** stash is encrypted in your browser with a passphrase, so even whoever runs the server cannot read it (notes only; see Features).
+- **Keep it private from the server too**: a **Vault** stash is encrypted in your browser with a passphrase, so even whoever runs the server cannot read it (notes and files; see Features).
 - **Share one clip**: press **Share** on a note or file for a link that opens only that clip, no sign-in and nothing else from the stash. It expires (7 days by default) and can be cancelled.
 - **Let it expire**: a stash and everything in it is deleted after 1 hour to 1 year (new stashes made while signed in start on 30 days). **Extend** restarts the timer.
 - **Keep it tidy**: pin items, drag to reorder, search, filter by date, or keep only the last N items so a stash works like a rolling clipboard.

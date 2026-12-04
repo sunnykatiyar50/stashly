@@ -106,7 +106,7 @@ function createStashRoutes({ controller, config }) {
     router.delete('/:slug/uploads/:id', postLimiter, ...write, c.files.uploadOf, c.files.abortUpload);
     router.get('/:slug/items/:id', readLimiter, ...read, c.getItem);
     router.get('/:slug/files/:id', readLimiter, ...read, c.files.getFile);
-    router.get('/:slug/files/:id/contents', readLimiter, ...read, c.files.listArchive);
+    router.get('/:slug/files/:id/contents', readLimiter, ...read, c.notVault, c.files.listArchive);
     // An image's thumbnail, made by the page. A drop-box link may attach one to what it just uploaded (see
     // thumbTarget); the body is raw image bytes, read only after those checks, with its own small size limit.
     router.get('/:slug/files/:id/thumb', readLimiter, ...read, c.files.getThumb);

@@ -8,6 +8,7 @@ const { listZipFile } = require('../../utils/zip');
 const { ZipWriter } = require('../../utils/zipWriter');
 const { planExport, writeEntries } = require('../../utils/stashExport');
 const { fileTypesOf } = require('./shared');
+const { isSealed, parseSealedTitle, hasFileMagic } = require('../../utils/vault');
 
 // A drop-box link may attach a thumbnail only to an image it has just uploaded: while the image has none, and for this
 // long after the item was made. Full access may attach or replace a thumbnail at any time.
@@ -68,6 +69,15 @@ class FileController extends StashPart {
     // (a resumable upload that has not sent anything yet) only the extension can be judged, and the content is checked
     // when the upload completes. Returns { fileName, mime, title } or { status, error, field? }.
     fileMeta({ stash, rawName, rawTitle, head = null, nameError }) {
+        // A Vault file is encrypted in the page: its name arrives sealed, its bytes start with the vault file marker, and the server
+        // can judge nothing else about it (not its type, not its content)
+        if (stash.vault) {
+            if (!isSealed(rawName, 1500)) return { status: 400, error: 'The name of a file in a Vault is sent sealed.' };
+            if (head && !hasFileMagic(head)) return { status: 415, error: 'Files in a Vault are sent encrypted.' };
+            const sealedTitle = parseSealedTitle(rawTitle);
+            if (sealedTitle.error) return { status: 400, error: sealedTitle.error, field: 'title' };
+            return { fileName: rawName, mime: 'application/octet-stream', title: sealedTitle.value };
+        }
         const fileName = cleanFileName(rawName);
         if (!fileName) return { status: 400, error: nameError };
 
@@ -385,7 +395,7 @@ class FileController extends StashPart {
     thumbTarget = (req, res, next) => {
         const row = this.fileRow(req);
         if (!row) return res.status(404).json({ error: 'File not found.' });
-        if (!row.file_type.startsWith('image/')) return res.status(400).json({ error: 'Only images have thumbnails.' });
+        if (!req.stash.vault && !row.file_type.startsWith('image/')) return res.status(400).json({ error: 'Only images have thumbnails.' });
         if (req.role !== 'full') {
             const age = this.now().getTime() - new Date(row.created_at).getTime();
             if (row.has_thumb || age > THUMB_DROP_WINDOW_MS) {
@@ -405,7 +415,8 @@ class FileController extends StashPart {
             return res.status(413).json({ error: `A thumbnail can be at most ${Math.round(this.config.maxThumbBytes / 1024)} KB.` });
         }
         // Judged by content, never by the name or the Content-Type the sender gives: an SVG called .jpg is refused
-        if (!detectThumb(bytes)) return res.status(415).json({ error: 'A thumbnail must be a JPEG, PNG or WebP image.' });
+        // (in a Vault the thumbnail is encrypted too: it has to carry the vault file marker instead)
+        if (stash.vault ? !hasFileMagic(bytes) : !detectThumb(bytes)) return res.status(415).json({ error: 'A thumbnail must be a JPEG, PNG or WebP image.' });
         const row = this.model.setThumb(stash.id, req.fileRow.id, bytes);
         if (!row) return res.status(404).json({ error: 'File not found.' });
         const item = this.presentItem(stash.slug, row);
@@ -424,7 +435,7 @@ class FileController extends StashPart {
             // the file has gone from the disk
         }
         // The type comes from the bytes (they were checked when stored); anything else is treated as no thumbnail
-        const type = detectThumb(bytes);
+        const type = req.stash.vault ? (hasFileMagic(bytes) ? 'application/octet-stream' : null) : detectThumb(bytes);
         if (!type) return res.status(404).json({ error: 'No thumbnail.' });
         res.set({
             'Content-Type': type,
