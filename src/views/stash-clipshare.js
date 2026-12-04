@@ -28,6 +28,8 @@
     var ui = {};
 
     function canShare(item) {
+        // A Vault clip cannot be shared: the server cannot read it, so a link could not open it
+        if (P.vaultActive && P.vaultActive()) return false;
         return role() === 'full' && !(item.kind === 'note' && item.burn);
     }
 

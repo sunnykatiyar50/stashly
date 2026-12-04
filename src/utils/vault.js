@@ -72,4 +72,21 @@ function vaultPublic(stash) {
 
 const isAuthKey = value => isUrlsafe(value, AUTH_LENGTH, AUTH_LENGTH);
 
-module.exports = { parseVault, parseRewrap, vaultOf, vaultView, vaultPublic, isAuthKey };
+// ---- sealed texts and encrypted files ----
+// A sealed text is what the page makes of a title, a note, a file's name or a tag list: `v1.<base64url>`. The server cannot open it; it only
+// checks the shape, so a page that forgot to encrypt cannot store plain text in a Vault by mistake.
+const SEALED = /^v1\.[A-Za-z0-9_-]{38,}$/;
+const isSealed = (value, max) => typeof value === 'string' && value.length <= max && SEALED.test(value);
+
+// A title in a Vault: nothing, or one sealed text (longer than a plain title can be: sealing adds about a third)
+function parseSealedTitle(raw) {
+    if (raw === undefined || raw === null || raw === '') return { value: null };
+    if (!isSealed(raw, 700)) return { error: 'The title of a Vault note or file is sent sealed.' };
+    return { value: raw };
+}
+
+// A file in a Vault starts with this (see src/views/vault.js): the server checks it is there, never what it hides
+const FILE_MAGIC = Buffer.from('STF1');
+const hasFileMagic = bytes => Buffer.isBuffer(bytes) && bytes.length >= FILE_MAGIC.length && bytes.subarray(0, FILE_MAGIC.length).equals(FILE_MAGIC);
+
+module.exports = { parseVault, parseRewrap, vaultOf, vaultView, vaultPublic, isAuthKey, isSealed, parseSealedTitle, hasFileMagic };

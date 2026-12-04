@@ -118,11 +118,16 @@
         }
 
         var lead;
-        if (item.isImage && (item.thumbUrl || item.fileSize <= SMALL_IMAGE)) {
+        if (item.isImage && (item.thumbUrl || (item.fileSize <= SMALL_IMAGE && !item.vaultFile))) {
             // The thumbnail when there is one. A small image with none is shown as it is (as before); a big one is not
             // loaded just for a 34 px picture, so it keeps its file icon until a thumbnail exists.
             lead = make('img', 'clip-thumb');
-            lead.src = item.thumbUrl || item.url;
+            // A Vault's thumbnail is sealed: it is opened here and shown from memory
+            if (item.vaultFile) {
+                P.vaultThumb(item).then(function (url) { lead.src = url; }, function () { lead.replaceWith(make('span', 'file-icon', extensionOf(item.fileName))); });
+            } else {
+                lead.src = item.thumbUrl || item.url;
+            }
             lead.alt = '';
             lead.loading = 'lazy';
             if (item.thumbUrl) {

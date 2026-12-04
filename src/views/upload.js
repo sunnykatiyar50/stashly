@@ -126,7 +126,7 @@
                     if (xhr.status >= 200 && xhr.status < 300) {
                         ui.el.remove();
                         // The file is handed back too: the page makes the image's thumbnail from it, with no second download
-                        if (options.onDone) options.onDone(body, job.file);
+                        if (options.onDone) options.onDone(body, job.original || job.file);
                     } else if (xhr.status === 401 && options.onLocked) {
                         ui.el.remove();
                         options.onLocked();
@@ -232,7 +232,7 @@
                             forget(key);
                             ui.el.remove();
                             // The file is handed back too: the page makes an image's thumbnail from it
-                            if (options.onDone) options.onDone(res.body, file);
+                            if (options.onDone) options.onDone(res.body, job.original || file);
                             return resolve();
                         }
                         if (res.status === 401) return locked();
@@ -339,6 +339,16 @@
                     }
                     if (!file.size) {
                         fail(ui, 'The file is empty');
+                        return;
+                    }
+                    // A Vault encrypts the file here first (options.prepare gives a promise), and sends the sealed bytes
+                    var prepared = options.prepare ? options.prepare(file, name, title) : null;
+                    if (prepared) {
+                        ui.status.textContent = 'Encrypting';
+                        prepared.then(function (p) {
+                            queue.push({ file: p.file, name: p.name, ui: ui, title: p.title, original: file });
+                            next();
+                        }, function () { fail(ui, 'Could not encrypt the file'); });
                         return;
                     }
                     queue.push({ file: file, name: name, ui: ui, title: title });
