@@ -107,7 +107,7 @@
     var listSeq = 0;
     var listRequest = null;
     var listRetry = null;
-    // The list as last drawn, and whether the admin allows "Save my clipboard here" (the rows offer it only then)
+    // The list as last drawn, and whether the admin allows "Copy from clipboard to stash" (the rows offer it only then)
     var lastStashes = [];
     var clipboardAllowed = false;
 
@@ -140,6 +140,73 @@
         return listRequest || loadList();
     }
 
+    // How the stashes are ordered inside each list: the server's order (pinned, then latest activity), or by name, by when
+    // they were added to your list, or by their last activity. Kept on this device only. Pinned stashes stay on top.
+    var SORT_KEY = 'stashly.stashSort';
+    var SORT_ICON = ['M7 4v16', 'M3 16l4 4 4-4', 'M17 20V4', 'M13 8l4-4 4 4'];
+    var SORT_CHOICES = [
+        ['default', 'Pinned, then latest activity'], null,
+        ['name-asc', 'Name, A to Z'], ['name-desc', 'Name, Z to A'], null,
+        ['added-desc', 'Date added, newest first'], ['added-asc', 'Date added, oldest first'], null,
+        ['activity-desc', 'Last activity, newest first'], ['activity-asc', 'Last activity, oldest first'],
+    ];
+    var stashSort = 'default';
+    try {
+        var savedSort = localStorage.getItem(SORT_KEY);
+        if (SORT_CHOICES.some(function (entry) { return entry && entry[0] === savedSort; })) stashSort = savedSort;
+    } catch (e) { /* storage may be blocked */ }
+
+    function sortKeyOf(stash, by) {
+        if (by === 'name') return String(stash.label || stash.slug).toLowerCase();
+        if (by === 'added') return stash.addedAt || '';
+        // A stash with nothing in it yet counts from when it was added
+        return stash.latestAt || stash.addedAt || '';
+    }
+
+    // A new list in the chosen order (the one given is left as it is). Array.sort keeps equal ones in their given order.
+    function sortStashes(stashes) {
+        if (stashSort === 'default') return stashes;
+        var parts = stashSort.split('-');
+        var by = parts[0];
+        var sign = parts[1] === 'asc' ? 1 : -1;
+        return stashes.slice().sort(function (a, b) {
+            if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+            var x = sortKeyOf(a, by);
+            var y = sortKeyOf(b, by);
+            return x === y ? 0 : x < y ? -sign : sign;
+        });
+    }
+
+    // One small icon button, in the heading row of the first list that is showing ("Created by You" for most people). It
+    // opens the choices, with the current one ticked, and is lit when something other than the usual order is chosen.
+    var sortButton = U.menuButton(function () {
+        return SORT_CHOICES.map(function (entry) {
+            return entry && { label: entry[1], checked: entry[0] === stashSort, onClick: function () { chooseSort(entry[0]); } };
+        });
+    }, 'Sort the stashes', { icon: SORT_ICON, className: 'sort-button' });
+
+    function chooseSort(choice) {
+        stashSort = choice;
+        try {
+            if (stashSort === 'default') localStorage.removeItem(SORT_KEY); else localStorage.setItem(SORT_KEY, stashSort);
+        } catch (e) { /* storage may be blocked */ }
+        renderList(lastStashes);
+    }
+
+    // Puts the button in the first visible list's heading (nothing to sort with fewer than two stashes)
+    function placeSortButton(stashes) {
+        var heading = ['owned', 'edit', 'view', 'locked'].map(function (name) { return $(name + 'Group'); })
+            .filter(function (group) { return !group.classList.contains('hidden'); })
+            .map(function (group) { return group.querySelector('.group-title'); })[0];
+        var had = document.activeElement === sortButton;
+        if (!heading || stashes.length < 2) { if (sortButton.parentNode) sortButton.remove(); return; }
+        if (sortButton.parentNode !== heading) heading.appendChild(sortButton);
+        sortButton.classList.toggle('active', stashSort !== 'default');
+        var current = SORT_CHOICES.filter(function (entry) { return entry && entry[0] === stashSort; })[0];
+        sortButton.title = 'Sort: ' + current[1];
+        if (had) sortButton.focus();
+    }
+
     // The stashes you own, then the ones you follow: two lists (each hidden when empty), pinned first in each
     function renderList(stashes) {
         lastStashes = stashes;
@@ -147,11 +214,12 @@
         var focused = focusedControl();
         // By what you can do: the ones you own come first, then the ones you can edit, the read-only ones, and last the ones
         // whose password or link changed
-        fillGroup('owned', stashes.filter(function (stash) { return stash.owned; }));
-        fillGroup('edit', stashes.filter(function (stash) { return !stash.owned && !stash.needsPassword && stash.role === 'full'; }));
-        fillGroup('view', stashes.filter(function (stash) { return !stash.owned && !stash.needsPassword && stash.role === 'view'; }));
-        fillGroup('locked', stashes.filter(function (stash) { return !stash.owned && stash.needsPassword; }));
+        fillGroup('owned', sortStashes(stashes.filter(function (stash) { return stash.owned; })));
+        fillGroup('edit', sortStashes(stashes.filter(function (stash) { return !stash.owned && !stash.needsPassword && stash.role === 'full'; })));
+        fillGroup('view', sortStashes(stashes.filter(function (stash) { return !stash.owned && !stash.needsPassword && stash.role === 'view'; })));
+        fillGroup('locked', sortStashes(stashes.filter(function (stash) { return !stash.owned && stash.needsPassword; })));
         $('followEmpty').classList.toggle('hidden', stashes.length > 0);
+        placeSortButton(stashes);
         renderStats(stashes);
         if (focused) restoreFocus(focused);
     }
@@ -332,9 +400,9 @@
     function clipboardNote(stash) {
         var C = window.StashlyClipboard;
         if (!C || !clipboardAllowed || !stash.clipboardTarget || !canTakeClipboard(stash)) return null;
-        var text = savingHere(stash) ? 'Saving your clipboard here'
-            : !C.supported() ? 'Your clipboard is saved here · this browser cannot read it'
-            : 'Your clipboard is saved here · off in this browser';
+        var text = savingHere(stash) ? 'Saving your copied text here'
+            : !C.supported() ? 'Your copied text is saved here · this browser cannot read it'
+            : 'Your copied text is saved here · off in this browser';
         var note = make('span', 'stash-note', text);
         note.classList.toggle('on', savingHere(stash));
         note.title = 'Text you copy is saved into this stash when you come back to Stashly. Each browser turns it on or off for itself, from this menu or the stash\'s settings.';
@@ -366,8 +434,8 @@
         }
         if (clipboardAllowed && canTakeClipboard(stash)) {
             items.push(savingHere(stash)
-                ? { label: 'Stop saving my clipboard here', onClick: function () { stopSavingClipboard(stash); } }
-                : { label: 'Save my clipboard here', onClick: function () { saveClipboardHere(stash); } });
+                ? { label: 'Stop copying from clipboard to this stash', onClick: function () { stopSavingClipboard(stash); } }
+                : { label: 'Copy from clipboard to stash', onClick: function () { saveClipboardHere(stash); } });
         }
         if (!stash.owned) {
             if (items.length) items.push(null);
@@ -547,7 +615,7 @@
         if (window.StashlyAccountNav) window.StashlyAccountNav.refresh();
     }
 
-    // ---- Save my clipboard here: a menu item on each stash you can add to (clipboard.js does the saving) ----
+    // ---- Copy from clipboard to stash: a menu item on each stash you can add to (clipboard.js does the saving) ----
 
     // Whether the admin allows it. The rows offer the item and show the note only then.
     function paintClipboard() {

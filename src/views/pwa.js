@@ -16,8 +16,26 @@
         },
     };
 
+    // The stash this device opens when Stashly is started (the installed app, or a new tab on the home page). It is the person's
+    // own choice, for this browser only: another device keeps its own, and nothing is sent to the server. Only the name is kept.
+    window.StashlyDefault = {
+        get: function () { try { return localStorage.getItem('sl_default_stash') || ''; } catch (e) { return ''; } },
+        set: function (slug) { try { localStorage.setItem('sl_default_stash', slug); } catch (e) { /* not remembered */ } },
+        // Only if it is this stash (the choice may have moved on in another tab)
+        clear: function (slug) {
+            try { if (localStorage.getItem('sl_default_stash') === slug) localStorage.removeItem('sl_default_stash'); } catch (e) { /* nothing to forget */ }
+        },
+    };
+
+    // Any Stashly page opened in this tab means the tab has already started: the home page then opens as itself, so Home in the
+    // menu, and Back from the default stash, never bounce straight to it again (see launch.js).
+    try { sessionStorage.setItem('sl_started', '1'); } catch (e) { /* the tab may not keep it */ }
+
     // A stash was renamed: carry the old name over in the suggestions and in the "reopen last stash" memory
     window.StashlyRenamed = function (oldSlug, newSlug) {
+        try {
+            if (localStorage.getItem('sl_default_stash') === oldSlug) localStorage.setItem('sl_default_stash', newSlug);
+        } catch (e) { /* not remembered */ }
         try {
             var list = JSON.parse(localStorage.getItem('sl_recent_stashes') || '[]');
             if (!Array.isArray(list)) list = [];
@@ -30,6 +48,8 @@
 
     // A stash is gone (deleted or expired): drop it from the share page's suggestions
     window.StashlyForget = function (slug) {
+        // A default that no longer exists would only open a page saying so
+        window.StashlyDefault.clear(slug);
         try {
             var list = JSON.parse(localStorage.getItem('sl_recent_stashes') || '[]');
             if (!Array.isArray(list)) return;

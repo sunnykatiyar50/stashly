@@ -128,9 +128,10 @@
                 <div class="header-actions">
                     <!-- Each button has an icon and a word. On a phone only the icons show, so they fit on one row;
                          aria-label keeps the word for screen readers there. -->
-                    <button type="button" id="qrButton" class="ghost small icon-label" title="Show a QR code to open this stash on a phone" aria-label="QR code">
-                        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><line x1="14" y1="14" x2="14" y2="14.01"/><line x1="18" y1="14" x2="21" y2="14"/><line x1="14" y1="18" x2="14" y2="21"/><line x1="18" y1="18" x2="21" y2="18"/><line x1="21" y1="21" x2="21" y2="21.01"/></svg>
-                        <span class="btn-label">QR code</span>
+                    <!-- Opens and closes the new-clip form below (stash-items.js). Closed to begin with, so the list gets the room; on a phone it is the first entry of the three-dot menu (stash-more.js). Only with full access. -->
+                    <button type="button" id="composeToggle" class="primary small icon-label hidden" title="Add a clip" aria-label="Add a clip" aria-expanded="false" aria-controls="composer">
+                        <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <span class="btn-label">Add clip</span>
                     </button>
                     <button type="button" id="copyLatestButton" class="ghost small icon-label" title="Copy the newest note (Alt+C)" aria-label="Copy latest">
                         <svg viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><polyline points="9 14 11 16 15 12"/></svg>
@@ -139,10 +140,6 @@
                     <button type="button" id="copyLinkButton" class="ghost small icon-label" title="Copy this stash's address" aria-label="Copy link">
                         <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                         <span class="btn-label">Copy link</span>
-                    </button>
-                    <button type="button" id="shareButton" class="ghost small icon-label hidden" title="Make a read-only link or a drop-box link for this stash" aria-label="Share links">
-                        <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-                        <span class="btn-label">Share links</span>
                     </button>
                     <button type="button" id="extendButton" class="ghost small icon-label" title="Keep this stash longer" aria-label="Extend">
                         <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 14.5 14.5"/><line x1="9" y1="2" x2="15" y2="2"/></svg>
@@ -153,17 +150,26 @@
                         <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
                         <span class="btn-label">Follow</span>
                     </button>
-                    <button type="button" id="pinStashButton" class="ghost small icon-label hidden" title="Show this stash in the left menu for quick switching" aria-pressed="false">
+                    <button type="button" id="logoutButton" class="ghost small icon-label" title="Close this stash" aria-label="Close">
+                        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        <span class="btn-label">Close</span>
+                    </button>
+                    <!-- The icon-only buttons sit together at the end -->
+                    <button type="button" id="qrButton" class="ghost small icon-label icon-just" data-tip="QR code" aria-label="QR code">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><line x1="14" y1="14" x2="14" y2="14.01"/><line x1="18" y1="14" x2="21" y2="14"/><line x1="14" y1="18" x2="14" y2="21"/><line x1="18" y1="18" x2="21" y2="18"/><line x1="21" y1="21" x2="21" y2="21.01"/></svg>
+                        <span class="btn-label">QR code</span>
+                    </button>
+                    <button type="button" id="shareButton" class="ghost small icon-label icon-just hidden" data-tip="Share links" aria-label="Share links">
+                        <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                        <span class="btn-label">Share links</span>
+                    </button>
+                    <button type="button" id="pinStashButton" class="ghost small icon-label icon-just hidden" data-tip="Pin stash to sidebar" aria-label="Pin" aria-pressed="false">
                         <svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 3h6l-1 7 4 3v2H6v-2l4-3z"/></svg>
                         <span class="btn-label">Pin</span>
                     </button>
                     <!-- Phone only: the buttons above collapse into this menu in the top bar (stash-more.js) -->
                     <button type="button" id="moreButton" class="ghost icon-only more-button" title="More actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>
-                    </button>
-                    <button type="button" id="logoutButton" class="ghost small icon-label" title="Close this stash" aria-label="Close">
-                        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                        <span class="btn-label">Close</span>
                     </button>
                     <!-- Everything that is rarely needed (and the dangerous Delete) lives behind this icon -->
                     <button type="button" id="optionsButton" class="ghost icon-only header-gear" title="Stash settings" aria-label="Stash settings">
@@ -184,8 +190,9 @@
                 </span>
             </div>
 
-            <!-- New clip: always here, one small row. The expand button adds a title and a bigger box. -->
-            <form id="composer" class="card composer-bar" novalidate>
+            <!-- New clip: one small row, kept out of the way until the Add clip button in the header opens it (stash-items.js), so the list
+                 gets the room. The expand button adds a title and a bigger box. -->
+            <form id="composer" class="card composer-bar collapsed" novalidate>
                 <div class="composer-row">
                     <div class="composer-fields">
                         <input type="text" id="titleInput" class="composer-title" maxlength="150" autocomplete="off"
@@ -209,8 +216,8 @@
                     <div class="note-options">
                         <label class="opt" title="The text stays hidden until someone clicks Reveal. Then it is deleted for everyone."><input type="checkbox" id="burnInput" /> Burn after reading</label>
                         <label class="opt" title="Shown as dots in the list and the open clip until you click Show. Copy still works."><input type="checkbox" id="secretInput" /> Secret (mask the text)</label>
-                        <label class="opt">Delete this note after
-                            <select id="itemTtlSelect"><option value="">the stash expires</option></select>
+                        <label class="opt" title="Remove just this note after a while. Off: it stays until the stash itself is deleted.">Auto-delete
+                            <select id="itemTtlSelect" aria-label="Auto-delete this note after"><option value="">Off</option></select>
                         </label>
                     </div>
                     <div id="dropZone" class="dropzone" role="button" tabindex="0" aria-label="Add files">
@@ -537,12 +544,17 @@
                 <label class="opt"><input type="checkbox" id="contentLinesInput" /> Show note lines under each title</label>
                 <span class="muted" data-more="Two lines of each note under its title. Turn it off for a shorter list, or on a screen others can see.">Remembered on this device only.</span>
             </div>
+            <div class="share-row" data-option="startpage">
+                <strong>Start page</strong>
+                <label class="opt"><input type="checkbox" id="defaultStashInput" /> Open this stash when I start Stashly on this device</label>
+                <span class="muted" id="defaultStashHint" data-more="Opens when you launch the installed app, or open Stashly in a new tab. Home in the menu still goes to My stashes. Only this browser is affected: other devices keep their own choice.">Remembered on this device only.</span>
+            </div>
             <div class="share-row" data-option="tab">
                 <strong>Clipboard</strong>
-                <label class="opt"><input type="checkbox" id="autoCopyInput" /> Auto-copy new notes</label>
-                <span class="muted" data-more="Stays on in this tab until you turn it off or close the tab. Browsers only allow it while this tab is in front; otherwise it is copied the moment you come back. Secret and burn-after-reading notes are never copied.">New notes from other devices go to this device's clipboard.</span>
-                <label class="opt hidden" data-clip-row><input type="checkbox" id="clipToStashInput" /> Save my clipboard here</label>
-                <span class="muted hidden" data-clip-row id="clipToStashHint" data-more="What you copy is added here when you come back to Stashly. It works on this browser (all its tabs) and only for text. One stash per account: turning it on here moves it from the stash it was on before.">Text you copy is saved into this stash.</span>
+                <label class="opt"><input type="checkbox" id="autoCopyInput" /> Copy from stash to clipboard</label>
+                <span class="muted" data-more="Stays on in this tab until you turn it off or close the tab. Browsers only allow it while this tab is in front; otherwise it is copied the moment you come back. Secret and burn-after-reading notes are never copied.">Clips from other devices go to this clipboard.</span>
+                <label class="opt hidden" data-clip-row><input type="checkbox" id="clipToStashInput" /> Copy from clipboard to stash</label>
+                <span class="muted hidden" data-clip-row id="clipToStashHint" data-more="What you copy is added here when you come back to Stashly. It works on this browser (all its tabs) and only for text. One stash per account: turning it on here moves it from the stash it was on before.">Text you copy on this device is added to this stash.</span>
             </div>
             <div class="share-row" data-option="notify">
                 <strong>Notifications</strong>

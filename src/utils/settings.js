@@ -121,7 +121,7 @@ const FIELDS = {
     },
     allowClipboardCapture: {
         group: 'Stash rules', label: 'Let users save their clipboard to a stash', type: 'bool',
-        help: 'Shows "Save my clipboard here" in each stash and on My stashes, which reads the text a signed-in user copied when they come back to Stashly and saves it to the stash they chose. Turn it off if clipboards on your devices often hold passwords.',
+        help: 'Shows "Copy from clipboard to stash" in each stash and on My stashes, which reads the text a signed-in user copied when they come back to Stashly and saves it to the stash they chose. Turn it off if clipboards on your devices often hold passwords.',
         read: c => c.allowClipboardCapture, write: (c, v) => { c.allowClipboardCapture = v; },
     },
     rateCreate: {

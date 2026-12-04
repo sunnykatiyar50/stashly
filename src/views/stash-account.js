@@ -97,7 +97,8 @@
         pin.classList.toggle('pinned', pinned);
         pin.setAttribute('aria-pressed', String(pinned));
         pin.querySelector('.btn-label').textContent = pinned ? 'Pinned' : 'Pin';
-        pin.title = pinned ? 'Pinned in the left menu. Press to unpin.' : 'Show this stash in the left menu for quick switching';
+        pin.setAttribute('aria-label', pinned ? 'Unpin' : 'Pin');
+        pin.setAttribute('data-tip', pinned ? 'Unpin stash from sidebar' : 'Pin stash to sidebar');
     }
 
     $('pinStashButton').addEventListener('click', function () {

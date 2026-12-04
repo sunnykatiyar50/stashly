@@ -402,7 +402,33 @@
         setExpanded(!$('composer').classList.contains('expanded'));
     });
 
+    // The form is kept out of the way (the Add clip button in the header opens it, or the first entry of the phone's three-dot
+    // menu), so the list has the room, most of all on a phone.
+    // Open or closed is remembered on this device. Starting an upload (a paste, a drop) opens it, so its progress is seen.
+    var COMPOSER_KEY = 'stashly.composerOpen';
+
+    function setComposerOpen(open, save, focus) {
+        $('composer').classList.toggle('collapsed', !open);
+        var toggle = $('composeToggle');
+        toggle.setAttribute('aria-expanded', String(open));
+        // Blue while there is a form to open; plain once it is open
+        toggle.classList.toggle('primary', !open);
+        toggle.classList.toggle('ghost', open);
+        toggle.title = open ? 'Hide the new clip form' : 'Add a clip';
+        toggle.setAttribute('aria-label', toggle.title);
+        toggle.querySelector('.btn-label').textContent = open ? 'Hide form' : 'Add clip';
+        if (save) { try { localStorage.setItem(COMPOSER_KEY, open ? '1' : '0'); } catch (e) { /* storage may be blocked */ } }
+        if (open && focus) (state.stash && stashContent() === 'files' ? $('dropZone') : $('composer').classList.contains('expanded') ? $('titleInput') : $('noteInput')).focus();
+    }
+
+    $('composeToggle').addEventListener('click', function () {
+        setComposerOpen($('composer').classList.contains('collapsed'), true, true);
+    });
+
+    try { setComposerOpen(localStorage.getItem(COMPOSER_KEY) === '1', false, false); } catch (e) { /* stays closed */ }
+
     // What the other parts use
+    P.showComposer = function () { if ($('composer').classList.contains('collapsed')) setComposerOpen(true, false, false); };
     P.setPinned = setPinned;
     P.editFileTitle = editFileTitle;
     P.editNote = editNote;

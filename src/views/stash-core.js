@@ -34,6 +34,7 @@
         loadGen: 0,        // counts loads, so an answer for an old search or page is thrown away
         pending: null,     // while a load is on its way: the live item changes that arrived meanwhile, replayed on its list
         filters: { search: '', startDate: '', endDate: '', tags: [] },
+        sort: { by: 'manual', dir: '' }, // how the list is ordered: the saved place order, or name / added / modified / tags (kept per device)
         tagList: [],       // the tags in use in the stash, with how many clips carry each: [{ name, count }]
         es: null,
         connectedOnce: false,
@@ -158,7 +159,7 @@
 
     // Copy works on plain HTTP too (LAN addresses), where navigator.clipboard is unavailable
     function copyText(text) {
-        // Text Stashly copies itself is not saved again by "Save my clipboard here" (see clipboard.js)
+        // Text Stashly copies itself is not saved again by "Copy from clipboard to stash" (see clipboard.js)
         try { localStorage.setItem('sl_clip_last', text); } catch (e) { /* not remembered */ }
         if (navigator.clipboard && window.isSecureContext) {
             return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallbackCopy(text); });
