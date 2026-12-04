@@ -27,8 +27,8 @@ test('Options has six groups as a side list of tabs, one panel each, and the row
     const panels = [...dialog.matchAll(/id="optSection-([a-z]+)"[^>]*role="tabpanel" aria-labelledby="optNav-\1"/g)].map(m => m[1]);
     assert.deepEqual(panels, tabs);
     // The two long labels have a short form for a phone
-    assert.match(dialog, /<span class="opt-long">This device<\/span><span class="opt-short">Device<\/span>/);
-    assert.match(dialog, /<span class="opt-long">Danger zone<\/span><span class="opt-short">Danger<\/span>/);
+    assert.match(dialog, /<span class="opt-long">This Device<\/span><span class="opt-short">Device<\/span>/);
+    assert.match(dialog, /<span class="opt-long">Danger Zone<\/span><span class="opt-short">Danger<\/span>/);
     // Panels start hidden; the script shows the one that is open
     assert.equal((dialog.match(/class="opt-section[^"]* hidden"/g) || []).length, 6);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'general')), ['rename', 'displayname', 'expiry', 'owner']);

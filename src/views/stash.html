@@ -47,7 +47,7 @@
             <!-- Shown only to someone signed in to an account -->
             <a href="/account" id="accountLink" class="nav-link hidden" title="My stashes">
                 <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                <span class="label">My stashes</span>
+                <span class="label">My Stashes</span>
             </a>
             <!-- Menu order on every page: Home, My stashes, Pinned (account-nav.js puts them here), then the stash that is open.
                  The open stash is hidden when it is one of the pinned ones, since the Pinned list already shows it as current. -->
@@ -61,7 +61,7 @@
                  "My stashes" in the main menu above, and the account block (account-nav.js) is drawn at the very bottom. -->
             <a href="/account" id="signInLink" class="nav-link hidden" title="Sign in to follow your stashes">
                 <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                <span class="label">Sign in</span>
+                <span class="label">Sign In</span>
             </a>
             <div id="themeSwitch" class="theme-switch" role="group" aria-label="Theme">
                 <button type="button" data-theme-set="system" title="Match your system setting" aria-label="Match system theme" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span class="label">Auto</span></button>
@@ -300,7 +300,7 @@
 
     <dialog id="qrDialog" class="qr-dialog" aria-labelledby="qrTitle">
         <div class="qr-body">
-            <h2 id="qrTitle">Open on another device</h2>
+            <h2 id="qrTitle">Open on Another Device</h2>
             <p id="qrIntro" class="muted">Scan this with a phone camera to open the stash.</p>
             <div id="qrImage" class="qr-image"></div>
             <code id="qrLink" class="code qr-link"></code>
@@ -315,7 +315,7 @@
     <!-- Keep the stash longer: pick how long, from now (stash-options.js) -->
     <dialog id="extendDialog" class="qr-dialog share-dialog" aria-labelledby="extendTitle">
         <div class="qr-body share-body">
-            <h2 id="extendTitle">Keep this stash longer</h2>
+            <h2 id="extendTitle">Keep This Stash Longer</h2>
             <p class="muted" id="extendNow"></p>
             <div id="extendChoices" class="extend-choices"></div>
             <small class="field-error" id="extendError" role="alert"></small>
@@ -327,7 +327,7 @@
     <!-- Import clips: what is in the file, which folders to bring in, and what that does to the stash (stash-import.js) -->
     <dialog id="importDialog" class="qr-dialog share-dialog import-dialog" aria-labelledby="importTitle">
         <div class="qr-body share-body">
-            <h2 id="importTitle">Import clips</h2>
+            <h2 id="importTitle">Import Clips</h2>
             <p class="muted" id="importSummary"></p>
             <div id="importModeRow" class="import-mode hidden" role="radiogroup" aria-label="Where the clips go">
                 <label class="opt"><input type="radio" name="importMode" value="tags" checked /> <span>Into this stash, folders as tags</span></label>
@@ -359,8 +359,8 @@
                 <button type="button" class="opt-nav-item" role="tab" id="optNav-organize" data-group="organize" aria-controls="optSection-organize" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>Organize</span></button>
                 <button type="button" class="opt-nav-item" role="tab" id="optNav-import" data-group="import" aria-controls="optSection-import" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg><span><span class="opt-long">Import / Export</span><span class="opt-short">Data</span></span></button>
                 <button type="button" class="opt-nav-item" role="tab" id="optNav-access" data-group="access" aria-controls="optSection-access" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Access</span></button>
-                <button type="button" class="opt-nav-item" role="tab" id="optNav-device" data-group="device" aria-controls="optSection-device" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span><span class="opt-long">This device</span><span class="opt-short">Device</span></span></button>
-                <button type="button" class="opt-nav-item danger" role="tab" id="optNav-danger" data-group="danger" aria-controls="optSection-danger" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg><span><span class="opt-long">Danger zone</span><span class="opt-short">Danger</span></span></button>
+                <button type="button" class="opt-nav-item" role="tab" id="optNav-device" data-group="device" aria-controls="optSection-device" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span><span class="opt-long">This Device</span><span class="opt-short">Device</span></span></button>
+                <button type="button" class="opt-nav-item danger" role="tab" id="optNav-danger" data-group="danger" aria-controls="optSection-danger" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg><span><span class="opt-long">Danger Zone</span><span class="opt-short">Danger</span></span></button>
             </nav>
             <div class="opt-scroll" id="optScroll">
             <section class="opt-section hidden" id="optSection-general" data-section="general" role="tabpanel" aria-labelledby="optNav-general">
@@ -447,7 +447,7 @@
             </div>
             </section>
             <section class="opt-section hidden" id="optSection-import" data-section="import" role="tabpanel" aria-labelledby="optNav-import">
-                <h3 id="optHead-import" class="offscreen">Import and export</h3>
+                <h3 id="optHead-import" class="offscreen">Import and Export</h3>
             <div class="share-row hidden" data-option="import">
                 <strong>Import clips from a file</strong>
                 <span class="muted" data-more="Works with a backup from Clipper for Android (each folder becomes a tag) and with Stashly's own simple format, so you can bring clips from another app. You choose which folders to bring in before anything is added. Nothing is deleted unless this stash is set to keep only the last few clips, and you are told before that.">A Clipper backup (.json), or a simple file of your own.</span>
@@ -538,7 +538,7 @@
             </div>
             </section>
             <section class="opt-section hidden" id="optSection-device" data-section="device" role="tabpanel" aria-labelledby="optNav-device">
-                <h3 id="optHead-device" class="offscreen">This device</h3>
+                <h3 id="optHead-device" class="offscreen">This Device</h3>
             <div class="share-row" data-option="list">
                 <strong>The list</strong>
                 <label class="opt"><input type="checkbox" id="contentLinesInput" /> Show note lines under each title</label>
@@ -563,7 +563,7 @@
             </div>
             </section>
             <section class="opt-section opt-danger hidden" id="optSection-danger" data-section="danger" role="tabpanel" aria-labelledby="optNav-danger">
-                <h3 id="optHead-danger" class="offscreen">Danger zone</h3>
+                <h3 id="optHead-danger" class="offscreen">Danger Zone</h3>
             <div class="share-row danger-row" data-option="danger">
                 <strong>Delete this stash</strong>
                 <span class="muted" data-more="For everyone. This cannot be undone.">Deletes the stash and everything in it.</span>
@@ -590,7 +590,7 @@
     <!-- Move or copy the ticked clips to another stash of yours (stash-select.js) -->
     <dialog id="moveDialog" class="qr-dialog share-dialog" aria-labelledby="moveTitle">
         <form id="moveForm" class="qr-body share-body" novalidate>
-            <h2 id="moveTitle">Move clips</h2>
+            <h2 id="moveTitle">Move Clips</h2>
             <p class="muted" id="moveIntro"></p>
             <div class="field">
                 <label for="moveTarget">To this stash</label>
@@ -609,7 +609,7 @@
     </dialog>
     <dialog id="shareDialog" class="qr-dialog share-dialog" aria-labelledby="shareTitle">
         <div class="qr-body share-body">
-            <h2 id="shareTitle">Share links</h2>
+            <h2 id="shareTitle">Share Links</h2>
             <p class="muted">Give someone limited access without giving them the password. Each link is shown once, when you make it, and you can cancel it any time.</p>
             <div class="share-row" data-kind="view">
                 <strong>Read-only link</strong>

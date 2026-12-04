@@ -11,9 +11,9 @@ test('the page has four lists by what you can do, with counts, and the empty mes
     const html = await page(makeApp({ adminPassword: 'admin-pass-123' }), '/account');
     assert.match(html, /<section id="ownedGroup" class="stash-group hidden"[^>]*>\s*<h2 id="ownedTitle" class="group-title">Created by You <span id="ownedCount"/);
     assert.match(html, /<ul id="ownedList" class="follow-list"/);
-    assert.match(html, /<section id="editGroup" class="stash-group hidden"[^>]*>\s*<h2 id="editTitle" class="group-title">Can edit <span id="editCount"/);
-    assert.match(html, /<section id="viewGroup" class="stash-group hidden"[^>]*>\s*<h2 id="viewTitle" class="group-title">Read only <span id="viewCount"/);
-    assert.match(html, /<section id="lockedGroup" class="stash-group hidden"[^>]*>\s*<h2 id="lockedTitle" class="group-title">Needs the password <span id="lockedCount"/);
+    assert.match(html, /<section id="editGroup" class="stash-group hidden"[^>]*>\s*<h2 id="editTitle" class="group-title">Can Edit <span id="editCount"/);
+    assert.match(html, /<section id="viewGroup" class="stash-group hidden"[^>]*>\s*<h2 id="viewTitle" class="group-title">Read Only <span id="viewCount"/);
+    assert.match(html, /<section id="lockedGroup" class="stash-group hidden"[^>]*>\s*<h2 id="lockedTitle" class="group-title">Needs the Password <span id="lockedCount"/);
     for (const name of ['edit', 'view', 'locked']) assert.match(html, new RegExp(`<ul id="${name}List" class="follow-list"`));
     // The stashes you own first, then what you can edit, the read-only ones, and the ones that need the password again
     const order = ['ownedGroup', 'editGroup', 'viewGroup', 'lockedGroup', 'followEmpty'].map(id => html.indexOf(`id="${id}"`));

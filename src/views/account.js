@@ -39,7 +39,7 @@
         if (name === 'login' || name === 'disabled') saveSnapshot({ kind: name });
         Object.keys(states).forEach(function (key) { states[key].classList.toggle('hidden', key !== name); });
         var signedIn = name === 'account';
-        $('homeTitle').textContent = signedIn ? 'My stashes' : 'Stashly';
+        $('homeTitle').textContent = signedIn ? 'My Stashes' : 'Stashly';
         document.title = signedIn ? 'My stashes · Stashly' : 'Stashly';
         ['whoInfo', 'roleChip', 'logoutButton', 'exportButton', 'restoreButton'].forEach(function (id) { $(id).classList.toggle('hidden', !signedIn); });
         var guest = name === 'disabled' || name === 'login';

@@ -196,10 +196,7 @@ test('what is not a backup is refused, and nothing is left on the disk', async (
 test('limits still apply: a note over the size limit, and a file of a kind the stash does not take, are left out and counted', async () => {
     const t = await setup({ maxNoteBytes: 200 });
     const sam = await t.signedIn('sam');
-    await sam.post('/api/stashes').send({ slug: 'limits' }).expect(201);
-    await sam.post('/api/stashes/limits/notes').send({ text: 'short one' }).expect(201);
-    const zip = await t.zipOf(sam);
-    // Rewrite the manifest so one note is far too long: build the zip by hand
+    // A zip built by hand, so one note is far too long and one file is of a kind that is refused
     const sink = new PassThrough();
     const chunks = [];
     sink.on('data', c => chunks.push(c));
@@ -215,7 +212,6 @@ test('limits still apply: a note over the size limit, and a file of a kind the s
     await writer.addBuffer('notes/2-long.txt', 'x'.repeat(500));
     await writer.addBuffer('files/3-run.exe', Buffer.concat([Buffer.from('MZ'), Buffer.alloc(100)]));
     await writer.finish();
-    assert.ok(zip.length > 0);
     const preview = (await t.send(sam, Buffer.concat(chunks)).expect(200)).body;
     assert.deepEqual([preview.stashes[0].notes, preview.stashes[0].files, preview.stashes[0].skippedBurn], [2, 1, 1]);
     const done = (await t.commit(sam, preview.id, [{ key: preview.stashes[0].key, action: 'create' }]).expect(200)).body.results[0];

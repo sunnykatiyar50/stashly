@@ -239,7 +239,7 @@
         name.textContent = 'Guest';
         var sub = document.createElement('span');
         sub.className = 'nav-user-sub';
-        sub.textContent = 'Sign in';
+        sub.textContent = 'Sign In';
         text.appendChild(name);
         text.appendChild(sub);
         var row = document.createElement('span');
