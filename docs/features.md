@@ -335,7 +335,9 @@ _Bring clips in from another app, or take them out._
 - Secret notes are exported.
 - The zip is built while it is sent (nothing is held in memory or written to disk), names are made safe (no folders, control characters or `..`), and a stash that would not fit in a plain zip (4 GB or 65535 entries) is refused with a 413 before anything is sent.
 - It uses the same rate limit as other reads.
-- **All your stashes at once.** Signed in, the home page (My stashes) has an **Export** button: tick the stashes you want (all are ticked to start, with *Select all* and *Clear*) and **Download** one zip, `stashly-export-DATE.zip`. Each stash is a folder holding what the single export holds (`stash.json`, `notes/`, `files/`), and `stashly-export.json` at the top lists them. It offers the stashes you can read: your own, the ones shared with you by name (read only too), and followed ones you still have the password for. The same rules apply (no burn-after-reading notes). Also `GET /api/me/export` (every stash) or `GET /api/me/export?stash=a&stash=b` (some), at most 500 stashes and the same 4 GB limit; at most 10 exports per 15 minutes.
+- **All your stashes at once.** Signed in, the home page (My stashes) has an **Export** button: tick the stashes you want (all are ticked to start, with *Select all* and *Clear*) and **Download** one zip, `stashly-export-DATE.zip`. Each stash is a folder holding what the single export holds, and `stashly-export.json` at the top lists them.
+- It offers the stashes you can read: your own, the ones shared with you by name (read only too), and followed ones you still have the password for. The same rules apply (no burn-after-reading notes).
+- The same from a script: `GET /api/me/export` (every stash) or `GET /api/me/export?stash=a&stash=b` (some). At most 500 stashes and the same 4 GB limit; 10 exports per 15 minutes.
 
 ## 🖥️ The page itself
 
