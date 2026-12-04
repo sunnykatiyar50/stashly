@@ -437,6 +437,7 @@ test('the Add stash form: the Vault checkbox is not inside the hidden repeat-pas
     const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'views', 'account.html'), 'utf8');
     const start = html.indexOf('id="vaultRepeatField"');
     const end = html.indexOf('</div>', start);
-    assert.ok(start > 0 && html.indexOf('id="vaultInput"') > end, 'the checkbox sits outside the repeat field');
+    const box = html.indexOf('id="vaultInput"');
+    assert.ok(start > 0 && box > 0 && (box < start || box > end), 'the checkbox sits outside the repeat field');
     assert.equal((html.match(/<div/g) || []).length, (html.match(/<\/div>/g) || []).length);
 });

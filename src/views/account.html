@@ -224,6 +224,10 @@
                     <small class="field-hint" id="slugHint">Anyone with the name can open it. Letters, numbers, - and _.</small>
                     <small class="field-error" id="slugError" role="alert"></small>
                 </div>
+                <div class="field vault-field">
+                    <label class="opt" title="Notes and files are locked in this browser with your passphrase. The server never sees the passphrase or the content, so even whoever runs it cannot read them."><input type="checkbox" id="vaultInput" /> Vault: end-to-end encrypted</label>
+                    <small class="field-hint hidden" id="vaultHint">Notes and files are locked in your browser with the passphrase below, and the server only holds scrambled data. Nobody can reset a forgotten passphrase: you get a recovery code to keep. A Vault stash has no share links or search on the server, and it must be opened over https.</small>
+                </div>
                 <div class="field-row">
                     <div class="field">
                         <label for="passwordInput">Password <span class="optional">optional</span></label>
@@ -240,10 +244,6 @@
                     <label for="vaultRepeatInput">Repeat the passphrase</label>
                     <input type="password" id="vaultRepeatInput" autocomplete="new-password" maxlength="1000" aria-describedby="vaultRepeatError" />
                     <small class="field-error" id="vaultRepeatError" role="alert"></small>
-                </div>
-                <div class="field vault-field">
-                    <label class="opt" title="Notes and files are locked in this browser with your passphrase. The server never sees the passphrase or the content, so even whoever runs it cannot read them."><input type="checkbox" id="vaultInput" /> Vault: end-to-end encrypted</label>
-                    <small class="field-hint hidden" id="vaultHint">Notes and files are locked in your browser with the passphrase above, and the server only holds scrambled data. Nobody can reset a forgotten passphrase: you get a recovery code to keep. A Vault stash has no share links or search on the server, and it must be opened over https.</small>
                 </div>
             </div>
             <div id="vaultCodeBox" class="hidden">
