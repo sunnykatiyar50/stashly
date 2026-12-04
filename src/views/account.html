@@ -233,17 +233,17 @@
                         <label for="passwordInput">Password <span class="optional">optional</span></label>
                         <input type="password" id="passwordInput" autocomplete="new-password" maxlength="200" aria-describedby="passwordError" />
                         <small class="field-error" id="passwordError" role="alert"></small>
+                        <div class="field hidden" id="vaultRepeatField">
+                            <label for="vaultRepeatInput">Repeat the passphrase</label>
+                            <input type="password" id="vaultRepeatInput" autocomplete="new-password" maxlength="1000" aria-describedby="vaultRepeatError" />
+                            <small class="field-error" id="vaultRepeatError" role="alert"></small>
+                        </div>
                     </div>
                     <div class="field">
                         <label for="ttlSelect">Delete after</label>
                         <select id="ttlSelect"></select>
                         <small class="field-error" id="ttlError" role="alert"></small>
                     </div>
-                </div>
-                <div class="field hidden" id="vaultRepeatField">
-                    <label for="vaultRepeatInput">Repeat the passphrase</label>
-                    <input type="password" id="vaultRepeatInput" autocomplete="new-password" maxlength="1000" aria-describedby="vaultRepeatError" />
-                    <small class="field-error" id="vaultRepeatError" role="alert"></small>
                 </div>
             </div>
             <div id="vaultCodeBox" class="hidden">
