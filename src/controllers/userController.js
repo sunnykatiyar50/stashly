@@ -9,6 +9,8 @@ const templates = require('../utils/emailTemplates');
 const { UnlockLockout } = require('../utils/lockout');
 const { noopAudit } = require('../utils/auditLog');
 const { noopMetrics } = require('../utils/metrics');
+const { ZipWriter, safeEntryName } = require('../utils/zipWriter');
+const { planExport, writeEntries, fitsTogether } = require('../utils/stashExport');
 const { grantRole, normalizeUsername, USERNAME_PATTERN, ROLES } = require('../models/userModel');
 const MAX_PINS = 20;
 const RESET_MINUTES = 60;
@@ -631,6 +633,71 @@ class UserController {
         this.stashes.events.publish(stash.slug, 'item-added', this.stashes.withOrigin(this.stashes.presentItem(stash.slug, row), req));
         this.stashes.trim(stash);
         res.status(201).json({ saved: true, slug: stash.slug, label: stash.label || null });
+    };
+
+    // The stashes this person can read right now, for the export: their own, the ones shared with them by name, and the ones they
+    // follow and still have the password for. Someone else's private stash is not there unless it was shared with them.
+    readableStashes(user) {
+        this.users.ensureOwnerFollows(user.id);
+        return this.users.listFollows(user.id, this.now())
+            .filter(row => !(row.is_private && row.owner_id && row.owner_id !== user.id && !row.member_role))
+            .map(row => ({ row, owned: row.owner_id === user.id, role: row.owner_id === user.id ? 'full' : row.member_role || grantRole(row, row) }))
+            .filter(found => found.role);
+    }
+
+    // Several of your stashes in one zip: a folder per stash, each holding what a single stash's export holds (stash.json, notes/,
+    // files/), and stashly-export.json at the top listing them. ?stash=a&stash=b picks some; without it, every stash you can read.
+    // Written entry by entry straight to the response, like the single export, so a large account never sits in memory. A burn-after-
+    // reading note is never exported (reading one uses it up).
+    exportStashes = async (req, res) => {
+        const readable = this.readableStashes(req.user);
+        let chosen = readable;
+        if (req.query.stash !== undefined) {
+            const asked = [].concat(req.query.stash).filter(value => typeof value === 'string');
+            const slugs = new Set(asked);
+            chosen = readable.filter(found => slugs.has(found.row.slug));
+            if (!slugs.size || chosen.length !== slugs.size) return res.status(404).json({ error: 'One of those stashes is not there, or you cannot open it any more.' });
+        }
+        if (!chosen.length) return res.status(404).json({ error: 'You have no stash to export yet.' });
+        if (chosen.length > 500) return res.status(413).json({ error: 'Pick at most 500 stashes at a time.' });
+        const now = this.now();
+        const folders = new Set();
+        const folderOf = slug => {
+            let name = safeEntryName(slug, 100, 'stash');
+            for (let n = 2; folders.has(name.toLowerCase()); n++) name = `${safeEntryName(slug, 90, 'stash')}-${n}`;
+            folders.add(name.toLowerCase());
+            return name;
+        };
+        const plans = chosen.map(found => {
+            const stash = this.model.findBySlug(found.row.slug);
+            const rows = this.model.listItems(stash.id, { now });
+            return { found, stash, folder: folderOf(found.row.slug), plan: planExport({ stash, rows, fileSize: id => this.model.files.size(id), now }) };
+        });
+        const index = Buffer.from(JSON.stringify({
+            exportedAt: now.toISOString(),
+            stashes: plans.map(p => ({ slug: p.stash.slug, folder: p.folder, owned: p.found.owned, access: p.found.role === 'view' ? 'read only' : 'full', items: p.plan.entries.filter(e => e.kind !== 'buffer').length })),
+        }, null, 2) + '\n');
+        // Checked before a byte is sent, so the answer can still be a clean error instead of a broken download
+        if (!plans.every(p => p.plan.fits) || !fitsTogether(plans.map(p => p.plan), [{ name: 'stashly-export.json', size: index.length }])) {
+            return res.status(413).json({ error: 'That is too much to export as one zip (the limit is 4 GB or 65535 entries). Pick fewer stashes.' });
+        }
+        this.metrics.inc('stashly_exports_total');
+        this.audit('user.exported', { req, actor: 'user', detail: { user: req.user.id, stashes: plans.length } });
+        res.set({
+            'Content-Type': 'application/zip',
+            'Content-Disposition': `attachment; filename="stashly-export-${now.toISOString().slice(0, 10)}.zip"`,
+            'X-Content-Type-Options': 'nosniff',
+            'Cache-Control': 'private, no-store',
+        });
+        const zip = new ZipWriter(res, { now });
+        try {
+            await zip.addBuffer('stashly-export.json', index);
+            for (const p of plans) await writeEntries(zip, p.plan.entries, { files: this.model.files, prefix: `${p.folder}/` });
+            await zip.finish();
+        } catch {
+            // Part of the zip has gone out already: cut the connection, so the download fails instead of looking complete but short
+            res.destroy();
+        }
     };
 
     // The dashboard. A grant that no longer works shows only that the password is needed again: no counts, no times, so

@@ -1234,3 +1234,12 @@ body.sidebar-collapsed .nav-link.has-sub::after { display: none; }
 .access-choices { display: grid; gap: 0.25rem; margin: 0.25rem 0; }
 .access-choice { align-items: flex-start; }
 .access-choice span small { margin-left: 0.4rem; }
+
+/* Export my stashes (home page): the list of stashes to tick */
+.export-tools { display: flex; gap: 14px; margin: 2px 0 6px; }
+.export-list { max-height: min(46vh, 340px); overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 4px 0; margin-bottom: 8px; }
+.export-list:empty { display: none; }
+.export-row { display: flex; align-items: center; gap: 10px; padding: 7px 12px; cursor: pointer; min-width: 0; }
+.export-row:hover { background: var(--surface-alt); }
+.export-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.export-who { font-size: 12.5px; white-space: nowrap; }

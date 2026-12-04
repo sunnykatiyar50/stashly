@@ -2,12 +2,11 @@
 const { StashPart } = require('./part');
 const crypto = require('crypto');
 const { pipeline } = require('stream');
-const { once } = require('events');
 const { detectFile, detectThumb, cleanFileName, extensionProblem } = require('../../utils/fileType');
 const { parseTitle } = require('../../utils/title');
 const { listZipFile } = require('../../utils/zip');
 const { ZipWriter } = require('../../utils/zipWriter');
-const { planExport } = require('../../utils/stashExport');
+const { planExport, writeEntries } = require('../../utils/stashExport');
 const { fileTypesOf } = require('./shared');
 
 // A drop-box link may attach a thumbnail only to an image it has just uploaded: while the image has none, and for this
@@ -460,22 +459,7 @@ class FileController extends StashPart {
         });
         const zip = new ZipWriter(res, { now });
         try {
-            for (const entry of plan.entries) {
-                if (entry.kind === 'file') {
-                    // Opened first: a file that has vanished since the listing is skipped, not left as a broken entry
-                    const source = this.model.files.stream(entry.id);
-                    try {
-                        await once(source, 'open', { signal: zip.signal });
-                    } catch (err) {
-                        source.destroy();
-                        if (zip.signal.aborted) throw err;
-                        continue;
-                    }
-                    await zip.addStream(entry.name, source, { method: entry.method });
-                } else {
-                    await zip.addBuffer(entry.name, entry.kind === 'note' ? entry.text : entry.data, { method: entry.method });
-                }
-            }
+            await writeEntries(zip, plan.entries, { files: this.model.files });
             await zip.finish();
         } catch {
             // Part of the zip has already gone out, so there is no way to send an error: cut the connection, which

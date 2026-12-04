@@ -24,6 +24,13 @@ function createUserRoutes({ controller, config }) {
         legacyHeaders: false,
         message: { error: 'Too many searches. Wait a moment.' },
     });
+    const exportLimiter = rateLimit({
+        windowMs: 15 * 60 * 1000,
+        limit: 10,
+        standardHeaders: 'draft-8',
+        legacyHeaders: false,
+        message: { error: 'Too many exports. Try again in a few minutes.' },
+    });
     const loginLimiter = wrongPasswords();
     const passwordLimiter = wrongPasswords();
     // Following a stash checks its password, so it is limited like unlocking one (wrong ones only, per address)...
@@ -73,6 +80,8 @@ function createUserRoutes({ controller, config }) {
     router.put('/me/clipboard', c.requireUser, followLimiter, c.setClipboardStash);
     router.post('/me/clipboard/notes', c.requireUser, c.saveClipboardNote);
     router.get('/me/stashes', c.requireUser, c.listStashes);
+    // A zip of several of your stashes, one folder each (a big job: a few a quarter of an hour)
+    router.get('/me/export', c.requireUser, exportLimiter, c.exportStashes);
     router.post('/me/stashes', c.requireUser, followLimiter, missLimiter, c.follow);
     router.delete('/me/stashes/:slug', c.requireUser, c.unfollow);
     router.post('/me/stashes/:slug/seen', c.requireUser, c.seen);
