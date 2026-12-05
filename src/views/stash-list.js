@@ -261,6 +261,12 @@
         // In select mode a click ticks the row (Shift-click ticks a range) instead of opening the clip
         el.addEventListener('click', function (event) {
             if (pressed) { pressed = false; event.stopPropagation(); return; }
+            // On a touch screen the icon at the left of a clip (note, file or thumbnail) starts select mode with this clip ticked
+            if (!state.selecting && role() === 'full' && window.matchMedia('(pointer: coarse)').matches && event.target.closest('.clip-icon, .file-icon, .clip-thumb')) {
+                P.setSelecting(true);
+                P.togglePick(item.id);
+                return;
+            }
             if (state.selecting) P.togglePick(item.id, event.shiftKey); else openItem(item.id);
         });
         el.addEventListener('keydown', function (event) {

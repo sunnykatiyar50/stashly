@@ -15,8 +15,9 @@ test('a long press on a clip (finger or pen, not a mouse) opens its options', ()
     assert.match(read('common.js'), /contextMenu: contextMenu/);
 });
 
-test('on a phone the logo turns select mode on, only where select mode exists', () => {
-    const select = read('stash-select.js');
-    assert.match(select, /querySelector\('\.mobile-brand'\)/);
-    assert.match(select, /\$\('selectToggle'\)\.classList\.contains\('hidden'\)\) return;/);
+test('on a touch screen the icon at the left of a clip starts select mode with that clip ticked', () => {
+    const list = read('stash-list.js');
+    assert.match(list, /\(pointer: coarse\)/);
+    assert.match(list, /closest\('\.clip-icon, \.file-icon, \.clip-thumb'\)/);
+    assert.doesNotMatch(read('stash-select.js'), /mobile-brand/);
 });
