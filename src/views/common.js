@@ -201,6 +201,38 @@
         return button;
     }
 
+    // The same menu opened at a point on the page (a long press on a row), with no button. It closes like the others.
+    function contextMenu(items, x, y) {
+        closeMenu(false);
+        var menu = document.createElement('div');
+        menu.className = 'row-menu';
+        menu.setAttribute('role', 'menu');
+        items.forEach(function (item) {
+            if (!item) {
+                var rule = document.createElement('div');
+                rule.className = 'row-menu-rule';
+                rule.setAttribute('role', 'separator');
+                menu.appendChild(rule);
+                return;
+            }
+            var entry = document.createElement('button');
+            entry.type = 'button';
+            entry.setAttribute('role', 'menuitem');
+            entry.className = 'row-menu-item' + (item.danger ? ' danger' : '');
+            entry.textContent = item.label;
+            entry.addEventListener('click', function () { closeMenu(false); item.onClick(); });
+            menu.appendChild(entry);
+        });
+        document.body.appendChild(menu);
+        var height = menu.offsetHeight;
+        var width = menu.offsetWidth;
+        menu.style.top = Math.max(8, Math.min(window.innerHeight - height - 8, y)) + 'px';
+        menu.style.left = Math.max(8, Math.min(window.innerWidth - width - 8, x - width / 2)) + 'px';
+        // A stand-in "button" so closeMenu has something to update
+        openMenu = { button: document.createElement('button'), menu: menu };
+        return menu;
+    }
+
     document.addEventListener('click', function () { closeMenu(false); });
     window.addEventListener('resize', function () { closeMenu(false); });
     window.addEventListener('scroll', function () { closeMenu(false); }, true);
@@ -229,6 +261,7 @@
         flash: flash,
         showFlash: showFlash,
         menuButton: menuButton,
+        contextMenu: contextMenu,
         isMenuOpen: isMenuOpen,
     };
 })();

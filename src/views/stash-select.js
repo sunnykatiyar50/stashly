@@ -197,6 +197,17 @@
     }
 
     $('selectToggle').addEventListener('click', function () { setSelecting(!state.selecting); });
+    // On a phone the logo in the top bar turns select mode on and off (the left menu still has Home). Only where
+    // select mode exists: with less than full access the logo stays a link.
+    var mobileBrand = document.querySelector('.mobile-brand');
+    if (mobileBrand) {
+        mobileBrand.addEventListener('click', function (event) {
+            if ($('selectToggle').classList.contains('hidden')) return;
+            event.preventDefault();
+            if (P.setPane) P.setPane('list');
+            setSelecting(!state.selecting);
+        });
+    }
     $('bulkDone').addEventListener('click', function () {
         setSelecting(false);
         $('selectToggle').focus();

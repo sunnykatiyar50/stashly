@@ -757,6 +757,8 @@ body.pins-new .drawer-button::after { content: ''; position: absolute; top: 5px;
 /* ===== Copy buttons on the list rows ===== */
 .clip { border: 1px solid transparent; border-radius: 6px; cursor: pointer; color: inherit; font: inherit; }
 .clip:focus-visible { outline: 3px solid var(--blue-soft); outline-offset: 1px; }
+/* A long press opens the clip's options, so the phone's own text-selection menu stays out of the way */
+@media (pointer: coarse) { .clip { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } }
 .clip-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 /* Always shown (phones have no hover), dimmed until the row or the button is hovered or focused */
 .clip-copy { padding: 3px; line-height: 0; border-color: transparent; }
