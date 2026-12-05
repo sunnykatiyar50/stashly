@@ -364,6 +364,7 @@
     P.$ = $;
     P.openDialog = U.openDialog;
     P.menuButton = U.menuButton;
+    P.contextMenu = U.contextMenu;
     P.closeOnBackdrop = U.closeOnBackdrop;
     P.tabId = tabId;
     P.state = state;

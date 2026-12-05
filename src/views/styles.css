@@ -691,6 +691,9 @@ audio.detail-media { max-height: none; }
 .users-table .row-actions { flex-wrap: wrap; justify-content: flex-end; }
 .header-actions .button-link.hidden { display: none; }
 #followStashButton.following { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+#followStashButton.following .follow-icon { fill: currentColor; } /* the state shows without the word */
+#followStashButton .owner-icon, #followStashButton.is-owner .follow-icon { display: none; }
+#followStashButton.is-owner .owner-icon { display: block; } /* a person: this stash is yours */
 
 /* ===== Small screens: a slim top bar, and the left menu slides over the page from a button in it =====
    The bar (.mobile-bar) is only drawn here; the menu is the same sidebar as on a wide screen, with its names and the
@@ -757,6 +760,8 @@ body.pins-new .drawer-button::after { content: ''; position: absolute; top: 5px;
 /* ===== Copy buttons on the list rows ===== */
 .clip { border: 1px solid transparent; border-radius: 6px; cursor: pointer; color: inherit; font: inherit; }
 .clip:focus-visible { outline: 3px solid var(--blue-soft); outline-offset: 1px; }
+/* A long press opens the clip's options, so the phone's own text-selection menu stays out of the way */
+@media (pointer: coarse) { .clip { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } }
 .clip-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 /* Always shown (phones have no hover), dimmed until the row or the button is hovered or focused */
 .clip-copy { padding: 3px; line-height: 0; border-color: transparent; }

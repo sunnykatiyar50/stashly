@@ -82,6 +82,23 @@
         return text.replace(/\s+/g, ' ').trim().slice(0, 240);
     }
 
+    var LONG_PRESS_MS = 500;
+
+    // The options of one clip, as a menu where it was pressed
+    function clipMenu(item, x, y) {
+        if (!P.contextMenu) return;
+        var list = [{ label: 'Open', onClick: function () { openItem(item.id); } }];
+        if (item.kind === 'note' && !item.burn && item.text) list.push({ label: 'Copy', onClick: function () { copyItem(item); } });
+        if (role() === 'full') {
+            list.push({ label: item.pinned ? 'Unpin' : 'Pin', onClick: function () { setPinned(item, !item.pinned); } });
+            if (P.canMove && P.canMove() && !(item.kind === 'note' && item.burn)) list.push({ label: 'Move...', onClick: function () { P.moveClip(item); } });
+            list.push({ label: 'Select', onClick: function () { P.setSelecting(true); P.togglePick(item.id); } });
+            list.push(null);
+            list.push({ label: 'Delete', danger: true, onClick: function () { P.removeItem(item); } });
+        }
+        P.contextMenu(list, x, y);
+    }
+
     function buildClip(item) {
         // A div, not a button, because the row holds its own copy button
         var el = make('div', 'clip');
@@ -215,8 +232,41 @@
         if (quick.children.length) side.appendChild(quick);
         el.appendChild(side);
 
+        // A long press (finger or pen) opens the clip's options, where a mouse would right-click. Not while selecting.
+        var pressTimer = null;
+        var pressX = 0;
+        var pressY = 0;
+        var pressed = false; // the press became a long press: the click that follows it is ignored
+        function cancelPress() { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } }
+        el.addEventListener('pointerdown', function (event) {
+            if (event.pointerType === 'mouse' || state.selecting || event.target.closest('button, a, .clip-grip')) return;
+            pressed = false;
+            pressX = event.clientX;
+            pressY = event.clientY;
+            cancelPress();
+            pressTimer = setTimeout(function () {
+                pressTimer = null;
+                pressed = true;
+                if (navigator.vibrate) navigator.vibrate(15);
+                clipMenu(item, pressX, pressY);
+            }, LONG_PRESS_MS);
+        });
+        el.addEventListener('pointermove', function (event) {
+            if (pressTimer && Math.hypot(event.clientX - pressX, event.clientY - pressY) > 10) cancelPress();
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (name) { el.addEventListener(name, cancelPress); });
+        // The phone's own menu for a long press (copy, select text) would cover ours
+        el.addEventListener('contextmenu', function (event) { if (pressTimer || pressed) event.preventDefault(); });
+
         // In select mode a click ticks the row (Shift-click ticks a range) instead of opening the clip
         el.addEventListener('click', function (event) {
+            if (pressed) { pressed = false; event.stopPropagation(); return; }
+            // On a touch screen the icon at the left of a clip (note, file or thumbnail) starts select mode with this clip ticked
+            if (!state.selecting && role() === 'full' && window.matchMedia('(pointer: coarse)').matches && event.target.closest('.clip-icon, .file-icon, .clip-thumb')) {
+                P.setSelecting(true);
+                P.togglePick(item.id);
+                return;
+            }
             if (state.selecting) P.togglePick(item.id, event.shiftKey); else openItem(item.id);
         });
         el.addEventListener('keydown', function (event) {
