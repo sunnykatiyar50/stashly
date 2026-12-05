@@ -691,6 +691,7 @@ audio.detail-media { max-height: none; }
 .users-table .row-actions { flex-wrap: wrap; justify-content: flex-end; }
 .header-actions .button-link.hidden { display: none; }
 #followStashButton.following { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+#followStashButton.following svg, #followStashButton.is-owner svg { fill: currentColor; } /* the state shows without the word */
 
 /* ===== Small screens: a slim top bar, and the left menu slides over the page from a button in it =====
    The bar (.mobile-bar) is only drawn here; the menu is the same sidebar as on a wide screen, with its names and the
