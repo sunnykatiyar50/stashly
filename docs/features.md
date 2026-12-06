@@ -267,7 +267,8 @@ _Let an AI assistant keep notes in your stashes, only where you allow it._
 If the admin switched MCP on, each signed-in user makes named access tokens under User Settings > MCP, and connects Claude Code, Codex, opencode, VS Code, Antigravity or another MCP client with them.
 An assistant acts as you, and only in stashes you switched on: Stash Settings > Access > "Let AI assistants use this stash", or the stash's menu in My stashes.
 To switch on every stash you make from now on, tick the option in User Settings > MCP.
-It can add notes, read them, edit their text, titles and tags, and see when a stash and its notes expire. It cannot delete anything.
+It can add notes, add to the end of one, read them, search across all your switched-on stashes, edit their text, titles and tags, and see when a stash and its notes expire. It cannot delete anything.
+When it rewrites a note, the previous text is kept as an `ai-backup` note in the same stash. It can make 20 stashes a day, and a private stash it makes keeps the plain topic name.
 Secret and burn-after-reading notes are kept from it unless you allow them for that stash.
 Setup, the tools and the safety notes are in the MCP docs.
 
