@@ -164,6 +164,8 @@
         if (f.startDate) query.startDate = f.startDate;
         if (f.endDate) query.endDate = f.endDate;
         if (state.sort.by !== 'manual') { query.sort = state.sort.by; query.dir = state.sort.dir; }
+        // A later page needs only its clips and the counts: the stash's details and tags came with the first page
+        if (offset > 0) query.slim = true;
         return query;
     }
 
@@ -202,6 +204,18 @@
         return step();
     }
 
+    // Whether two lists show the same clips: the same ones in the same order, each with the same look. The text is left out
+    // (an opened note holds its full text while a listing holds the start; any edit changes editedAt anyway).
+    function sameList(before, after) {
+        if (before.length !== after.length) return false;
+        function key(item) {
+            return [item.id, item.editedAt, item.order, item.pinned, item.burn, item.secret, item.thumbUrl, item.expiresAt,
+                item.title, item.fileName, item.fileSize, item.sealedTags, (item.tags || []).join(',')].join('|');
+        }
+        for (var i = 0; i < before.length; i++) if (key(before[i]) !== key(after[i])) return false;
+        return true;
+    }
+
     // Loads the stash and its first page. A quiet load (a live reconnect, an expiry check) keeps as many clips on the
     // page as were there, so a long list does not shrink under someone who has scrolled down it; any other load
     // (opening the stash, a new search or date range, Refresh) starts again at the first page.
@@ -235,12 +249,15 @@
             state.stash = out.first;
             P.paintName();
             state.tagList = out.first.tags || [];
-            state.items = out.items;
+            // A quiet reload that finds the list exactly as it is (a reconnect after a network blip) keeps the rows on screen
+            // as they are: nothing is rebuilt, so open clips, loaded thumbnails and focus stay put
+            var unchanged = quiet && sameList(state.items, out.items);
+            if (!unchanged) state.items = out.items;
             state.total = out.last.total;
             state.hasMore = out.last.hasMore;
             state.dupes = out.dupes;
             // Pages come in the server's order; sorting is only a guard for a list that shifted between them
-            P.sortItems();
+            if (!unchanged) P.sortItems();
             // Only a stash opened with full access is worth suggesting on the share page
             if (window.StashlyRemember && out.first.role === 'full' && !out.first.label) window.StashlyRemember(slug);
             // The installed app reopens this stash next time it is launched (whatever the role: a link visitor too)
@@ -250,7 +267,7 @@
             sections.main.classList.contains('hidden') && show('main');
             updateHeader();
             P.renderTagBar();
-            renderItems();
+            if (unchanged) P.updateCounts(); else renderItems();
             // What changed live while the answer was on its way, in the order it happened. Each change is safe to apply
             // twice: an add of a clip already listed, or a delete of one that is not, does nothing.
             pending.forEach(function (apply) { apply(); });

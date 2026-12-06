@@ -80,3 +80,30 @@ test('fetching one item follows the same access rules, and never returns a burn 
     await dropper.post('/api/stashes/guarded/redeem').send({ token: link.body.token }).expect(200);
     await dropper.get(`/api/stashes/guarded/items/${note.body.id}`).expect(403);
 });
+
+test('a later page asked for slim carries the clips and counts only; the first page keeps everything', async () => {
+    const ctx = makeApp();
+    await request(ctx.app).post('/api/stashes').send({ slug: 'slim-stash' }).expect(201);
+    const base = '/api/stashes/slim-stash';
+    for (let i = 0; i < 5; i++) await request(ctx.app).post(`${base}/notes`).send({ text: 'note ' + i }).expect(201);
+    const first = await request(ctx.app).post(`${base}/query`).send({ preview: true, limit: 2, offset: 0, slim: true }).expect(200);
+    assert.ok(first.body.tags && first.body.usage && first.body.limits, 'slim is ignored on the first page');
+    const later = await request(ctx.app).post(`${base}/query`).send({ preview: true, limit: 2, offset: 2, slim: true }).expect(200);
+    assert.deepEqual(Object.keys(later.body).sort(), ['hasMore', 'items', 'role', 'slug', 'total']);
+    assert.equal(later.body.items.length, 2);
+    assert.equal(later.body.total, 5);
+    assert.equal(later.body.hasMore, true);
+    // Without slim, a later page is as it always was
+    const full = await request(ctx.app).post(`${base}/query`).send({ preview: true, limit: 2, offset: 2 }).expect(200);
+    assert.ok(full.body.tags && full.body.usage);
+    assert.deepEqual(full.body.items.map(i => i.id), later.body.items.map(i => i.id));
+});
+
+test('the first note comes in full when fullFirst is asked for, and the others stay cut', async () => {
+    const { ctx, base, bigId } = await setup();
+    const res = await request(ctx.app).post(`${base}/query`).send({ preview: true, fullFirst: true }).expect(200);
+    // The newest note is the big one
+    assert.equal(res.body.items[0].id, bigId);
+    assert.equal(res.body.items[0].text.length, 5000);
+    assert.equal(res.body.items[0].truncated, undefined);
+});

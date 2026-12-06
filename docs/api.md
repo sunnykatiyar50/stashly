@@ -84,7 +84,7 @@ Everything the web page does goes through this API, so scripts can do it too. Se
 | POST | `/api/admin/users/:id/sign-out` | admin: ends every session of that user |
 | DELETE | `/api/admin/users/:id` | admin: deletes the user and their follows (not their stashes); refused for your own account |
 
-Add `preview` (`true` in the body, or `?preview=1`) to a listing and notes longer than 2000 characters come back cut to their first 2000, with `truncated: true` and `textLength`; fetch the rest from `items/:id`. The web page does this so a stash of large notes loads quickly. Without `preview`, text is always complete.
+Add `preview` (`true` in the body, or `?preview=1`) to a listing and notes longer than 2000 characters come back cut to their first 2000, with `truncated: true` and `textLength`; fetch the rest from `items/:id`. The web page does this so a stash of large notes loads quickly. Without `preview`, text is always complete. For a page after the first (`offset` above 0), `slim` (`true` in the body) returns only `items`, `total`, `hasMore`, `slug` and `role`, leaving out the stash details, tags and usage that the first page already carried.
 
 ### Resumable uploads
 
