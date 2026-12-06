@@ -43,7 +43,7 @@ function createUserRoutes({ controller, restore, config }) {
     const passwordLimiter = wrongPasswords();
     // Following a stash checks its password, so it is limited like unlocking one (wrong ones only, per address)...
     const followLimiter = rateLimit({
-        windowMs: 15 * 60 * 1000,
+        windowMs: 30 * 60 * 1000,
         limit: config.rateUnlock,
         standardHeaders: 'draft-8',
         legacyHeaders: false,

@@ -401,9 +401,13 @@ class StashController {
             password = body.password;
         }
 
+        // A signed-in person can ask for the stash to be private from the start ({ private: true }): only they can open it, so its
+        // name is not what protects it and the minimum name length below does not apply (opening it up later does need a long name)
+        const makePrivate = body.private === true && Boolean(req.user) && !vault;
+
         // Without a password the name is the only lock, so it must be long enough not to be guessed
         const minName = this.config.minOpenNameLength;
-        if (!password && minName && parsed.slug.length < minName) {
+        if (!password && !makePrivate && minName && parsed.slug.length < minName) {
             return res.status(400).json({
                 error: `Without a password the name must be at least ${minName} characters. Add a password, or use a longer name.`,
                 field: 'slug',
@@ -428,6 +432,10 @@ class StashController {
                 vault: vault ? JSON.stringify(vault) : null,
                 now: this.now(),
             });
+            if (makePrivate) {
+                this.model.setPrivate(stash.id, true);
+                this.audit('stash.private', { req, stash, detail: { private: true, via: 'create' } });
+            }
             // A person who lets assistants use their new stashes gets this one switched on, with the secret and burn notes kept from them.
             // Never a Vault stash: an assistant cannot read it.
             if (!vault && req.user && this.users && this.users.getMcpDefault(req.user.id)) this.model.setMcp(stash.id, { access: true, hideSensitive: true });
@@ -618,9 +626,10 @@ class StashController {
         const parsed = parseSlug(req.body && req.body.slug);
         if (parsed.error) return res.status(400).json({ error: parsed.error, field: 'slug' });
         if (parsed.slug === stash.slug) return res.status(400).json({ error: 'That is already the name of this stash.', field: 'slug' });
-        // The same rule as creating: without a password the name is the only lock, so it has to be long enough
+        // The same rule as creating: without a password the name is the only lock, so it has to be long enough (a private stash is
+        // locked by its owner's sign-in instead)
         const minName = this.config.minOpenNameLength;
-        if (!stash.password_hash && minName && parsed.slug.length < minName) {
+        if (!stash.password_hash && !this.isPrivate(stash) && minName && parsed.slug.length < minName) {
             return res.status(400).json({ error: `Without a password the name must be at least ${minName} characters.`, field: 'slug' });
         }
 

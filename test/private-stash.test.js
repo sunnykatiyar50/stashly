@@ -136,3 +136,28 @@ test('an older database gets the private column, off for every stash', () => {
         fs.rmSync(dir, { recursive: true, force: true });
     }
 });
+
+test('a signed-in person can create a private stash with a short name; the shortest-name rule is for open stashes', async () => {
+    const ctx = makeApp({ adminPassword: ADMIN, minOpenNameLength: 10 });
+    const root = request.agent(ctx.app);
+    await root.post('/api/admin/login').send({ password: ADMIN }).expect(200);
+    await root.post('/api/admin/users').send({ username: 'sam', password: PASSWORD, role: 'user' }).expect(201);
+    const sam = request.agent(ctx.app);
+    await sam.post('/api/auth/login').send({ username: 'sam', password: PASSWORD }).expect(200);
+
+    // Short and open: refused, as before
+    const open = await sam.post('/api/stashes').send({ slug: 'tiny' }).expect(400);
+    assert.match(open.body.error, /at least 10 characters/);
+    // Short and private from the start: allowed, and private
+    await sam.post('/api/stashes').send({ slug: 'tiny', private: true }).expect(201);
+    assert.equal(ctx.model.findBySlug('tiny').is_private, 1);
+    assert.equal((await request(ctx.app).get('/api/stashes/tiny')).status, 404, 'nobody else finds it');
+    // A visitor with no account cannot use the flag
+    const guest = await request(ctx.app).post('/api/stashes').send({ slug: 'guest', private: true });
+    assert.equal(guest.status, 400);
+    // While private it can be renamed to another short name, but it cannot be opened up until its name is long enough
+    await sam.post('/api/stashes/tiny/rename').send({ slug: 'small' }).expect(200);
+    const opened = await sam.put('/api/stashes/small/access').send({ mode: 'public' });
+    assert.equal(opened.status, 400);
+    assert.match(opened.body.error, /at least 10 characters/);
+});
