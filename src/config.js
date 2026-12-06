@@ -79,6 +79,9 @@ function loadConfig(env = process.env, overrides = {}) {
         // It is read when the server starts, so a change takes effect after a restart. mcpRunning is what this run started with.
         mcpEnabled: Boolean(adminPassword) && flag(env.MCP_ENABLED),
         mcpRunning: false,
+        // How many stashes one person's assistants may make through MCP in 24 hours (0 = no limit), so a looping assistant
+        // cannot use up the server's stash limit. Not an environment variable: this is the safe default.
+        mcpStashesPerDay: 20,
         // Email (Admin > Server Settings > Email). The environment gives the starting values; the SMTP password may be given here
         // too, but is better typed in the admin page, where it is kept encrypted.
         smtpEnabled: flag(env.SMTP_ENABLED),

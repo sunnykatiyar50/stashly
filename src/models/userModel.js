@@ -76,7 +76,7 @@ class UserModel {
     // (an app's access token stops working at expires_at; the app then asks for a new one with its refresh token)
     findMcpTokenByHash(hash, now = new Date()) {
         return this.db
-            .prepare(`SELECT t.id AS token_id, t.name AS token_name, u.*
+            .prepare(`SELECT t.id AS token_id, t.name AS token_name, t.last4 AS token_last4, t.client_id AS token_client_id, u.*
                       FROM mcp_tokens t JOIN users u ON u.id = t.user_id
                       WHERE t.token_hash = ? AND u.disabled = 0 AND (t.expires_at IS NULL OR t.expires_at > ?)`)
             .get(hash, now.toISOString()) || null;

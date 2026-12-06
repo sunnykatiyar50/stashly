@@ -26,6 +26,15 @@ function createMcpRoutes({ model, users, userAuth, config, audit, now = () => ne
         return api;
     };
 
+    // When each user's assistants made stashes in the last 24 hours (kept in memory: a restart starts the count again)
+    const made = new Map();
+    const madeBy = userId => {
+        const cutoff = now().getTime() - 24 * 3600 * 1000;
+        const list = (made.get(userId) || []).filter(at => at > cutoff);
+        made.set(userId, list);
+        return list;
+    };
+
     // Only wrong or missing tokens count towards it (a correct request never adds to the count); an address that has tried too
     // many has to wait before anything it sends is looked at, so tokens cannot be guessed at speed
     const guessLimiter = rateLimit({
@@ -53,8 +62,20 @@ function createMcpRoutes({ model, users, userAuth, config, audit, now = () => ne
         const found = match ? users.findMcpTokenByHash(hashLinkToken(match[1].trim()), now()) : null;
         if (!found) return unauthorized('A valid access token is needed (Authorization: Bearer <token>). Make one under Settings > MCP.');
         users.touchMcpToken(found.token_id, now());
-        req.mcp = { user: found, tokenId: found.token_id };
+        req.mcp = { user: found, tokenId: found.token_id, tokenName: found.token_name, last4: found.token_last4, app: Boolean(found.token_client_id) };
         next();
+    };
+
+    // The MCP specification asks a server on HTTP to check where a request came from, so a web page in the person's browser cannot
+    // drive it (DNS rebinding). Assistants are programs and send no Origin; a browser always does. One is let through only when
+    // it is this server's own address.
+    const sameOrigin = (req, res, next) => {
+        const origin = req.get('origin');
+        if (!origin) return next();
+        let allowed = [];
+        try { allowed = [new URL(config.publicUrl || `${req.protocol}://${req.get('host')}`).origin, `${req.protocol}://${req.get('host')}`]; } catch { /* a bad PUBLIC_URL allows only the host the request came to */ }
+        if (allowed.includes(origin)) return next();
+        res.status(403).json({ error: 'This address does not accept requests from web pages on other sites.' });
     };
 
     // JSON-RPC bodies; as large as the API allows a note to be, plus the envelope
@@ -67,7 +88,7 @@ function createMcpRoutes({ model, users, userAuth, config, audit, now = () => ne
         return `http://${host.includes(':') ? `[${host}]` : host}:${req.socket.localPort}`;
     };
 
-    router.post('/', readLimiter, guessLimiter, authorize, body, async (req, res) => {
+    router.post('/', sameOrigin, readLimiter, guessLimiter, authorize, body, async (req, res) => {
         const message = req.body;
         if (!message || typeof message !== 'object' || Array.isArray(message)) {
             return res.status(400).json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Send one JSON-RPC message as application/json.' } });
@@ -80,6 +101,13 @@ function createMcpRoutes({ model, users, userAuth, config, audit, now = () => ne
         scoped.base = localBase(req);
         scoped.publicBase = config.publicUrl || `${req.protocol}://${req.get('host')}`;
         scoped.userCookie = userAuth.internalCookie(user);
+        scoped.whoami = async () => ({
+            username: user.username,
+            token: req.mcp.tokenName || 'unnamed',
+            last4: req.mcp.last4 || '',
+            app: Boolean(req.mcp.app),
+            stashes: (await scoped.mine()).length,
+        });
         // Whether the stash is switched on for assistants. A stash that is not there passes (the call says so), and a stash that is
         // off is described exactly like one that is not there.
         scoped.policy = async name => {
@@ -87,9 +115,19 @@ function createMcpRoutes({ model, users, userAuth, config, audit, now = () => ne
             if (!stash) return { allowed: true, hideSensitive: true };
             return { allowed: Boolean(stash.mcp_access), hideSensitive: Boolean(stash.mcp_hide_sensitive) };
         };
+        // A runaway assistant could otherwise fill the server's stash limit for everyone: one person's assistants may make only so
+        // many stashes in 24 hours (0 turns it off)
+        scoped.beforeCreate = async () => {
+            const cap = config.mcpStashesPerDay;
+            if (!(cap > 0)) return null;
+            const recent = madeBy(user.id);
+            if (recent.length < cap) return null;
+            return `Assistants acting for this person have already made ${recent.length} stashes in the last 24 hours, the most this server allows (${cap}). Use one that exists (list_stashes), or ask them to make more by hand or to wait.`;
+        };
         // A stash an assistant makes is its user's own: switched on for assistants, with the secret and burn notes kept from them, and
         // private (only its owner opens it) unless the assistant was told to make it open (a link or a password)
         scoped.created = async (name, { open } = {}) => {
+            madeBy(user.id).push(now().getTime());
             const stash = model.findBySlug(name);
             if (!stash) return { private: false };
             model.setMcp(stash.id, { access: true, hideSensitive: true });
@@ -117,7 +155,8 @@ function createMcpRoutes({ model, users, userAuth, config, audit, now = () => ne
         };
         const mcp = createServer({
             api: scoped,
-            onTool: (tool, failed) => audit('mcp.tool_called', { req, actor: 'mcp', detail: { tool, failed: Boolean(failed), user: user.id, token: req.mcp.tokenId } }),
+            // The stash the call touched goes in as the usual keyed hash, like every other audit line (never its name)
+            onTool: (tool, failed, stash) => audit('mcp.tool_called', { req, stash: stash || undefined, actor: 'mcp', detail: { tool, failed: Boolean(failed), user: user.id, token: req.mcp.tokenId } }),
         });
         try {
             const reply = await mcp.handle(message);
