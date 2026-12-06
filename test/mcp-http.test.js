@@ -533,8 +533,14 @@ test('a stash an assistant makes is private to the token\'s owner unless the use
     const stash = ctx.model.findBySlug(name);
     assert.deepEqual([stash.is_private, stash.password_hash, stash.mcp_access, stash.mcp_hide_sensitive], [1, null, 1, 1]);
 
-    // The plain name is only a first try: one the server will not take (taken, or too short) falls back to a tail
-    const again = nameOf(await ctx.text(token, 'create_stash', { topic: 'Q3 launch plan' }));
+    // Asked again for the same topic, the stash that exists is the answer: no second one, and the count of stashes does not move
+    const before = ctx.model.countStashes();
+    const same = await ctx.text(token, 'create_stash', { topic: 'Q3 launch plan' });
+    assert.match(same, /^A stash called "q3-launch-plan" already exists \(yours\), so no new one was made\./);
+    assert.ok(same.includes('Link: ') && same.includes('new: true'));
+    assert.equal(ctx.model.countStashes(), before);
+    // Only when the user wants a separate one (new: true) does the same topic get a stash with a random tail
+    const again = nameOf(await ctx.text(token, 'create_stash', { topic: 'Q3 launch plan', new: true }));
     assert.match(again, /^q3-launch-plan-[a-z2-7]{6,}$/);
     assert.equal(ctx.model.findBySlug(again).is_private, 1);
     assert.equal((await request(ctx.app).get(`/api/stashes/${name}`)).status, 404, 'a stranger finds nothing');
@@ -560,15 +566,24 @@ test('a stash an assistant makes is private to the token\'s owner unless the use
     assert.ok(lockedStash.password_hash);
 });
 
-test('a private stash too short for the server\'s minimum name length gets a tail instead of failing', async () => {
+test('a private stash keeps a short plain name even when the server has a minimum name length; only a taken name gets a tail', async () => {
     const ctx = await setup({ minOpenNameLength: 10 });
     const token = await ctx.makeToken(await ctx.signedIn('sam'));
     const nameOf = made => /Created stash "([^"]+)"/.exec(made)[1];
     const name = nameOf(await ctx.text(token, 'create_stash', { topic: 'Ideas' }));
-    assert.match(name, /^ideas-[a-z2-7]+$/);
-    assert.ok(name.length >= 10);
+    assert.equal(name, 'ideas');
     assert.equal(ctx.model.findBySlug(name).is_private, 1);
     assert.equal(nameOf(await ctx.text(token, 'create_stash', { topic: 'Quarterly launch plan' })), 'quarterly-launch-plan');
+    assert.match(await ctx.text(token, 'create_stash', { topic: 'Ideas' }), /already exists \(yours\)/, 'the same topic reuses it');
+    assert.match(nameOf(await ctx.text(token, 'create_stash', { topic: 'Ideas', new: true })), /^ideas-[a-z2-7]{6,}$/);
+    // A name taken by someone else's stash (one this person cannot use here) is never handed over: they get their own, with a tail,
+    // and the answer says why
+    const lee = await mineOn(ctx, 'lee');
+    const other = await ctx.text(lee.token, 'create_stash', { topic: 'Ideas' });
+    assert.match(other, /Created stash "ideas-[a-z2-7]{6,}"\.\nLink: [^\n]+\nThe name "ideas" is already taken by a stash you cannot use here/);
+    assert.ok(!/already exists/.test(other));
+    // A link stash is open, so the minimum applies and the tail keeps it long enough
+    assert.match(nameOf(await ctx.text(token, 'create_stash', { topic: 'Memo', visibility: 'link' })), /^memo-[a-z2-7]{6,}$/);
 });
 
 test('list_stashes lists the stashes the token\'s person owns or was shared, only the ones switched on for assistants', async () => {
@@ -669,7 +684,7 @@ test('search_notes looks in every stash switched on for assistants, and whoami s
     assert.match(await ctx.text(token, 'search_notes', { query: 'unicorn' }), /^No notes match "unicorn" in 2 stash\(es\)/);
     assert.ok((await ctx.call(token, 'search_notes', { query: '   ' })).isError);
     const me = await ctx.text(token, 'whoami', {});
-    assert.match(me, /You act as sam, with the access token "Test client" \(ends \w{4}\)\./);
+    assert.match(me, /You act as sam, with the access token "Test client" \(ends [\w-]{4}\)\./);
     assert.match(me, /2 stash\(es\) are switched on/);
 });
 

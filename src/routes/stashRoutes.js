@@ -30,7 +30,7 @@ function createStashRoutes({ controller, config }) {
     const chunkLimiter = limiter(60 * 1000, config.rateChunk, 'Too many pieces, slow down.');
     // Only failed attempts count, so a person who types the right password is never blocked
     const unlockLimiter = rateLimit({
-        windowMs: 15 * 60 * 1000,
+        windowMs: 30 * 60 * 1000,
         limit: config.rateUnlock,
         standardHeaders: 'draft-8',
         legacyHeaders: false,

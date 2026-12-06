@@ -116,16 +116,16 @@ function loadConfig(env = process.env, overrides = {}) {
             { key: '8h', label: '8 hours', ms: 8 * HOUR },
             { key: '1d', label: '1 day', ms: 24 * HOUR },
         ],
-        rateCreate: num(env.RATE_CREATE, 20),
-        ratePost: num(env.RATE_POST, 120),
+        rateCreate: num(env.RATE_CREATE, 10),
+        ratePost: num(env.RATE_POST, 60),
         rateUpload: num(env.RATE_UPLOAD, 40),
         // Pieces of resumable uploads (many per file, so far more generous than starting an upload)
         rateChunk: num(env.RATE_CHUNK, 6000),
         rateUnlock: num(env.RATE_UNLOCK, 10),
         // Reading is limited too (per IP, per minute). Requests for a stash that does not exist are counted
         // separately and tighter, so names cannot be guessed quickly.
-        rateRead: num(env.RATE_READ, 600),
-        rateNotFound: num(env.RATE_NOT_FOUND, 60),
+        rateRead: num(env.RATE_READ, 300),
+        rateNotFound: num(env.RATE_NOT_FOUND, 20),
         // Open live streams (Server-Sent Events): at most this many per stash and per IP (0 = no limit)
         maxStreamsPerStash: num(env.MAX_STREAMS_PER_STASH, 100),
         maxStreamsPerIp: num(env.MAX_STREAMS_PER_IP, 30),
