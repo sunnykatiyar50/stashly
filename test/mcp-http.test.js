@@ -218,7 +218,7 @@ test('a stash an assistant makes is its user\'s own, switched on for assistants'
     const token = await ctx.makeToken(sam);
     const made = await ctx.text(token, 'create_stash', { topic: 'Q3 launch plan' });
     const name = /Created stash "([^"]+)"/.exec(made)[1];
-    assert.match(name, /^q3-launch-plan-/);
+    assert.equal(name, 'q3-launch-plan');
     const stash = ctx.model.findBySlug(name);
     assert.equal(stash.owner_id, ctx.model.db.prepare("SELECT id FROM users WHERE username = 'sam'").get().id);
     assert.deepEqual([stash.mcp_access, stash.mcp_hide_sensitive], [1, 1]);
@@ -378,14 +378,14 @@ test('links in the answers use the public address (or the host the client called
     const ctx = await setup({ publicUrl: 'https://stash.example.com' });
     const token = await ctx.makeToken(await ctx.signedIn('sam'));
     const made = await ctx.text(token, 'create_stash', { topic: 'Public link' });
-    assert.match(made, /Link: https:\/\/stash\.example\.com\/s\/public-link-/);
+    assert.match(made, /Link: https:\/\/stash\.example\.com\/s\/public-link\n/);
 
     const plain = await setup();
     const plainToken = await plain.makeToken(await plain.signedIn('sam'));
     const reply = await request(plain.app).post('/mcp').set('Authorization', `Bearer ${plainToken}`).set('Host', 'stashly.lan:8080')
         .send({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_stash', arguments: { topic: 'Host link' } } }).expect(200);
     const text = reply.body.result.content[0].text;
-    assert.match(text, /Link: http:\/\/stashly\.lan:8080\/s\/host-link-/);
+    assert.match(text, /Link: http:\/\/stashly\.lan:8080\/s\/host-link\n/);
     assert.ok(!text.includes('127.0.0.1'));
 });
 
@@ -529,8 +529,14 @@ test('a stash an assistant makes is private to the token\'s owner unless the use
     const made = await ctx.text(token, 'create_stash', { topic: 'Q3 launch plan' });
     assert.match(made, /It is private: only the owner of this token/);
     const name = nameOf(made);
+    assert.equal(name, 'q3-launch-plan', 'a private stash is locked by its owner\'s sign-in, so it keeps the plain name');
     const stash = ctx.model.findBySlug(name);
     assert.deepEqual([stash.is_private, stash.password_hash, stash.mcp_access, stash.mcp_hide_sensitive], [1, null, 1, 1]);
+
+    // The plain name is only a first try: one the server will not take (taken, or too short) falls back to a tail
+    const again = nameOf(await ctx.text(token, 'create_stash', { topic: 'Q3 launch plan' }));
+    assert.match(again, /^q3-launch-plan-[a-z2-7]{6,}$/);
+    assert.equal(ctx.model.findBySlug(again).is_private, 1);
     assert.equal((await request(ctx.app).get(`/api/stashes/${name}`)).status, 404, 'a stranger finds nothing');
     assert.equal((await sam.get(`/api/stashes/${name}`)).status, 200, 'its owner opens it');
     // The assistant can still use it (it acts as the owner)
@@ -544,12 +550,25 @@ test('a stash an assistant makes is private to the token\'s owner unless the use
     // Only when asked: visibility "link" makes it open to anyone with the link, and a password makes it locked, not private
     const open = await ctx.text(token, 'create_stash', { topic: 'Public notes', visibility: 'link' });
     assert.match(open, /Anyone with this link/);
+    assert.match(nameOf(open), /^public-notes-[a-z2-7]{6,}$/, 'an open stash with no password keeps the unguessable tail');
     const openStash = ctx.model.findBySlug(nameOf(open));
     assert.deepEqual([openStash.is_private, openStash.mcp_access], [0, 1]);
     const locked = await ctx.text(token, 'create_stash', { topic: 'Shared plans', password: 'correct horse battery' });
+    assert.equal(nameOf(locked), 'shared-plans');
     const lockedStash = ctx.model.findBySlug(nameOf(locked));
     assert.equal(lockedStash.is_private, 0);
     assert.ok(lockedStash.password_hash);
+});
+
+test('a private stash too short for the server\'s minimum name length gets a tail instead of failing', async () => {
+    const ctx = await setup({ minOpenNameLength: 10 });
+    const token = await ctx.makeToken(await ctx.signedIn('sam'));
+    const nameOf = made => /Created stash "([^"]+)"/.exec(made)[1];
+    const name = nameOf(await ctx.text(token, 'create_stash', { topic: 'Ideas' }));
+    assert.match(name, /^ideas-[a-z2-7]+$/);
+    assert.ok(name.length >= 10);
+    assert.equal(ctx.model.findBySlug(name).is_private, 1);
+    assert.equal(nameOf(await ctx.text(token, 'create_stash', { topic: 'Quarterly launch plan' })), 'quarterly-launch-plan');
 });
 
 test('list_stashes lists the stashes the token\'s person owns or was shared, only the ones switched on for assistants', async () => {

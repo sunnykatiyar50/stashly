@@ -89,6 +89,24 @@ class StashlyApi {
         fail('Listing stashes needs an access token, because stashes belong to an account. Give the name or link of the stash instead.');
     }
 
+    // True when calls are made as a signed-in person (the HTTP endpoint with an access token). Only then can a stash be made
+    // private, which is what lets its name be a plain one: the sign-in is the lock, not the name.
+    get signedIn() { return Boolean(this.userCookie); }
+
+    // Makes a stash that is private to its maker under the plain topic name, or under a name with a random tail when the server
+    // will not take the plain one (too short for a stash with no password, already used, or held back). Also the fallback
+    // for the stdio program, where nothing can be private and the name is the only lock.
+    async createPrivate(topic, { ttl, visibility } = {}) {
+        if (this.signedIn) {
+            try {
+                return await this.create({ slug: stashNameFor(topic, true), ttl, visibility });
+            } catch (err) {
+                if (!(err instanceof ToolError)) throw err;
+            }
+        }
+        return this.create({ slug: stashNameFor(topic, false), ttl, visibility });
+    }
+
     // The link people open. publicBase is set when the server is reached through another address than the one the tools call
     // (the HTTP endpoint calls back on its own local address, which no one else could use).
     link(name) { return `${this.publicBase || this.base}/s/${name}`; }
@@ -186,7 +204,7 @@ const TOOLS = [
     },
     {
         name: 'create_stash',
-        description: 'Create a new stash (a shared space for notes and files) for a topic, and get its name and link. Use one stash per topic or project, then add notes to it with add_note. The stash is private by default: only the owner of the access token can open it. Only if the user explicitly asks for a stash others can open, pass visibility "link" (anyone with the link) or a password (anyone who knows it); a stash with neither gets a random tail on its name, so the name cannot be guessed.',
+        description: 'Create a new stash (a shared space for notes and files) for a topic, and get its name and link. Use one stash per topic or project, then add notes to it with add_note. The stash is private by default: only the owner of the access token can open it. Only if the user explicitly asks for a stash others can open, pass visibility "link" (anyone with the link) or a password (anyone who knows it); a link stash (no password) gets a random tail on its name, so the name cannot be guessed. A private stash keeps the plain topic name.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -200,9 +218,13 @@ const TOOLS = [
         async run(api, args) {
             if (typeof args.topic !== 'string' || !args.topic.trim()) fail('Give a topic for the stash.');
             const password = args.password || undefined;
-            const slug = stashNameFor(args.topic, Boolean(password));
-            const made = await api.create({ slug, password, ttl: args.ttl || undefined, visibility: args.visibility });
-            const name = made.slug || slug;
+            const ttl = args.ttl || undefined;
+            // A private stash is locked by its owner's sign-in, so it keeps the plain topic name. One that is open (a link, or a
+            // password) keeps the random tail unless it has a password, because then the name is all that stands in the way.
+            const made = password || args.visibility === 'link'
+                ? await api.create({ slug: stashNameFor(args.topic, Boolean(password)), password, ttl, visibility: args.visibility })
+                : await api.createPrivate(args.topic, { ttl, visibility: args.visibility });
+            const name = made.slug;
             return [
                 `Created stash "${name}".`,
                 `Link: ${api.link(name)}`,
@@ -239,8 +261,14 @@ const TOOLS = [
                 item = await api.request(name, 'POST', '/notes', { json: note, password: args.password });
             } catch (err) {
                 if (!(args.create_if_missing && /no stash called/.test(err.message))) throw err;
-                // Names that are not long enough to be safe get a random tail, like create_stash gives
-                const made = await api.create({ slug: name.length >= 12 || args.password ? name : stashNameFor(name, false), password: args.password || undefined });
+                // Made private like create_stash makes it, so the name given is kept; when the server will not take it (too short,
+                // or used), or nothing can be private, a name that is not long enough to be safe gets a random tail
+                const safe = name.length >= 12 || args.password ? name : stashNameFor(name, false);
+                let made;
+                if (api.signedIn && !args.password) {
+                    try { made = await api.create({ slug: name }); } catch (e) { if (!(e instanceof ToolError)) throw e; }
+                }
+                if (!made) made = await api.create({ slug: safe, password: args.password || undefined });
                 created = made.slug;
                 item = await api.request(made.slug, 'POST', '/notes', { json: note, password: args.password });
             }
