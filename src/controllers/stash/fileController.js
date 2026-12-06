@@ -442,7 +442,9 @@ class FileController extends StashPart {
             'Content-Disposition': `inline; filename="thumb-${row.id}"`,
             'X-Content-Type-Options': 'nosniff',
             'Content-Security-Policy': "default-src 'none'; sandbox",
-            'Cache-Control': 'private, no-store',
+            // Kept by the browser but checked with the server every time (a 304 with no body, from the ETag that send()
+            // makes), so a lost access or a replaced thumbnail shows at once
+            'Cache-Control': 'private, no-cache',
         });
         res.send(bytes);
     };

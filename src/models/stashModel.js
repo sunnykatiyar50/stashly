@@ -512,14 +512,26 @@ class StashModel {
     // sort (optional) is { by: 'name' | 'added' | 'modified' | 'tags', dir: 'asc' | 'desc' }; without it the list is in the
     // saved place order (the one dragging changes). Pinned clips stay on top whichever order is asked for, and the id
     // breaks ties so a page boundary never repeats or skips a clip.
-    listItems(stashId, { limit, offset, sort, ...filters } = {}) {
+    // previewChars (optional): a note's text comes back cut to its first previewChars + 1 characters, with text_length
+    // holding the whole length, so a page of big notes is not read into memory just to be cut again
+    listItems(stashId, { limit, offset, sort, previewChars, ...filters } = {}) {
         const { where, params } = this.itemFilter(stashId, filters);
         const skip = offset || 0;
         const paging = limit ? ' LIMIT ? OFFSET ?' : skip ? ' LIMIT -1 OFFSET ?' : '';
         const values = limit ? [limit, skip] : skip ? [skip] : [];
         return this.db
-            .prepare(`SELECT * FROM items WHERE ${where} ORDER BY pinned DESC, ${orderClause(sort)}${paging}`)
+            .prepare(`SELECT ${this.itemColumns(previewChars)} FROM items WHERE ${where} ORDER BY pinned DESC, ${orderClause(sort)}${paging}`)
             .all(...params, ...values);
+    }
+
+    // The column list of a listing: every column (as `SELECT *` gives), or with the text cut when previewChars is given
+    itemColumns(previewChars) {
+        if (!previewChars) return '*';
+        if (!this.listColumns) this.listColumns = this.db.prepare('PRAGMA table_info(items)').all().map(c => c.name);
+        const n = Math.floor(previewChars) + 1;
+        return this.listColumns
+            .map(name => (name === 'text' ? `substr(text, 1, ${n}) AS text, length(text) AS text_length` : name))
+            .join(', ');
     }
 
     // How many items the same filters match, for a listing cut short by a limit

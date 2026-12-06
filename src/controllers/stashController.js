@@ -122,7 +122,9 @@ class StashController {
         const secret = !isFile && Boolean(row.secret);
         const generic = burn ? 'Burn-after-reading note' : secret ? 'Secret note' : null;
         const full = isFile || burn ? null : row.text;
-        const cut = preview && full !== null && full.length > PREVIEW_CHARS;
+        // A row read with its text already cut (listItems previewChars) carries the whole length in text_length
+        const length = full === null ? 0 : row.text_length !== undefined && row.text_length !== null ? row.text_length : full.length;
+        const cut = preview && full !== null && length > PREVIEW_CHARS;
         return {
             id: row.id,
             kind: row.kind,
@@ -132,7 +134,7 @@ class StashController {
             hasTitle: Boolean(row.title),
             text: cut ? previewOf(full) : full,
             // Only in a preview listing: the text above is just the start of a longer note
-            ...(cut ? { truncated: true, textLength: full.length } : {}),
+            ...(cut ? { truncated: true, textLength: length } : {}),
             burn,
             secret,
             pinned: Boolean(row.pinned),
@@ -820,11 +822,28 @@ class StashController {
         // A drop-box visitor can add but not read: they get the stash's shape and no items or counts
         const dropOnly = req.role === 'drop';
         const filters = { search, tags, from: range.from, to: range.to, now: this.now() };
-        const rows = dropOnly ? [] : this.model.listItems(stash.id, { ...filters, limit: limit.value, offset: skip, sort: sort.value });
+        // Only the start of each long note is read from the database when the listing is a preview
+        let rows = dropOnly ? [] : this.model.listItems(stash.id, { ...filters, limit: limit.value, offset: skip, sort: sort.value, previewChars: preview ? PREVIEW_CHARS : undefined });
+        // The first note of the first page comes in full
+        if (fullFirst && rows.length && rows[0].text_length > PREVIEW_CHARS) {
+            const whole = this.model.getItem(stash.id, rows[0].id);
+            if (whole) rows = [whole, ...rows.slice(1)];
+        }
         // The whole list is only counted when the rows above are not already all of it (a full page, or a page that
         // starts past the first item)
         const counted = !dropOnly && (skip > 0 || (limit.value && rows.length === limit.value));
         const total = dropOnly ? 0 : counted ? this.model.countItems(stash.id, filters) : rows.length;
+        // A later page asked for with `slim`: the items and the counts only. The stash's details, tags and usage came
+        // with the first page, so they are not worked out again for every page.
+        if (skip > 0 && (input.slim === true || input.slim === '1' || input.slim === 'true')) {
+            return { status: 200, body: {
+                slug: stash.slug,
+                role: req.role,
+                total,
+                hasMore: skip + rows.length < total,
+                items: rows.map(row => this.presentItem(stash.slug, row, { preview })),
+            } };
+        }
         return { status: 200, body: {
             slug: stash.slug,
             role: req.role,

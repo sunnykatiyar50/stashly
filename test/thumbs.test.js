@@ -54,7 +54,10 @@ test('an image has no thumbnail until one is sent, then the item carries a thumb
     assert.match(thumb.headers['content-disposition'], /^inline/);
     assert.equal(thumb.headers['x-content-type-options'], 'nosniff');
     assert.match(thumb.headers['content-security-policy'], /sandbox/);
-    assert.match(thumb.headers['cache-control'], /no-store/);
+    assert.match(thumb.headers['cache-control'], /private, no-cache/);
+    // Checked with the server each time, and answered with no body when it has not changed
+    assert.ok(thumb.headers.etag);
+    await getThumb(request(ctx.app), base, up.body.id).set('If-None-Match', thumb.headers.etag).expect(304);
     assert.ok(thumb.body.equals(JPEG));
     // The full file is unchanged and still served
     assert.ok((await request(ctx.app).get(up.body.url).buffer(true).parse(binary)).body.equals(PNG));
