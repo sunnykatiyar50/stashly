@@ -313,6 +313,11 @@ class UserModel {
     // A user's own stashes are always in their list: this adds a row for any that has none (created before the list
     // existed, or whose row was lost), so the new-items counts work the same for them as for followed stashes
     ensureOwnerFollows(userId) {
+        // Nothing to add is the usual case: look first, so a read of the list does not take the database's write lock
+        const missing = this.db
+            .prepare(`SELECT 1 FROM stashes s WHERE s.owner_id = ? AND NOT EXISTS (SELECT 1 FROM user_stashes f WHERE f.user_id = s.owner_id AND f.stash_id = s.id) LIMIT 1`)
+            .get(userId);
+        if (!missing) return;
         this.db
             .prepare(
                 `INSERT OR IGNORE INTO user_stashes (user_id, stash_id, added_at, last_seen_at, grant_role)
@@ -439,14 +444,16 @@ class UserModel {
                 `SELECT us.stash_id, us.pinned_at, us.added_at, us.last_seen_at, us.grant_role, us.grant_salt, us.grant_version, us.grant_view_hash,
                         s.slug, s.label, s.mcp_access, (s.id = (SELECT clipboard_stash_id FROM users WHERE id = us.user_id)) AS is_clipboard_target, s.owner_id, s.is_private, s.vault IS NOT NULL AS is_vault, s.password_hash, s.password_salt, s.session_version, s.view_token_hash, s.expires_at,
                         (SELECT role FROM stash_members m WHERE m.stash_id = s.id AND m.user_id = us.user_id) AS member_role,
-                        (SELECT COUNT(*) FROM items i WHERE i.stash_id = s.id AND (i.expires_at IS NULL OR i.expires_at > ?)) AS items,
-                        (SELECT COUNT(*) FROM items i WHERE i.stash_id = s.id AND i.kind = 'file' AND (i.expires_at IS NULL OR i.expires_at > ?)) AS files,
-                        (SELECT COUNT(*) FROM items i WHERE i.stash_id = s.id AND i.created_at > us.last_seen_at AND (i.expires_at IS NULL OR i.expires_at > ?)) AS new_items,
-                        (SELECT MAX(i.created_at) FROM items i WHERE i.stash_id = s.id AND (i.expires_at IS NULL OR i.expires_at > ?)) AS latest_at
+                        COUNT(i.id) AS items,
+                        COALESCE(SUM(i.kind = 'file'), 0) AS files,
+                        COALESCE(SUM(i.created_at > us.last_seen_at), 0) AS new_items,
+                        MAX(i.created_at) AS latest_at
                  FROM user_stashes us JOIN stashes s ON s.id = us.stash_id
-                 WHERE us.user_id = ? AND (s.expires_at IS NULL OR s.expires_at > ?)`
+                 LEFT JOIN items i ON i.stash_id = s.id AND (i.expires_at IS NULL OR i.expires_at > ?)
+                 WHERE us.user_id = ? AND (s.expires_at IS NULL OR s.expires_at > ?)
+                 GROUP BY us.stash_id`
             )
-            .all(at, at, at, at, userId, at);
+            .all(at, userId, at);
     }
 }
 
