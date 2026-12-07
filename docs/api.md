@@ -58,7 +58,7 @@ Everything the web page does goes through this API, so scripts can do it too. Se
 | GET | `/api/stashes/:slug/events` | live stream |
 | GET | `/health`, `/api/config` | liveness; expiry options and limits |
 | GET | `/metrics` | Prometheus metrics; only when `METRICS_TOKEN` is set, with `Authorization: Bearer <token>` |
-| GET | `/api/admin/backup` | admin only: the database snapshot and all files as one zip |
+| GET | `/api/admin/backup` | admin only: the database snapshot and all files as one zip (`.zip.enc`, encrypted for the admin's public backup key, when one is set in Server Settings) |
 | POST | `/api/auth/login` | `{username, password}` signs a user in (sets `stashly_user`); one generic `401` for every failure, `429` when locked out. `404` when accounts are off |
 | POST | `/api/auth/logout` | signs this browser out |
 | GET | `/api/me` | `{ enabled, user: {id, username, displayName, role, managed} \| null, mcp: {running, path} }`, `200` either way (`{ enabled: false }` when accounts are off) |

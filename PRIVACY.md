@@ -51,6 +51,9 @@ Passwords are never stored by the extension. A burn-after-reading note's text is
 Whoever runs a Stashly server controls the data on it. If you use someone else's server, their own policy applies to
 what is stored there. As built, the server:
 
+- can be read in full by the person who runs it: notes and files are stored on the server's disk unencrypted, so
+  the owner (and the host of the machine) can see everything you add. Keep passwords, bank details and
+  identity documents out of a server you do not run yourself
 - stores the notes and files you add, until you delete them, the note's own expiry passes, the stash expires, or the
   admin deletes the stash
 - stores stash passwords only as salted hashes, never in plain text
