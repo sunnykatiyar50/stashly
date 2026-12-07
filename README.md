@@ -97,7 +97,7 @@ docker run -d --name stashly --restart unless-stopped -p 3000:3000 \
 
 - **Put it behind HTTPS** if it leaves your home or office network. Installing the phone app and "Copy image" both need it. Behind a reverse proxy, set `TRUST_PROXY=1`.
 - **Turn on the admin area** by setting `ADMIN_PASSWORD` and restarting. Sign in on the home page, then open `/admin` to see stashes, create users, change limits (no restart needed) and download a backup. Use a long random password.
-- **Back up** the database and the `files` folder together (or use **Admin > Stashes > Download backup**).
+- **Back up** the database and the `files` folder together (or use **Admin > Stashes > Download backup**). Set a public backup key in **Admin > Server Settings > Security** and that download is encrypted for you, so a copy of it is useless to anyone else (see [accounts and admin](docs/accounts-and-admin.md)).
 
 ## Keep in mind
 

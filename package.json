@@ -9,6 +9,7 @@
   },
   "scripts": {
     "release": "node scripts/release.js",
+    "backup-tool": "node --disable-warning=ExperimentalWarning scripts/backup-tool.js",
     "build:extension": "node scripts/build-extension.js",
     "start": "node --disable-warning=ExperimentalWarning src/app.js",
     "dev": "node --disable-warning=ExperimentalWarning --watch src/app.js",

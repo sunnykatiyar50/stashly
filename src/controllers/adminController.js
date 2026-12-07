@@ -6,8 +6,10 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { once } = require('events');
+const { pipeline } = require('stream');
 const { hashPassword, MAX_PASSWORD } = require('../utils/password');
 const { ZipWriter, STORE, DEFLATE } = require('../utils/zipWriter');
+const { sealForAdmin } = require('../utils/backupCrypto');
 const { noopAudit } = require('../utils/auditLog');
 const { noopMetrics } = require('../utils/metrics');
 const { validAddress } = require('../utils/mailer');
@@ -258,13 +260,21 @@ class AdminController {
             this.model.db.prepare('VACUUM INTO ?').run(temp);
 
             const now = this.now();
+            // With a backup key set, the zip is encrypted on its way out: it never leaves the server in readable form
+            const sealed = Boolean(this.config.backupPublicKey);
             res.set({
-                'Content-Type': 'application/zip',
-                'Content-Disposition': `attachment; filename="stashly-backup-${now.toISOString().slice(0, 10)}.zip"`,
+                'Content-Type': sealed ? 'application/octet-stream' : 'application/zip',
+                'Content-Disposition': `attachment; filename="stashly-backup-${now.toISOString().slice(0, 10)}.zip${sealed ? '.enc' : ''}"`,
                 'X-Content-Type-Options': 'nosniff',
                 'Cache-Control': 'private, no-store',
             });
-            const zip = new ZipWriter(res, { now });
+            let output = res;
+            if (sealed) {
+                output = sealForAdmin(this.config.backupPublicKey);
+                // pipeline ends both when either side fails or the client goes away
+                pipeline(output, res, () => {});
+            }
+            const zip = new ZipWriter(output, { now });
             await zip.addStream('stashly.sqlite', fs.createReadStream(temp), { method: DEFLATE });
             // Done with it: remove it now, not after the files have gone out (the finally below covers the failures)
             await removeTemp(temp);
@@ -283,7 +293,7 @@ class AdminController {
                 await zip.addStream(`files/${name}`, source, { method: STORE });
             }
             await zip.finish();
-            this.audit('admin.backup_downloaded', { req, actor: 'admin' });
+            this.audit('admin.backup_downloaded', { req, actor: 'admin', detail: { encrypted: sealed } });
         } catch (err) {
             // Removed before answering, so by the time the admin sees the error nothing is left on disk
             await removeTemp(temp);

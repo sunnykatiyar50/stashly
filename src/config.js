@@ -45,6 +45,8 @@ function loadConfig(env = process.env, overrides = {}) {
         // mounted on the database's folder keeps both. Back up the database and this folder together.
         filesDir: env.FILES_DIR || path.join(path.dirname(path.resolve(env.SQLITE_PATH || './stashly.sqlite')), 'files'),
         sessionSecret: env.SESSION_SECRET || '',
+        // Set in Admin > Server Settings > Security: when present, the admin backup is encrypted to this public key (utils/backupCrypto.js)
+        backupPublicKey: '',
         trustProxy: env.TRUST_PROXY || '',
         maxNoteBytes: num(env.MAX_NOTE_KB, 100) * 1024,
         maxFileBytes: num(env.MAX_FILE_MB, 25) * MB,

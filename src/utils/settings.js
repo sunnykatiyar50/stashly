@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { checkPublicKey } = require('./backupCrypto');
 const MB = 1024 * 1024;
 const round = value => Math.round(value * 100) / 100;
 
@@ -75,6 +76,11 @@ const FIELDS = {
         group: 'Security', label: 'Lockout wait', unit: 'minutes', type: 'int', min: 1, max: 1440,
         help: 'How long a lockout lasts, and how long wrong passwords are counted for.',
         read: c => Math.round(c.stashUnlockWindowMs / 60000), write: (c, v) => { c.stashUnlockWindowMs = v * 60000; },
+    },
+    backupPublicKey: {
+        group: 'Security', label: 'Backup encryption key (public)', type: 'text', maxLength: 100, placeholder: 'stashly-backup-public-1:...',
+        help: 'Paste the public key made by "npm run backup-tool -- generate-keys". While it is set, Download backup gives an encrypted file that only you can open, with the secret key you keep off the server. Leave it empty for a plain zip. Never paste the secret key here.',
+        read: c => c.backupPublicKey, write: (c, v) => { c.backupPublicKey = v; },
     },
     allowNoExpiry: {
         group: 'Stash rules', label: 'Allow stashes that never expire', type: 'bool',
@@ -302,6 +308,7 @@ class SettingsStore {
             if (typeof value !== 'string') return 'Enter text.';
             if (/[\u0000-\u001f\u007f]/.test(value)) return 'That cannot hold line breaks or control characters.';
             if (value.length > (field.maxLength || 255)) return `Use at most ${field.maxLength || 255} characters.`;
+            if (key === 'backupPublicKey' && value) { const problem = checkPublicKey(value); if (problem) return problem; }
             if (field.type === 'email' && value && (value.length > 254 || !EMAIL_SHAPE.test(value))) return 'Enter an email address like name@example.com.';
             if (field.type === 'url' && value) {
                 let parsed = null;
