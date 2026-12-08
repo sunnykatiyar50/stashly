@@ -891,7 +891,7 @@ body:not(.stash-open) .in-topbar { display: none; }
    Row 2, as on a wide screen: the stash name, padlock, clip count, a green Live dot, then the short chips (time left,
    pages open). A long name is cut with "..." to keep everything on this one row. */
 .chip-short { display: none; }
-.more-button { display: none; }
+.more-button, .add-button { display: none; }
 .more-button svg { fill: currentColor; stroke: none; }
 .more-menu .row-menu-item { display: flex; align-items: center; gap: 12px; min-height: 40px; }
 .more-menu .row-menu-item svg { width: 17px; height: 17px; flex: none; }
@@ -905,8 +905,8 @@ body:not(.stash-open) .in-topbar { display: none; }
     #expiryInfo, #presenceChip, #rangeChip { order: 3; }
     /* The buttons live in the three-dot menu now (they stay in the page for it to press) */
     #stateMain .header-actions { display: none; }
-    .more-button.in-topbar { display: inline-flex; }
-    body:has(.view-stash.detail-open) .more-button { display: none; }
+    .more-button.in-topbar, .add-button.in-topbar:not(.hidden) { display: inline-flex; }
+    body:has(.view-stash.detail-open) .more-button, body:has(.view-stash.detail-open) .add-button { display: none; }
     /* Only the name gives way when the row is too narrow; the rest keep their size */
     #stashTitle { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #lockChip, #itemInfo, #liveStatus, #expiryInfo, #presenceChip, #rangeChip { flex: none; white-space: nowrap; }
