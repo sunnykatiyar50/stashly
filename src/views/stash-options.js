@@ -449,7 +449,7 @@
         paintExpiryRow();
         // Only the owner can pass the stash on (the server checks it too)
         document.querySelector('[data-option="owner"]').classList.toggle('hidden', !(manage && state.stash.owned));
-        // Who can open the stash (only me, specific people, the password, anyone): the owner's. The list of people shows with "Specific people".
+        // Who can open the stash (private, the password, anyone): the owner's. The list of people is its own section, under every choice.
         var canShare = Boolean(manage && state.stash.owned);
         document.querySelector('[data-option="access"]').classList.toggle('hidden', !canShare);
         state.memberCount = canShare ? (state.memberCount || 0) : 0;
@@ -622,10 +622,9 @@
     }
 
     // ---- Who can open this stash: one choice instead of a password, a Private switch and a list of people ----
-    // Four modes. "Only me" and "Specific people" are both a private stash; the list of people is what tells them apart.
+    // Three choices. A private stash is open to the people on the list below (there is no separate "Specific people" choice).
     var ACCESS_WORDS = {
-        private: 'Only you can open it, signed in. Nobody else can, even with the password, and it looks like it does not exist. The read-only and drop-box links and everyone following it stop working until you choose another way. Links to single clips keep working.',
-        people: 'You and the accounts you add below can open it, signed in, with no password. Nobody else can, and it looks like it does not exist to them. The read-only and drop-box links stop working while it is like this.',
+        private: 'Only you can open it, signed in, and so can the people you add below (also signed in, with no password). Nobody else can, even with the password, and it looks like it does not exist to them. The read-only and drop-box links and everyone following it stop working until you choose another way. Links to single clips keep working.',
         password: 'Anyone who knows the password can open it, and so can the people you add below (signed in, with no password). This is the way to make read-only and drop-box links (Share links).',
         public: 'Anyone who has the name or its link can open it, with no password. The name is the only lock, so keep it long and hard to guess. The people you add below also have it in their list, signed in, with the access you give them.'
     };
@@ -634,15 +633,13 @@
     // What the stash is now
     function accessNow() {
         var stash = state.stash || {};
-        if (stash.private) return state.memberCount > 0 ? 'people' : 'private';
+        if (stash.private) return 'private';
         return stash.hasPassword ? 'password' : 'public';
     }
 
     function paintAccess() {
         if (!state.stash) return;
         var now = accessNow();
-        // The two private modes are one thing on the server: with people in the list it is "Specific people"
-        if (state.stash.private && state.memberCount > 0 && accessChoice === 'private') accessChoice = 'people';
         Array.prototype.forEach.call(document.querySelectorAll('input[name="stashAccess"]'), function (input) {
             input.checked = input.value === accessChoice;
         });
@@ -656,9 +653,7 @@
         var owner = Boolean(state.stash.owned && state.stash.canManage);
         // Sharing with people is not one of the choices: it works with every one of them (the owner can always add people)
         document.querySelector('[data-option="people"]').classList.toggle('hidden', !owner);
-        var bothPrivate = (accessChoice === 'people' && now === 'private') || (accessChoice === 'private' && now === 'people');
-        var changed = (accessChoice !== now && !bothPrivate) || (accessChoice === 'password' && now === 'password' && $('accessPassword').value.length > 0);
-        // From "Only me" to "Specific people" changes nothing on the server: adding someone to the list does it
+        var changed = accessChoice !== now || (accessChoice === 'password' && now === 'password' && $('accessPassword').value.length > 0);
         $('accessApply').disabled = !changed;
         updateOptionSections();
     }
@@ -676,8 +671,7 @@
     $('accessPassword').addEventListener('input', paintAccess);
 
     var ACCESS_DONE = {
-        private: 'Only you can open this stash',
-        people: 'Only you and the people you add can open this stash',
+        private: 'Only you and the people you add can open this stash',
         password: 'This stash opens with its password',
         'public': 'Anyone with the link can open this stash'
     };
