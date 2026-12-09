@@ -679,7 +679,6 @@ audio.detail-media { max-height: none; }
 .chip.pinned-chip, .chip.ai-chip { padding: 2px 6px; }
 /* The icons name themselves at once on hover. They sit above the click area of the row (the name's link covers it all). */
 .stash-row .chip[data-tip] { position: relative; z-index: 1; background: var(--success-soft); color: var(--success); }
-.stash-row .chip.clip-chip:not(.on) { background: var(--code-bg); color: var(--text-soft); } /* the stash your clipboard goes to, while this browser is not saving */
 .stash-row .chip[data-tip]:hover::after {
     content: attr(data-tip); position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 30; white-space: nowrap;
     padding: 5px 9px; border-radius: 6px; font-size: 12px; font-weight: 500; pointer-events: none;

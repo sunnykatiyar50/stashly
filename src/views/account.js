@@ -495,7 +495,7 @@
             // Pinning lives in the "..." menu, so a pinned stash says so here
             slot(stash.pinned ? iconChip('pinned-chip', PIN_ICON, 'Pinned to the sidebar') : null);
             slot(stash.hasPassword ? iconChip('lock-chip', LOCK_ICON, 'Password protected') : null);
-            // The stash your copied text is saved to wears a clipboard icon (green while this browser is saving to it); its tooltip says which
+            // The stash your copied text is saved to wears a clipboard icon (green); its tooltip says whether this browser is saving to it
             var clipText = clipboardText(stash);
             slot(clipText ? iconChip('clip-chip' + (savingHere(stash) ? ' on' : ''), CLIPBOARD_ICON, clipText) : null);
             // A stash of yours that AI assistants may use says so
