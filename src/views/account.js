@@ -448,7 +448,6 @@
 
         // A stash with a display name is shown by it (its own name stays small beside it)
         var shown = stash.label || stash.slug;
-        var rowNote = null;
         var id = make('div', 'stash-id');
         var nameClass = stash.label ? 'follow-name' : 'mono follow-name';
         if (stash.needsPassword) {
@@ -486,15 +485,9 @@
             // Pinning lives in the "..." menu, so a pinned stash says so here
             slot(stash.pinned ? iconChip('pinned-chip', PIN_ICON, 'Pinned to the sidebar') : null);
             slot(stash.hasPassword ? iconChip('lock-chip', LOCK_ICON, 'Password protected') : null);
-            // The stash your copied text is saved to wears a clipboard icon (green while this browser is saving to it)
-            var note = clipboardNote(stash);
-            if (note) {
-                var saving = savingHere(stash);
-                slot(iconChip('clip-chip' + (saving ? ' on' : ''), CLIPBOARD_ICON, saving ? 'Your clipboard is being saved to this stash' : 'Your clipboard goes to this stash (off in this browser)'));
-                rowNote = note;
-            } else {
-                slot(null);
-            }
+            // The stash your copied text is saved to wears a clipboard icon (green while this browser is saving to it); its tooltip says which
+            var clipText = clipboardText(stash);
+            slot(clipText ? iconChip('clip-chip' + (savingHere(stash) ? ' on' : ''), CLIPBOARD_ICON, clipText) : null);
             // A stash of yours that AI assistants may use says so
             slot(mcpRunning && stash.owned && stash.mcpAccess ? iconChip('ai-chip', AI_ICON, 'AI assistants (MCP) can use this stash') : null);
             slot(stash.newItems > 0 ? make('span', 'chip new-chip', stash.newItems + ' new') : null);
@@ -509,8 +502,6 @@
                 ' · ' + (stash.latestAt ? 'last ' + relativeTime(stash.latestAt) : 'no activity yet') + ' · ' + expiryText(stash.expiresAt);
         }
         li.appendChild(sub);
-        // The note about copied text sits on the right, or under the facts on a narrower screen (stash-row in styles.css)
-        if (rowNote) li.appendChild(rowNote);
 
         var actions = make('div', 'row-actions');
         if (stash.needsPassword) {
@@ -538,18 +529,15 @@
         return Boolean(C && stash.clipboardTarget && C.enabled());
     }
 
-    // The line under the name of the stash your clipboard goes to. It says whether this browser is saving to it, because the
-    // stash is chosen once for the account but each browser turns saving on for itself.
-    function clipboardNote(stash) {
+    // What the clipboard icon of the stash your clipboard goes to says on hover. It says whether this browser is saving to it,
+    // because the stash is chosen once for the account but each browser turns saving on for itself.
+    function clipboardText(stash) {
         var C = window.StashlyClipboard;
         if (!C || !clipboardAllowed || !stash.clipboardTarget || !canTakeClipboard(stash)) return null;
         var text = savingHere(stash) ? 'Saving your copied text here'
             : !C.supported() ? 'Your copied text is saved here · this browser cannot read it'
             : 'Your copied text is saved here · off in this browser';
-        var note = make('span', 'stash-note', text);
-        note.classList.toggle('on', savingHere(stash));
-        note.title = 'Text you copy is saved into this stash when you come back to Stashly. Each browser turns it on or off for itself, from this menu or the stash\'s settings.';
-        return note;
+        return text;
     }
 
     // Everything you can do with a stash besides opening it. Settings is only for a stash you own; Unfollow only for one

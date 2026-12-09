@@ -61,7 +61,7 @@ test('"Copy from clipboard to stash" is a menu item on each stash, like the swit
     assert.match(js, /function stopSavingClipboard\(stash\) \{\s*window\.StashlyClipboard\.turnOff\(\);/);
     // A browser that cannot read the clipboard can still choose where the others save it
     assert.match(js, /if \(!C\.supported\(\)\) \{[\s\S]*?C\.setTarget\(stash\.slug\)/);
-    // The stash it saves to says so under its name, and whether this browser is saving
+    // The stash it saves to says so on its clipboard icon (hover), and whether this browser is saving
     assert.match(js, /var text = savingHere\(stash\) \? 'Saving your copied text here'/);
     assert.match(js, /: 'Your copied text is saved here · off in this browser';/);
     assert.match(js, /window\.addEventListener\('stashly-clipboard', function \(\) \{ paintClipboard\(\); loadList\(\); \}\)/);
@@ -72,8 +72,9 @@ test('"Copy from clipboard to stash" is a menu item on each stash, like the swit
     const html = await page(ctx, '/account');
     assert.doesNotMatch(html, /clipboardCard|clipboardToggle|clipboardStash/);
     const css = await page(ctx, '/styles.css');
-    assert.match(css, /\.stash-note \{ grid-area: note; justify-self: start;/);
-    assert.match(css, /\.stash-note\.on \{ color: var\(--success\);/);
+    // The words are a tooltip now, not a line under the name
+    assert.doesNotMatch(css, /\.stash-note/);
+    assert.doesNotMatch(js, /stash-note/);
 });
 
 test('a signed-in user sees which of their stashes is the clipboard default in the list', async () => {
@@ -97,14 +98,15 @@ test('the rows are one wide compact line, and two lines on a phone', async () =>
     const css = await page(makeApp(), '/styles.css');
     assert.match(css, /#viewAccount > \* \{ width: 100%; max-width: 1100px; margin-inline: auto; \}/);
     // Two lines: the name and chips, then the facts under it; the note about copied text and the buttons on the right
-    // Small icons after the name; the note about copied text goes under the facts, or in its own column on a very wide screen
-    assert.match(css, /\.stash-row \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto; grid-template-areas: "id actions" "meta actions" "note note";[^}]*padding: 8px 14px; min-height: 48px; \}/);
-    assert.match(css, /@media \(min-width: 900px\) \{\s*\.stash-row \{ grid-template-columns: minmax\(0, 1\.2fr\) minmax\(0, 1fr\) auto; grid-template-areas: "id meta actions" "note note actions";/);
+    // Small green icons after the name; the facts under them, or in a column of their own from 900px
+    assert.match(css, /\.stash-row \.chip\[data-tip\] \{[^}]*background: var\(--success-soft\); color: var\(--success\);/);
+    assert.match(css, /\.stash-row \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto; grid-template-areas: "id actions" "meta actions";[^}]*padding: 8px 14px; min-height: 48px; \}/);
+    assert.match(css, /@media \(min-width: 900px\) \{\s*\.stash-row \{ grid-template-columns: minmax\(0, 1\.2fr\) minmax\(0, 1fr\) auto; grid-template-areas: "id meta actions";/);
     assert.match(css, /\.stash-meta \{ grid-area: meta;/);
     // The old roomy cards are gone
     assert.doesNotMatch(css, /#viewAccount \.follow-item \{ padding: 18px 22px/);
-    const phone = css.slice(css.indexOf('.stash-row, #viewAccount:has(.stash-note) .stash-row { grid-template-columns: minmax(0, 1fr) auto;'));
-    assert.match(phone, /grid-template-areas: "id actions" "meta meta" "note note";/);
+    const phone = css.slice(css.indexOf('.stash-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id actions" "meta meta";'));
+    assert.match(phone, /grid-template-areas: "id actions" "meta meta";/);
     assert.match(css, /\.group-title \{[^}]*text-transform: uppercase/);
 });
 
@@ -146,8 +148,7 @@ test('the stash your clipboard is saved to wears a clipboard icon, green while t
     const ctx = makeApp({ adminPassword: 'admin-pass-123' });
     const js = await page(ctx, '/account.js');
     assert.match(js, /var CLIPBOARD_ICON = '<svg/);
-    assert.match(js, /iconChip\('clip-chip' \+ \(saving \? ' on' : ''\), CLIPBOARD_ICON/);
-    assert.match(js, /CLIPBOARD_ICON, saving \? [^\n]*\)\);\s*rowNote = note;/);
+    assert.match(js, /iconChip\('clip-chip' \+ \(savingHere\(stash\) \? ' on' : ''\), CLIPBOARD_ICON, clipText\)/);
     const css = await page(ctx, '/styles.css');
     assert.match(css, /\.chip\.clip-chip\.on \{ background: var\(--success-soft\); color: var\(--success\); \}/);
 });
