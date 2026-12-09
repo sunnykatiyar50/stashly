@@ -136,6 +136,36 @@
         });
         return svg;
     }
+    // The two-letter mark a pinned stash shows in the narrow menu: the first letter of its first two words
+    // ("Work Notes" is WN), or the first two letters of a single word ("budget" is BU)
+    function initialsOf(name) {
+        var words = String(name || '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+        if (!words.length) return '?';
+        var chars = words.length > 1 ? [Array.from(words[0])[0], Array.from(words[1])[0]] : Array.from(words[0]).slice(0, 2);
+        return chars.join('').toUpperCase();
+    }
+    // The narrow menu has no room for names, and the browser's own tooltip is slow and easy to miss, so a name shows next
+    // to the pointer or the focused link at once
+    var tip = null;
+    function showTip(link) {
+        if (!document.body.classList.contains('sidebar-collapsed') || !link.dataset.tip) return;
+        if (!tip) {
+            tip = document.createElement('div');
+            tip.className = 'nav-tip';
+            tip.setAttribute('role', 'tooltip');
+            document.body.appendChild(tip);
+        }
+        link.removeAttribute('title'); // not twice
+        tip.textContent = link.dataset.tip;
+        var box = link.getBoundingClientRect();
+        tip.style.left = Math.round(box.right + 8) + 'px';
+        tip.style.top = Math.round(box.top + box.height / 2) + 'px';
+        tip.classList.add('show');
+    }
+    function hideTip(link) {
+        if (tip) tip.classList.remove('show');
+        if (link && link.dataset.tip) link.title = link.dataset.tip;
+    }
     var pinBox = null;
     var PINS_KEY = 'sl_pinned_slugs';
     var here = location.pathname.split('/')[1] === 's' ? decodeURIComponent(location.pathname.split('/')[2] || '').toLowerCase() : '';
@@ -197,7 +227,18 @@
             link.className = 'nav-link nav-pin' + (stash.slug === here ? ' active' : '');
             link.href = '/s/' + encodeURIComponent(stash.slug);
             link.title = (stash.label ? stash.label + ' (' + stash.slug + ')' : stash.slug) + (stash.newItems ? ' (' + stash.newItems + ' new)' : '');
+            link.dataset.tip = link.title;
+            link.setAttribute('aria-label', link.title);
+            link.addEventListener('mouseenter', function () { showTip(link); });
+            link.addEventListener('focus', function () { showTip(link); });
+            link.addEventListener('mouseleave', function () { hideTip(link); });
+            link.addEventListener('blur', function () { hideTip(link); });
             link.appendChild(pinIcon());
+            var mark = document.createElement('span');
+            mark.className = 'nav-pin-mark';
+            mark.setAttribute('aria-hidden', 'true');
+            mark.textContent = initialsOf(stash.label || stash.slug);
+            link.appendChild(mark);
             var label = document.createElement('span');
             label.className = 'label';
             label.textContent = stash.label || stash.slug;
