@@ -77,3 +77,12 @@ test('Add clip is a + in the phone top bar, placed after Stash Settings and befo
     assert.match(items, /\$\('composeToggle'\)\.click\(\)/);
     assert.match(items, /source\.classList\.contains\('hidden'\)/);
 });
+
+test('on a phone the Settings tabs (Server Settings, User Settings) share one row, the icon above the label, like Stash Settings', async () => {
+    const css = await get(makeApp(), '/styles.css');
+    const phone = css.slice(css.lastIndexOf('Tabs go back to a row across the top'));
+    assert.match(phone, /\.settings-tabs \{ display: grid; grid-auto-flow: column; grid-auto-columns: minmax\(0, 1fr\);/);
+    assert.match(phone, /\.settings-tab \{[^}]*flex-direction: column;[^}]*text-align: center;/);
+    // Nothing to scroll sideways to
+    assert.doesNotMatch(phone.slice(0, phone.indexOf('.settings-row')), /overflow-x: auto/);
+});
