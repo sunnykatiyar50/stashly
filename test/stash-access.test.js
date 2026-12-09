@@ -43,7 +43,7 @@ test('the four modes: password, public, private and people, each with what it do
     await put(t.olive, SLUG, { mode: 'password' }).expect(200);
     assert.equal((await stranger()).status, 401);
 
-    // Specific people and Only me: both private, nobody else gets in, even with the password
+    // Private (with or without people on the list): nobody else gets in, nobody else gets in, even with the password
     await put(t.olive, SLUG, { mode: 'people' }).expect(200);
     await t.olive.put(`/api/stashes/${SLUG}/members`).send({ username: 'sam', role: 'full' }).expect(201);
     assert.equal((await t.sam.get(`/api/stashes/${SLUG}`)).status, 200, 'a person on the list opens it');
@@ -81,18 +81,18 @@ test('only the owner can change it, and a name too short to be the only lock can
     }
 });
 
-test('the Access options show one choice of four, with the people list under Specific people', () => {
+test('the Access options show one choice of three, and the people list is its own section below them', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'src/views/stash.html'), 'utf8');
     const values = [...html.matchAll(/name="stashAccess" value="([^"]+)"/g)].map(m => m[1]);
-    assert.deepEqual(values, ['private', 'people', 'password', 'public']);
+    assert.deepEqual(values, ['private', 'password', 'public']);
     assert.ok(!html.includes('id="privateToggle"'), 'the old Private switch is gone');
     assert.ok(html.indexOf('data-option="access"') < html.indexOf('data-option="people"'));
 });
 
-test('the owner can share with people under every access choice, not only Specific people', () => {
+test('the owner can share with people under every access choice', () => {
     const js = fs.readFileSync(path.join(__dirname, '..', 'src/views/stash-options.js'), 'utf8');
     assert.ok(js.includes(`document.querySelector('[data-option="people"]').classList.toggle('hidden', !owner);`));
-    assert.ok(!js.includes("!(owner && accessChoice === 'people')"));
+    assert.ok(!js.includes("accessChoice === 'people'"));
 });
 
 test('the people list script has the page state it reads (it used to throw after loading and show a false "Could not reach the server")', () => {

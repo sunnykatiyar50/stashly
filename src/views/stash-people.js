@@ -1,4 +1,4 @@
-// The stash page, part 9 of 11: Options > Access > Share with people (the owner only).
+// The stash page, part 9 of 11: Options > Access > Share with specific people (the owner only).
 (function () {
     'use strict';
 
@@ -75,7 +75,6 @@
             list.appendChild(li);
         });
         $('peopleCount').textContent = members.length ? members.length + ' of ' + peopleMax + ' people' : 'Not shared with anyone yet.';
-        // The access choice reads the list: a private stash with people in it is "Specific people"
         state.memberCount = members.length;
         if (P.paintAccess) P.paintAccess();
     }
