@@ -533,6 +533,9 @@
             if (phone.matches) moved.slice().reverse().forEach(function (el) { target.insertBefore(el, target.firstChild); });
             else moved.forEach(function (el) { target.appendChild(el); });
             moved.forEach(function (el) { el.classList.toggle('in-topbar', phone.matches); });
+            // Add clip (+) sits after Stash Settings, before the three-dot menu
+            var add = $('addTopButton');
+            if (phone.matches && add) target.insertBefore(add, $('moreButton'));
         }
         place();
         if (phone.addEventListener) phone.addEventListener('change', place); else phone.addListener(place);

@@ -402,8 +402,7 @@
         setExpanded(!$('composer').classList.contains('expanded'));
     });
 
-    // The form is kept out of the way (the Add clip button in the header opens it, or the first entry of the phone's three-dot
-    // menu), so the list has the room, most of all on a phone.
+    // The form is kept out of the way (the Add clip button in the header opens it, or the + in the phone's top bar), so the list has the room, most of all on a phone.
     // Open or closed is remembered on this device. Starting an upload (a paste, a drop) opens it, so its progress is seen.
     var COMPOSER_KEY = 'stashly.composerOpen';
 
@@ -424,6 +423,22 @@
     $('composeToggle').addEventListener('click', function () {
         setComposerOpen($('composer').classList.contains('collapsed'), true, true);
     });
+
+    // The + in the phone's top bar: it presses the Add clip button (which is hidden on a phone) and follows it, so the role
+    // rules (only with full access) and the open/closed state stay in one place
+    var addTop = $('addTopButton');
+    if (addTop) {
+        var mirror = function () {
+            var source = $('composeToggle');
+            addTop.classList.toggle('hidden', source.classList.contains('hidden'));
+            addTop.setAttribute('aria-expanded', source.getAttribute('aria-expanded'));
+            addTop.title = source.title;
+            addTop.setAttribute('aria-label', source.title);
+        };
+        addTop.addEventListener('click', function () { $('composeToggle').click(); });
+        if (window.MutationObserver) new MutationObserver(mirror).observe($('composeToggle'), { attributes: true, attributeFilter: ['class', 'aria-expanded', 'title'] });
+        mirror();
+    }
 
     try { setComposerOpen(localStorage.getItem(COMPOSER_KEY) === '1', false, false); } catch (e) { /* stays closed */ }
 
