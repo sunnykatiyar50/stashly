@@ -111,6 +111,14 @@ test('the home page paints from the last visit (this tab only) while the server 
     assert.ok(js.includes("saveSnapshot({ kind: 'account', me: me, stashes: res.body.stashes })"));
 });
 
+test('the 20-second refresh leaves the rows alone when the list has not changed, but redraws them at least once a minute', () => {
+    const js = view('account.js');
+    assert.match(js, /listKeyOf\(res\.body\.stashes\) !== listKey \|\| Date\.now\(\) - listDrawnAt > LIST_REDRAW_MS/);
+    assert.match(js, /var LIST_REDRAW_MS = 60000;/);
+    // The key covers what changes how a row looks besides the list itself
+    assert.match(js, /JSON\.stringify\(\[stashes, clipboardAllowed, mcpRunning, stashSort\]\)/);
+});
+
 test('Home groups stashes into folding sections and every menu entry on a stash has an icon', () => {
     const js = view('account.js');
     const html = view('account.html');
