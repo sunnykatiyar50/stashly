@@ -275,7 +275,7 @@ test('the pages name the two directions "Copy from stash to clipboard" and "Copy
     const more = read('stash-more.js');
     assert.ok(more.includes("'Copy from stash to clipboard'") && more.includes("'Copy from clipboard to stash'"));
     // My stashes offers the same switch in each stash's menu; there is no separate card for it
-    assert.ok(read('account.js').includes("{ label: 'Copy from clipboard to stash', onClick: function () { saveClipboardHere(stash); } }"));
+    assert.ok(read('account.js').includes("{ label: 'Copy from clipboard to stash', icon: CLIPBOARD_PATHS, onClick: function () { saveClipboardHere(stash); } }"));
     assert.doesNotMatch(read('account.html'), /clipboardCard/);
     // The old mirror-image names are gone from the pages
     for (const name of ['stash.html', 'stash-more.js', 'stash-options.js', 'clipboard.js', 'account.js', 'account.html']) {
