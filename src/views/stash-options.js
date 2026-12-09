@@ -626,8 +626,8 @@
     var ACCESS_WORDS = {
         private: 'Only you can open it, signed in. Nobody else can, even with the password, and it looks like it does not exist. The read-only and drop-box links and everyone following it stop working until you choose another way. Links to single clips keep working.',
         people: 'You and the accounts you add below can open it, signed in, with no password. Nobody else can, and it looks like it does not exist to them. The read-only and drop-box links stop working while it is like this.',
-        password: 'Anyone who knows the password can open it, and so can the people you add below. This is the way to make read-only and drop-box links (Share links).',
-        public: 'Anyone who has the name or its link can open it, with no password. The name is the only lock, so keep it long and hard to guess.'
+        password: 'Anyone who knows the password can open it, and so can the people you add below (signed in, with no password). This is the way to make read-only and drop-box links (Share links).',
+        public: 'Anyone who has the name or its link can open it, with no password. The name is the only lock, so keep it long and hard to guess. The people you add below also have it in their list, signed in, with the access you give them.'
     };
     var accessChoice = 'public';
 
@@ -654,7 +654,8 @@
             : 'At least ' + min + ' characters.';
         $('accessPassword').placeholder = state.stash.hasPassword ? 'New password (optional)' : 'Password';
         var owner = Boolean(state.stash.owned && state.stash.canManage);
-        document.querySelector('[data-option="people"]').classList.toggle('hidden', !(owner && accessChoice === 'people'));
+        // Sharing with people is not one of the choices: it works with every one of them (the owner can always add people)
+        document.querySelector('[data-option="people"]').classList.toggle('hidden', !owner);
         var bothPrivate = (accessChoice === 'people' && now === 'private') || (accessChoice === 'private' && now === 'people');
         var changed = (accessChoice !== now && !bothPrivate) || (accessChoice === 'password' && now === 'password' && $('accessPassword').value.length > 0);
         // From "Only me" to "Specific people" changes nothing on the server: adding someone to the list does it
