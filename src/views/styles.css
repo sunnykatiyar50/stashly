@@ -660,6 +660,11 @@ audio.detail-media { max-height: none; }
 #viewAccount .view-title .muted { font-size: 14px; }
 .stash-group { display: flex; flex-direction: column; gap: 8px; }
 .stash-group.hidden { display: none; }
+/* The groups to pick from in the Move to a Group box */
+.group-choices { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.group-choice { padding: 5px 13px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-alt); color: var(--text-soft); font: inherit; font-size: 13.5px; cursor: pointer; }
+.group-choice:hover { border-color: var(--blue); color: var(--text); }
+.group-choice[aria-pressed="true"] { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); font-weight: 600; }
 .group-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 #groupSections { display: contents; }
 .group-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 2px 4px; margin-left: -4px; background: none; border: none; border-radius: 6px; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }

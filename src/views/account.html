@@ -317,10 +317,11 @@
         <form id="groupForm" class="qr-body share-body" novalidate>
             <h2 id="groupTitle">Move to a Group</h2>
             <p class="muted" id="groupIntro"></p>
+            <div class="group-choices hidden" id="groupChoices" role="group" aria-label="Your groups"></div>
             <div class="field">
-                <label for="groupName">Group name</label>
-                <input type="text" id="groupName" list="groupNames" autocomplete="off" maxlength="30" placeholder="Work, Personal..." />
-                <datalist id="groupNames"></datalist>
+                <label for="groupName" id="groupNameLabel">Group name</label>
+                <input type="text" id="groupName" autocomplete="off" maxlength="30" placeholder="Work, Personal..." />
+                <small class="field-hint" id="groupHint"></small>
                 <small class="field-error" id="groupError" role="alert"></small>
             </div>
             <div class="qr-actions">

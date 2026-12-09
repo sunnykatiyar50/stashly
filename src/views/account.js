@@ -383,13 +383,43 @@
         $('groupName').value = target.rename || (stash && stash.group) || '';
         $('groupError').textContent = '';
         $('groupRemove').classList.toggle('hidden', !(stash && stash.group));
-        var options = $('groupNames');
-        options.textContent = '';
-        groupNames(lastStashes).forEach(function (name) { options.appendChild(make('option', null, name)); });
+        // The groups you have, to pick from (the stash's own is marked); a name typed below that is not one of them makes a new group
+        var names = target.rename ? [] : groupNames(lastStashes);
+        var choices = $('groupChoices');
+        choices.textContent = '';
+        choices.classList.toggle('hidden', !names.length);
+        names.forEach(function (name) {
+            var choice = make('button', 'group-choice', name);
+            choice.type = 'button';
+            choice.dataset.group = name;
+            choice.addEventListener('click', function () {
+                $('groupName').value = name;
+                $('groupError').textContent = '';
+                paintGroupChoice();
+            });
+            choices.appendChild(choice);
+        });
+        $('groupNameLabel').textContent = names.length ? 'Or a new group' : 'Group name';
+        paintGroupChoice();
         openDialog(groupDialog);
         $('groupName').focus();
         $('groupName').select();
     }
+
+    // Marks the group whose name is in the box, and says when the name will make a new group
+    function paintGroupChoice() {
+        var typed = $('groupName').value.trim();
+        var known = false;
+        Array.prototype.forEach.call($('groupChoices').children, function (choice) {
+            var on = choice.dataset.group.toLowerCase() === typed.toLowerCase();
+            choice.setAttribute('aria-pressed', String(on));
+            if (on) known = true;
+        });
+        var moving = groupTarget && !groupTarget.rename;
+        $('groupHint').textContent = moving && typed && !known ? 'A new group "' + typed + '" will be made.' : '';
+        $('groupSave').textContent = moving && typed && !known ? 'Create and move' : 'Save';
+    }
+    $('groupName').addEventListener('input', paintGroupChoice);
 
     function sendGroup(path, body, done) {
         $('groupSave').disabled = true;
