@@ -447,6 +447,7 @@
 
         // A stash with a display name is shown by it (its own name stays small beside it)
         var shown = stash.label || stash.slug;
+        var rowNote = null;
         var id = make('div', 'stash-id');
         var nameClass = stash.label ? 'follow-name' : 'mono follow-name';
         if (stash.needsPassword) {
@@ -502,7 +503,7 @@
                 clip.setAttribute('aria-label', clip.title);
                 clip.innerHTML = CLIPBOARD_ICON;
                 id.appendChild(clip);
-                id.appendChild(note);
+                rowNote = note;
             }
         }
         li.appendChild(id);
@@ -515,6 +516,8 @@
                 ' · ' + (stash.latestAt ? 'last ' + relativeTime(stash.latestAt) : 'no activity yet') + ' · ' + expiryText(stash.expiresAt);
         }
         li.appendChild(sub);
+        // The note about copied text sits on the right, between the two lines (stash-row in styles.css)
+        if (rowNote) li.appendChild(rowNote);
 
         var actions = make('div', 'row-actions');
         if (stash.needsPassword) {
