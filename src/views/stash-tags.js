@@ -163,16 +163,24 @@
             });
         }
 
+        // "a, b, c" (typed or pasted) becomes one tag each. Good words are kept even when another one is not a valid tag
+        // or the clip is full, and the toast says what was left out
         function add(raw) {
-            var words = String(raw).split(/[\s,]+/).filter(Boolean);
+            var words = String(raw).split(/[s,;]+/).filter(Boolean);
             if (!words.length) return;
             var next = tags.slice();
+            var bad = [];
+            var extra = 0;
             for (var i = 0; i < words.length; i++) {
                 var tag = cleanTag(words[i]);
-                if (!tag) { toast('A tag can only have letters, numbers, - and _ (up to ' + MAX_TAG + ' characters).', true); return; }
-                if (next.indexOf(tag) === -1) next.push(tag);
+                if (!tag) { bad.push(words[i]); continue; }
+                if (next.indexOf(tag) !== -1) continue;
+                if (next.length >= MAX_TAGS) { extra++; continue; }
+                next.push(tag);
             }
-            if (next.length > MAX_TAGS) { toast('A clip can have at most ' + MAX_TAGS + ' tags.', true); return; }
+            if (bad.length) toast('Skipped ' + bad.map(function (w) { return '"' + w + '"'; }).join(', ') + ': a tag can only have letters, numbers, - and _ (up to ' + MAX_TAG + ' characters).', true);
+            else if (extra) toast('A clip can have at most ' + MAX_TAGS + ' tags.', true);
+            if (bad.length && next.length === tags.length) return;
             input.value = '';
             if (next.length !== tags.length) save(next);
         }
@@ -206,8 +214,8 @@
         if (editable) {
             input = make('input', 'tag-input');
             input.type = 'text';
-            input.placeholder = tags.length ? 'Add a tag' : 'Add a tag to organise this clip';
-            input.maxLength = 60;
+            input.placeholder = tags.length ? 'Add tags (comma separated)' : 'Add tags to organise this clip, separated by commas';
+            input.maxLength = 500;
             input.setAttribute('list', 'tagSuggestions');
             input.setAttribute('aria-label', 'Add a tag');
             input.autocomplete = 'off';
