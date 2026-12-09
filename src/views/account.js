@@ -113,7 +113,10 @@
 
     function loadList() {
         var mine = ++listSeq;
-        listRequest = api('/api/me/stashes').then(function (res) {
+        // The first load can take the request the page's start already sent (account-nav.js)
+        var nav = window.StashlyAccountNav;
+        var early = nav && nav.stashesOnce ? nav.stashesOnce() : null;
+        listRequest = (early || api('/api/me/stashes')).then(function (res) {
             if (mine !== listSeq) return null;
             if (res.status === 401) return sessionEnded();
             if (!res.ok) return null;
@@ -122,8 +125,12 @@
                 if (!listRetry) listRetry = setTimeout(function () { listRetry = null; loadList(); }, 1000);
                 return null;
             }
-            renderList(res.body.stashes);
-            if (me) saveSnapshot({ kind: 'account', me: me, stashes: res.body.stashes });
+            // The same answer as what is on the page (the common case for the 20-second refresh): leave the rows alone, so the page
+            // does not redraw for nothing. It is redrawn at least once a minute, so "5 min left" and "3 h ago" keep moving.
+            if (listKeyOf(res.body.stashes) !== listKey || Date.now() - listDrawnAt > LIST_REDRAW_MS) {
+                renderList(res.body.stashes);
+                if (me) saveSnapshot({ kind: 'account', me: me, stashes: res.body.stashes });
+            }
             $('refreshInfo').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '. Refreshes by itself while this page is open.';
             return null;
         }).catch(function () { /* the next refresh tries again */ }).then(function () {
@@ -195,7 +202,7 @@
 
     // Puts the button in the first visible list's heading (nothing to sort with fewer than two stashes)
     function placeSortButton(stashes) {
-        var heading = ['owned', 'edit', 'view', 'locked'].map(function (name) { return $(name + 'Group'); })
+        var heading = document.querySelector('#groupSections .group-title') || ['owned', 'edit', 'view', 'locked'].map(function (name) { return $(name + 'Group'); })
             .filter(function (group) { return !group.classList.contains('hidden'); })
             .map(function (group) { return group.querySelector('.group-title'); })[0];
         var had = document.activeElement === sortButton;
@@ -208,16 +215,29 @@
     }
 
     // The stashes you own, then the ones you follow: two lists (each hidden when empty), pinned first in each
+    // What the rows were drawn from: the list, and the settings that change how a row looks
+    var LIST_REDRAW_MS = 60000;
+    var listKey = '';
+    var listDrawnAt = 0;
+    function listKeyOf(stashes) {
+        return JSON.stringify([stashes, clipboardAllowed, mcpRunning, stashSort]);
+    }
+
     function renderList(stashes) {
         lastStashes = stashes;
+        listKey = listKeyOf(stashes);
+        listDrawnAt = Date.now();
         // The rows are built again, so the button that had the keyboard focus gets it back in its new row
         var focused = focusedControl();
         // By what you can do: the ones you own come first, then the ones you can edit, the read-only ones, and last the ones
         // whose password or link changed
-        fillGroup('owned', sortStashes(stashes.filter(function (stash) { return stash.owned; })));
-        fillGroup('edit', sortStashes(stashes.filter(function (stash) { return !stash.owned && !stash.needsPassword && stash.role === 'full'; })));
-        fillGroup('view', sortStashes(stashes.filter(function (stash) { return !stash.owned && !stash.needsPassword && stash.role === 'view'; })));
-        fillGroup('locked', sortStashes(stashes.filter(function (stash) { return !stash.owned && stash.needsPassword; })));
+        // The stashes you filed under a group are shown in that group; the rest stay in the lists by role
+        renderGroups(stashes.filter(function (stash) { return stash.group; }));
+        var rest = stashes.filter(function (stash) { return !stash.group; });
+        fillGroup('owned', sortStashes(rest.filter(function (stash) { return stash.owned; })));
+        fillGroup('edit', sortStashes(rest.filter(function (stash) { return !stash.owned && !stash.needsPassword && stash.role === 'full'; })));
+        fillGroup('view', sortStashes(rest.filter(function (stash) { return !stash.owned && !stash.needsPassword && stash.role === 'view'; })));
+        fillGroup('locked', sortStashes(rest.filter(function (stash) { return !stash.owned && stash.needsPassword; })));
         $('followEmpty').classList.toggle('hidden', stashes.length > 0);
         placeSortButton(stashes);
         renderStats(stashes);
@@ -281,6 +301,132 @@
         }
     }
 
+    // ---- groups: names you give to sets of stashes (Work, Personal...), each shown as a section that folds ----
+
+    var CLOSED_KEY = 'stashly.closedGroups';
+    var FOLDER_ICON = ['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'];
+    var FOLDER_OFF_ICON = FOLDER_ICON.concat(['M9 14h6']);
+    var RENAME_ICON = ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'];
+    var closedGroups = (function () {
+        try {
+            var saved = JSON.parse(localStorage.getItem(CLOSED_KEY) || '{}');
+            return saved && typeof saved === 'object' ? saved : {};
+        } catch (e) { return {}; }
+    })();
+
+    function rememberClosed() {
+        try { localStorage.setItem(CLOSED_KEY, JSON.stringify(closedGroups)); } catch (e) { /* not remembered */ }
+    }
+
+    function groupNames(stashes) {
+        var names = [];
+        stashes.forEach(function (stash) { if (stash.group && names.indexOf(stash.group) === -1) names.push(stash.group); });
+        return names.sort(function (a, b) { a = a.toLowerCase(); b = b.toLowerCase(); return a < b ? -1 : a > b ? 1 : 0; });
+    }
+
+    function renderGroups(grouped) {
+        var box = $('groupSections');
+        box.textContent = '';
+        groupNames(grouped).forEach(function (name) {
+            var members = sortStashes(grouped.filter(function (stash) { return stash.group === name; }));
+            var section = make('section', 'stash-group');
+            var heading = make('h2', 'group-title');
+            var toggle = make('button', 'group-toggle');
+            toggle.type = 'button';
+            toggle.appendChild(make('span', null, name));
+            toggle.appendChild(make('span', 'group-count', String(members.length)));
+            heading.appendChild(toggle);
+            heading.appendChild(U.menuButton([
+                { label: 'Rename group', icon: RENAME_ICON, onClick: function () { openGroupDialog({ rename: name }); } },
+                { label: 'Ungroup all', icon: FOLDER_OFF_ICON, ariaLabel: 'Take every stash out of ' + name, onClick: function () { ungroup(name); } },
+            ], 'Options for the group ' + name, { className: 'group-menu' }));
+            var list = make('ul', 'follow-list');
+            list.setAttribute('aria-label', name);
+            members.forEach(function (stash) { list.appendChild(buildRow(stash)); });
+            var paint = function () {
+                var closed = Boolean(closedGroups[name]);
+                toggle.setAttribute('aria-expanded', String(!closed));
+                list.classList.toggle('hidden', closed);
+            };
+            toggle.addEventListener('click', function () {
+                if (closedGroups[name]) delete closedGroups[name]; else closedGroups[name] = true;
+                rememberClosed();
+                paint();
+            });
+            paint();
+            section.appendChild(heading);
+            section.appendChild(list);
+            box.appendChild(section);
+        });
+    }
+
+    var groupDialog = $('groupDialog');
+    var groupTarget = null; // { stash } to file a stash, or { rename } to rename a group
+
+    function openGroupDialog(target) {
+        groupTarget = target;
+        var stash = target.stash;
+        $('groupTitle').textContent = target.rename ? 'Rename Group' : 'Move to a Group';
+        $('groupIntro').textContent = target.rename
+            ? 'Every stash in "' + target.rename + '" moves to the new name. Using the name of another group joins the two.'
+            : 'Pick a group, or type a new name. "' + (stash.label || stash.slug) + '" is shown under it on this page.';
+        $('groupName').value = target.rename || (stash && stash.group) || '';
+        $('groupError').textContent = '';
+        $('groupRemove').classList.toggle('hidden', !(stash && stash.group));
+        var options = $('groupNames');
+        options.textContent = '';
+        groupNames(lastStashes).forEach(function (name) { options.appendChild(make('option', null, name)); });
+        openDialog(groupDialog);
+        $('groupName').focus();
+        $('groupName').select();
+    }
+
+    function sendGroup(path, body, done) {
+        $('groupSave').disabled = true;
+        $('groupRemove').disabled = true;
+        api(path, { method: 'PUT', body: body }).then(function (res) {
+            $('groupSave').disabled = false;
+            $('groupRemove').disabled = false;
+            if (res.status === 401) { groupDialog.close(); return sessionEnded(); }
+            if (!res.ok) { $('groupError').textContent = (res.body && res.body.error) || 'Could not change that.'; return null; }
+            groupDialog.close();
+            if (done) toast(done);
+            loadList();
+            return null;
+        }).catch(function () {
+            $('groupSave').disabled = false;
+            $('groupRemove').disabled = false;
+            $('groupError').textContent = 'Could not reach the server.';
+        });
+    }
+
+    $('groupCancel').addEventListener('click', function () { groupDialog.close(); });
+    closeOnBackdrop(groupDialog);
+    $('groupRemove').addEventListener('click', function () {
+        if (groupTarget && groupTarget.stash) sendGroup('/api/me/stashes/' + encodeURIComponent(groupTarget.stash.slug) + '/group', { group: null }, 'Taken out of its group');
+    });
+    $('groupForm').addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (!groupTarget) return;
+        var name = $('groupName').value.trim();
+        if (groupTarget.rename) {
+            if (!name) { $('groupError').textContent = 'Give the group a name.'; return; }
+            sendGroup('/api/me/groups', { from: groupTarget.rename, to: name }, 'Group renamed');
+        } else {
+            sendGroup('/api/me/stashes/' + encodeURIComponent(groupTarget.stash.slug) + '/group', { group: name || null }, name ? 'Moved to "' + name + '"' : 'Taken out of its group');
+        }
+    });
+
+    function ungroup(name) {
+        api('/api/me/groups', { method: 'PUT', body: { from: name } }).then(function (res) {
+            if (res.status === 401) return sessionEnded();
+            if (!res.ok) { toast((res.body && res.body.error) || 'Could not change that.', true); return null; }
+            toast('The group "' + name + '" is gone. Its stashes are still in your list.');
+            loadList();
+            return null;
+        }).catch(function () { toast('Could not reach the server.', true); });
+    }
+
     function fillGroup(name, stashes) {
         var list = $(name + 'List');
         list.textContent = '';
@@ -291,6 +437,7 @@
 
     // Constant markup from this file only
     var CLIPBOARD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>';
+    var CLIPBOARD_PATHS = ['M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2', 'M9 2h6v4H9z'];
     var PIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l-1 7 4 3v2H6v-2l4-3z"/></svg>';
 
     // One compact row: the name (it opens the stash), its tags, a line of facts, and the "..." menu with everything else
@@ -415,31 +562,39 @@
         var shown = stash.label || stash.slug;
         var items = [];
         if (stash.owned) {
-            items.push({ label: 'Stash Settings', ariaLabel: 'Stash Settings for ' + shown, onClick: function () { location.href = '/s/' + encodeURIComponent(stash.slug) + '#options'; } });
+            items.push({ label: 'Stash Settings', icon: ['M4 21v-7', 'M4 10V3', 'M12 21v-9', 'M12 8V3', 'M20 21v-5', 'M20 12V3', 'M1 14h6', 'M9 8h6', 'M17 16h6'], ariaLabel: 'Stash Settings for ' + shown, onClick: function () { location.href = '/s/' + encodeURIComponent(stash.slug) + '#options'; } });
         }
         if (!stash.needsPassword) {
             items.push({
                 label: stash.pinned ? 'Unpin from sidebar' : 'Pin to sidebar',
+                icon: ['M12 17v5', 'M9 3h6l-1 7 4 3v2H6v-2l4-3z'].concat(stash.pinned ? ['M3 3l18 18'] : []),
                 ariaLabel: (stash.pinned ? 'Unpin ' : 'Pin ') + shown + (stash.pinned ? ' from the sidebar' : ' to the sidebar'),
                 onClick: function () { pinStash(stash, !stash.pinned); },
             });
         }
+        items.push({
+            label: stash.group ? 'Change group' : 'Move to group',
+            icon: FOLDER_ICON,
+            ariaLabel: (stash.group ? 'Change the group of ' : 'Move to a group: ') + shown,
+            onClick: function () { openGroupDialog({ stash: stash }); },
+        });
         // AI assistants (MCP): switched on or off for a stash you own, when this server runs MCP
         if (mcpRunning && stash.owned && !stash.needsPassword) {
             items.push({
                 label: stash.mcpAccess ? 'Stop AI assistants using this' : 'Let AI assistants use this',
+                icon: ['M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z', 'M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z'],
                 ariaLabel: (stash.mcpAccess ? 'Stop AI assistants using ' : 'Let AI assistants use ') + shown,
                 onClick: function () { setStashMcp(stash, !stash.mcpAccess); },
             });
         }
         if (clipboardAllowed && canTakeClipboard(stash)) {
             items.push(savingHere(stash)
-                ? { label: 'Stop copying from clipboard to this stash', onClick: function () { stopSavingClipboard(stash); } }
-                : { label: 'Copy from clipboard to stash', onClick: function () { saveClipboardHere(stash); } });
+                ? { label: 'Stop copying from clipboard to this stash', icon: CLIPBOARD_PATHS.concat(['M3 3l18 18']), onClick: function () { stopSavingClipboard(stash); } }
+                : { label: 'Copy from clipboard to stash', icon: CLIPBOARD_PATHS, onClick: function () { saveClipboardHere(stash); } });
         }
         if (!stash.owned) {
             if (items.length) items.push(null);
-            items.push({ label: 'Unfollow', danger: true, ariaLabel: 'Unfollow ' + shown, onClick: function () { unfollowStash(stash); } });
+            items.push({ label: 'Unfollow', icon: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M17 8h6'], danger: true, ariaLabel: 'Unfollow ' + shown, onClick: function () { unfollowStash(stash); } });
         }
         return items;
     }
@@ -675,16 +830,20 @@
         } else if (snap && (snap.kind === 'login' || snap.kind === 'disabled')) {
             show(snap.kind);
         }
-        api('/api/me').then(function (res) {
+        // The menu already asked who is signed in as the page started: reuse that answer for the page's own first start
+        var nav = window.StashlyAccountNav;
+        var shared = !justSignedIn && !resetToken && nav && nav.meOnce ? nav.meOnce() : null;
+        (shared || api('/api/me')).then(function (res) {
             if (!res.ok) return toast('Could not reach the server.', true);
             if (!res.body.enabled) return show('disabled');
             $('forgotLink').classList.toggle('hidden', !res.body.resetByEmail);
             if (resetToken && !res.body.user) { show('reset'); $('resetPassword').focus(); return null; }
-            if (!res.body.user) { me = null; refreshAdminNav(); show('login'); $('loginUsername').focus(); return null; }
+            if (!res.body.user) { me = null; if (justSignedIn) refreshAdminNav(); show('login'); $('loginUsername').focus(); return null; }
             me = res.body.user;
             if (justSignedIn && me.role === 'admin' && nextTarget(location.search)) { location.href = nextTarget(location.search); return null; }
             paintMe(me);
-            refreshAdminNav();
+            // The menu has worked out the Admin section and the account card from the same answer as the page started
+            if (justSignedIn) refreshAdminNav();
             show('account');
             U.showFlash();
             if (window.StashlyHome) window.StashlyHome.refresh();

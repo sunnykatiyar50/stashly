@@ -22,7 +22,7 @@ test('the page has four lists by what you can do, with counts, and the empty mes
 
 test('stashes are listed by what you can do; the name opens the stash, and Settings, Pin and Unfollow are in its "..." menu', async () => {
     const js = await page(makeApp({ adminPassword: 'admin-pass-123' }), '/account.js');
-    assert.match(js, /fillGroup\('owned', sortStashes\(stashes\.filter\(function \(stash\) \{ return stash\.owned; \}\)\)\)/);
+    assert.match(js, /fillGroup\('owned', sortStashes\(rest\.filter\(function \(stash\) \{ return stash\.owned; \}\)\)\)/);
     assert.match(js, /fillGroup\('edit', [^\n]*stash\.role === 'full'/);
     assert.match(js, /fillGroup\('view', [^\n]*stash\.role === 'view'/);
     assert.match(js, /fillGroup\('locked', [^\n]*stash\.needsPassword/);
@@ -31,10 +31,10 @@ test('stashes are listed by what you can do; the name opens the stash, and Setti
     assert.match(js, /var open = make\('a', nameClass \+ ' row-link', shown\);\s*open\.href = '\/s\/' \+ encodeURIComponent\(stash\.slug\);/);
     assert.doesNotMatch(js, /'Open'\)/);
     // Settings opens the stash on its Options, only for a stash you own
-    assert.match(js, /if \(stash\.owned\) \{\s*items\.push\(\{ label: 'Stash Settings', ariaLabel: 'Stash Settings for ' \+ shown, onClick: function \(\) \{ location\.href = '\/s\/' \+ encodeURIComponent\(stash\.slug\) \+ '#options'; \} \}\);/);
+    assert.match(js, /if \(stash\.owned\) \{\s*items\.push\(\{ label: 'Stash Settings', icon: \[[^\]]*\], ariaLabel: 'Stash Settings for ' \+ shown, onClick: function \(\) \{ location\.href = '\/s\/' \+ encodeURIComponent\(stash\.slug\) \+ '#options'; \} \}\);/);
     // The green Owner tag stays; Unfollow (red) only for stashes someone else made, after a divider
     assert.match(js, /if \(stash\.owned\) id\.appendChild\(make\('span', 'chip owner-chip', 'Owner'\)\)/);
-    assert.match(js, /if \(!stash\.owned\) \{\s*if \(items\.length\) items\.push\(null\);\s*items\.push\(\{ label: 'Unfollow', danger: true/);
+    assert.match(js, /if \(!stash\.owned\) \{\s*if \(items\.length\) items\.push\(null\);\s*items\.push\(\{ label: 'Unfollow', icon: \[[^\]]*\], danger: true/);
     // Pinning says which way it will go, and a pinned stash wears a Pinned tag
     assert.match(js, /U\.menuButton\(rowMenu\(stash\), 'More actions for ' \+ shown\)/);
     assert.match(js, /label: stash\.pinned \? 'Unpin from sidebar' : 'Pin to sidebar'/);
@@ -53,8 +53,8 @@ test('"Copy from clipboard to stash" is a menu item on each stash, like the swit
     assert.match(js, /if \(clipboardAllowed && canTakeClipboard\(stash\)\) \{/);
     assert.match(js, /return !stash\.needsPassword && \(stash\.owned \|\| stash\.role === 'full'\);/);
     // One switch per stash for this browser: on makes it the stash and turns saving on; off turns this browser off only
-    assert.match(js, /\{ label: 'Stop copying from clipboard to this stash', onClick: function \(\) \{ stopSavingClipboard\(stash\); \} \}/);
-    assert.match(js, /\{ label: 'Copy from clipboard to stash', onClick: function \(\) \{ saveClipboardHere\(stash\); \} \}/);
+    assert.match(js, /\{ label: 'Stop copying from clipboard to this stash', icon: CLIPBOARD_PATHS\.concat\(\[[^\]]*\]\), onClick: function \(\) \{ stopSavingClipboard\(stash\); \} \}/);
+    assert.match(js, /\{ label: 'Copy from clipboard to stash', icon: CLIPBOARD_PATHS, onClick: function \(\) \{ saveClipboardHere\(stash\); \} \}/);
     assert.match(js, /C\.turnOn\(stash\.slug\)/);
     assert.match(js, /function stopSavingClipboard\(stash\) \{\s*window\.StashlyClipboard\.turnOff\(\);/);
     // A browser that cannot read the clipboard can still choose where the others save it

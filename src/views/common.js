@@ -119,7 +119,20 @@
 
     function isMenuOpen() { return Boolean(openMenu); }
 
-    // items: [{ label, onClick, danger, ariaLabel }], or a function returning that list. A null entry draws a divider. Choosing an item closes the menu and gives
+    // An optional icon in front of a menu entry: item.icon is a list of SVG path strings, drawn as shapes
+    function entryIcon(item) {
+        var picture = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        picture.setAttribute('viewBox', '0 0 24 24');
+        picture.setAttribute('aria-hidden', 'true');
+        item.icon.forEach(function (d) {
+            var line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            line.setAttribute('d', d);
+            picture.appendChild(line);
+        });
+        return picture;
+    }
+
+    // items: [{ label, onClick, danger, ariaLabel, icon }], or a function returning that list. A null entry draws a divider. Choosing an item closes the menu and gives
     // the focus back to the button (a dialog the item opens takes it from there).
     // An item with `checked` set is a choice among several (the current one is ticked). options.icon
     // (a list of SVG path strings, drawn as shapes: an icon button in place of the three dots); options.className is added to the button.
@@ -180,6 +193,7 @@
                 if (choice) entry.setAttribute('aria-checked', String(Boolean(item.checked)));
                 entry.className = 'row-menu-item' + (item.danger ? ' danger' : '') + (choice ? ' choice' : '');
                 entry.textContent = item.label;
+                if (item.icon) { entry.classList.add('with-icon'); entry.insertBefore(entryIcon(item), entry.firstChild); }
                 if (item.ariaLabel) entry.setAttribute('aria-label', item.ariaLabel);
                 entry.addEventListener('click', function () { closeMenu(true); item.onClick(); });
                 menu.appendChild(entry);
