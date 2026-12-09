@@ -9,6 +9,7 @@
     var api = P.api;
     var toast = P.toast;
     var make = P.make;
+    var state = P.state;
 
     // Functions that live in the other parts of the page, called through P so the load order does not matter
     function locked() { return P.locked.apply(null, arguments); }
