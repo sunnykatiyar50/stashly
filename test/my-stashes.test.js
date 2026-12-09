@@ -70,7 +70,7 @@ test('"Copy from clipboard to stash" is a menu item on each stash, like the swit
     const html = await page(ctx, '/account');
     assert.doesNotMatch(html, /clipboardCard|clipboardToggle|clipboardStash/);
     const css = await page(ctx, '/styles.css');
-    assert.match(css, /\.stash-note \{ flex: 0 0 100%;/);
+    assert.match(css, /\.stash-note \{ grid-area: note; justify-self: end;/);
     assert.match(css, /\.stash-note\.on \{ color: var\(--success\);/);
 });
 
@@ -94,11 +94,13 @@ test('a signed-in user sees which of their stashes is the clipboard default in t
 test('the rows are one wide compact line, and two lines on a phone', async () => {
     const css = await page(makeApp(), '/styles.css');
     assert.match(css, /#viewAccount > \* \{ width: 100%; max-width: 1100px; margin-inline: auto; \}/);
-    assert.match(css, /\.stash-row \{ display: grid; grid-template-columns: minmax\(200px, 1\.15fr\) minmax\(0, 1\.5fr\) auto; align-items: center;[^}]*padding: 8px 14px; min-height: 48px; \}/);
+    // Two lines: the name and chips, then the facts under it; the note about copied text and the buttons on the right
+    assert.match(css, /\.stash-row \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto auto; grid-template-areas: "id note actions" "meta note actions";[^}]*padding: 8px 14px; min-height: 48px; \}/);
+    assert.match(css, /\.stash-meta \{ grid-area: meta;/);
     // The old roomy cards are gone
     assert.doesNotMatch(css, /#viewAccount \.follow-item \{ padding: 18px 22px/);
-    const phone = css.slice(css.indexOf('.stash-row { grid-template-columns: minmax(0, 1fr) auto;'));
-    assert.match(phone, /\.stash-meta \{ grid-column: 1 \/ -1; grid-row: 2; \}/);
+    const phone = css.slice(css.indexOf('.stash-row, .stash-row:not(:has(.stash-note)) { grid-template-columns: minmax(0, 1fr) auto;'));
+    assert.match(phone, /grid-template-areas: "id actions" "meta meta" "note note";/);
     assert.match(css, /\.group-title \{[^}]*text-transform: uppercase/);
 });
 
@@ -141,7 +143,7 @@ test('the stash your clipboard is saved to wears a clipboard icon, green while t
     const js = await page(ctx, '/account.js');
     assert.match(js, /var CLIPBOARD_ICON = '<svg/);
     assert.match(js, /make\('span', 'chip clip-chip' \+ \(savingHere\(stash\) \? ' on' : ''\)\)/);
-    assert.match(js, /clip\.innerHTML = CLIPBOARD_ICON;\s*id\.appendChild\(clip\);\s*id\.appendChild\(note\);/);
+    assert.match(js, /clip\.innerHTML = CLIPBOARD_ICON;\s*id\.appendChild\(clip\);\s*rowNote = note;/);
     const css = await page(ctx, '/styles.css');
     assert.match(css, /\.chip\.clip-chip\.on \{ background: var\(--success-soft\); color: var\(--success\); \}/);
 });
