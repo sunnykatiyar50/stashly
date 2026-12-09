@@ -86,8 +86,12 @@
         updateHint();
     }
 
+    // The first call reuses the answer the page asked for as it started (shell.js)
+    var configReused = false;
     function loadConfig() {
-        return api('/api/config').then(function (res) { if (res.ok && res.body) applyConfig(res.body); }).catch(function () { /* keeps what it had */ });
+        var request = !configReused && window.StashlyConfig ? window.StashlyConfig() : api('/api/config');
+        configReused = true;
+        return request.then(function (res) { if (res.ok && res.body) applyConfig(res.body); }).catch(function () { /* keeps what it had */ });
     }
 
     // ---- opening ----
