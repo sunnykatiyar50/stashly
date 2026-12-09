@@ -671,8 +671,11 @@ audio.detail-media { max-height: none; }
 .group-toggle:hover, .group-toggle:focus-visible { background: var(--surface-alt); outline: none; }
 .group-toggle::before { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .12s; margin-right: 2px; }
 .group-toggle[aria-expanded="false"]::before { transform: rotate(-45deg); }
-.group-title .group-menu { margin-left: auto; text-transform: none; }
-.group-title .group-menu ~ .sort-button { margin-left: 0; }
+/* The group's own options sit by its name, quiet, so they are not mistaken for the "..." of a stash; the sort button (first heading only)
+   is on the right, in line with the stashes' buttons below it */
+.group-title { padding-right: 14px; }
+.group-title .group-menu { margin-left: 0; text-transform: none; border-color: transparent; background: none; color: var(--muted); }
+.group-title .group-menu:hover, .group-title .group-menu:focus-visible, .group-title .group-menu[aria-expanded="true"] { border-color: var(--border-strong); background: var(--surface-alt); color: var(--text); }
 .group-count { padding: 0 8px; border-radius: 999px; background: var(--surface-alt); border: 1px solid var(--border); font-size: 11.5px; letter-spacing: 0; color: var(--text-soft); }
 #viewAccount .follow-list { max-width: none; gap: 6px; }
 /* A narrower screen: two lines, the name with small icons after it, and under it the facts (items, last activity, expiry). From
