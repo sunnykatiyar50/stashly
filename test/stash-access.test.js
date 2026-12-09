@@ -88,3 +88,14 @@ test('the Access options show one choice of four, with the people list under Spe
     assert.ok(!html.includes('id="privateToggle"'), 'the old Private switch is gone');
     assert.ok(html.indexOf('data-option="access"') < html.indexOf('data-option="people"'));
 });
+
+test('the owner can share with people under every access choice, not only Specific people', () => {
+    const js = fs.readFileSync(path.join(__dirname, '..', 'src/views/stash-options.js'), 'utf8');
+    assert.ok(js.includes(`document.querySelector('[data-option="people"]').classList.toggle('hidden', !owner);`));
+    assert.ok(!js.includes("!(owner && accessChoice === 'people')"));
+});
+
+test('the people list script has the page state it reads (it used to throw after loading and show a false "Could not reach the server")', () => {
+    const js = fs.readFileSync(path.join(__dirname, '..', 'src/views/stash-people.js'), 'utf8');
+    assert.ok(js.includes('var state = P.state;'));
+});
