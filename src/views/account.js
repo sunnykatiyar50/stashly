@@ -245,7 +245,7 @@
     }
 
     // The four tiles above the lists, worked out from the same list: what you own, what is in the stashes you can open, what
-    // is new since you last looked, and what ends within a day.
+    // is new since you last looked, and what ends within a day (when nothing does, the one that ends next, and when).
     var DAY = 24 * 60 * 60 * 1000;
 
     function renderStats(stashes) {
@@ -254,7 +254,7 @@
         if (!stashes.length) return;
         var open = stashes.filter(function (stash) { return !stash.needsPassword; });
         var owned = stashes.filter(function (stash) { return stash.owned; }).length;
-        var items = 0, files = 0, fresh = 0, freshIn = 0, soon = [];
+        var items = 0, files = 0, fresh = 0, freshIn = 0, soon = [], next = null;
         open.forEach(function (stash) {
             items += stash.items || 0;
             files += stash.files || 0;
@@ -262,6 +262,7 @@
             if (stash.expiresAt) {
                 var left = new Date(stash.expiresAt).getTime() - Date.now();
                 if (left > 0 && left <= DAY) soon.push(stash);
+                if (left > 0 && (!next || new Date(stash.expiresAt) < new Date(next.expiresAt))) next = stash;
             }
         });
         var shared = stashes.length - owned;
@@ -271,12 +272,21 @@
         $('uItemsSub').textContent = files + (files === 1 ? ' file' : ' files') + ' in ' + open.length + (open.length === 1 ? ' stash' : ' stashes');
         $('uNew').textContent = fresh;
         $('uNewSub').textContent = fresh ? 'in ' + freshIn + (freshIn === 1 ? ' stash' : ' stashes') : 'Nothing new';
-        $('uExpiring').textContent = soon.length;
         if (soon.length) {
+            // Something ends within a day: how many, and which is first
             soon.sort(function (a, b) { return new Date(a.expiresAt) - new Date(b.expiresAt); });
+            $('uExpiringLabel').textContent = 'Expiring soon';
+            $('uExpiring').textContent = soon.length;
             $('uExpiringSub').textContent = 'next: ' + (soon[0].label || soon[0].slug) + ', ' + U.expiryText(soon[0].expiresAt, { prefix: 'in ' });
+        } else if (next) {
+            // Nothing today (most of the time): show the one that ends next, and how long it has
+            $('uExpiringLabel').textContent = 'Next to expire';
+            $('uExpiring').textContent = U.expiryText(next.expiresAt, { prefix: '' });
+            $('uExpiringSub').textContent = next.label || next.slug;
         } else {
-            $('uExpiringSub').textContent = 'None in the next day';
+            $('uExpiringLabel').textContent = 'Expiring soon';
+            $('uExpiring').textContent = '0';
+            $('uExpiringSub').textContent = 'Nothing is set to expire';
         }
         panel.querySelector('[data-tone="green"]').classList.toggle('lit', fresh > 0);
         panel.querySelector('[data-tone="amber"]').classList.toggle('lit', soon.length > 0);

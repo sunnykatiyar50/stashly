@@ -152,3 +152,16 @@ test('the stash your clipboard is saved to wears a clipboard icon, green while t
     const css = await page(ctx, '/styles.css');
     assert.match(css, /\.chip\.clip-chip\.on \{ background: var\(--success-soft\); color: var\(--success\); \}/);
 });
+
+test('the Expiring soon tile shows the stash that ends next, and its time, when nothing ends within a day', async () => {
+    const ctx = makeApp({ adminPassword: 'admin-pass-123' });
+    const js = await page(ctx, '/account.js');
+    const html = await page(ctx, '/account');
+    assert.ok(html.includes('id="uExpiringLabel"'));
+    assert.match(js, /\$\('uExpiringLabel'\)\.textContent = 'Next to expire';/);
+    assert.match(js, /\$\('uExpiring'\)\.textContent = U\.expiryText\(next\.expiresAt, \{ prefix: '' \}\);/);
+    assert.match(js, /\$\('uExpiringSub'\)\.textContent = next\.label \|\| next\.slug;/);
+    // With stashes ending within a day it is still the count, and the amber glow only then
+    assert.match(js, /\$\('uExpiring'\)\.textContent = soon\.length;/);
+    assert.match(js, /toggle\('lit', soon\.length > 0\)/);
+});
