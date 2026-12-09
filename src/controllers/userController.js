@@ -13,6 +13,8 @@ const { ZipWriter, safeEntryName } = require('../utils/zipWriter');
 const { planExport, writeEntries, fitsTogether } = require('../utils/stashExport');
 const { grantRole, normalizeUsername, USERNAME_PATTERN, ROLES } = require('../models/userModel');
 const MAX_PINS = 20;
+const MAX_GROUP = 30;
+const MAX_GROUPS = 30;
 const RESET_MINUTES = 60;
 const RESET_COOLDOWN_MS = 5 * 60 * 1000;
 const BAD_LINK = 'This link is not valid or has expired. Ask for a new one.';
@@ -554,6 +556,56 @@ class UserController {
         res.json({ ok: true, pinned });
     }
 
+    // ---- groups of stashes ----
+
+    // A group name as stored: single spaces, up to MAX_GROUP characters. '' when there is nothing left.
+    cleanGroup(raw) {
+        return Array.from(String(raw === undefined || raw === null ? '' : raw).split(/\s+/).filter(Boolean).join(' ')).slice(0, MAX_GROUP).join('');
+    }
+
+    // A name that matches a group already in use without regard to case takes that group's spelling, so "work" joins "Work"
+    sameGroup(userId, name) {
+        const lower = name.toLowerCase();
+        return this.users.listGroups(userId).find(existing => existing.toLowerCase() === lower) || name;
+    }
+
+    // Files a stash of yours under a group (PUT, body { group }); an empty or missing group takes it out of its group
+    setGroup = (req, res) => {
+        const stash = this.model.findBySlug(String(req.params.slug || '').toLowerCase());
+        if (stash) this.users.ensureOwnerFollows(req.user.id);
+        const row = stash ? this.users.getFollow(req.user.id, stash.id) : null;
+        if (!row) return res.status(404).json({ error: 'That stash is not in your list.' });
+        const raw = req.body && req.body.group;
+        if (raw !== undefined && raw !== null && typeof raw !== 'string') return res.status(400).json({ error: 'The group must be text.' });
+        if (typeof raw === 'string' && Array.from(raw.trim()).length > MAX_GROUP) return res.status(400).json({ error: 'A group name can have up to ' + MAX_GROUP + ' characters.' });
+        let group = this.cleanGroup(raw);
+        if (group) {
+            group = this.sameGroup(req.user.id, group);
+            if (group !== row.group_name && !this.users.listGroups(req.user.id).includes(group) && this.users.listGroups(req.user.id).length >= MAX_GROUPS) {
+                return res.status(409).json({ error: 'You can have up to ' + MAX_GROUPS + ' groups. Empty one first.' });
+            }
+        }
+        this.users.setGroup(req.user.id, stash.id, group);
+        res.json({ ok: true, group: group || null });
+    };
+
+    // Renames a group, or (with no "to") dissolves it: its stashes stay in your list, with no group. Body { from, to }.
+    renameGroup = (req, res) => {
+        const from = this.cleanGroup(req.body && req.body.from);
+        const raw = req.body && req.body.to;
+        if (raw !== undefined && raw !== null && typeof raw !== 'string') return res.status(400).json({ error: 'The new name must be text.' });
+        if (typeof raw === 'string' && Array.from(raw.trim()).length > MAX_GROUP) return res.status(400).json({ error: 'A group name can have up to ' + MAX_GROUP + ' characters.' });
+        if (!from) return res.status(400).json({ error: 'Say which group.' });
+        const groups = this.users.listGroups(req.user.id);
+        const current = groups.find(name => name.toLowerCase() === from.toLowerCase());
+        if (!current) return res.status(404).json({ error: 'That group is not in your list.' });
+        let to = this.cleanGroup(raw);
+        // Renaming into another group merges the two
+        if (to) to = groups.find(name => name.toLowerCase() === to.toLowerCase() && name !== current) || to;
+        const moved = this.users.renameGroup(req.user.id, current, to);
+        res.json({ ok: true, moved, group: to || null });
+    };
+
     // ---- copy clipboard to stash ----
 
     // Whether the admin lets people copy their clipboard into a stash (Admin > Server Settings)
@@ -713,7 +765,7 @@ class UserController {
             const owned = row.owner_id === req.user.id;
             // The owner needs no password, so an owned stash never "needs the password again"
             const role = owned ? 'full' : row.member_role || grantRole(row, row);
-            if (!role) return { slug: row.slug, label: row.label || null, role: null, needsPassword: true, owned: false, addedAt: row.added_at, pinned: Boolean(row.pinned_at) };
+            if (!role) return { slug: row.slug, label: row.label || null, role: null, needsPassword: true, owned: false, addedAt: row.added_at, pinned: Boolean(row.pinned_at), group: row.group_name || null };
             return {
                 slug: row.slug,
                 label: row.label || null,
@@ -733,6 +785,7 @@ class UserController {
                 expiresAt: row.expires_at || null,
                 addedAt: row.added_at,
                 pinned: Boolean(row.pinned_at),
+                group: row.group_name || null,
             };
         });
         const pinnedAt = new Map(rows.map(row => [row.slug, row.pinned_at || '']));

@@ -427,6 +427,27 @@ class UserModel {
         return this.db.prepare('SELECT COUNT(*) AS n FROM user_stashes WHERE user_id = ? AND pinned_at IS NOT NULL').get(userId).n;
     }
 
+    // Files a stash of the user's list under a group name (null = no group). False when it is not in the list.
+    setGroup(userId, stashId, name) {
+        return this.db
+            .prepare('UPDATE user_stashes SET group_name = ? WHERE user_id = ? AND stash_id = ?')
+            .run(name || null, userId, stashId).changes > 0;
+    }
+
+    // The group names in use in the user's list
+    listGroups(userId) {
+        return this.db
+            .prepare('SELECT DISTINCT group_name FROM user_stashes WHERE user_id = ? AND group_name IS NOT NULL')
+            .all(userId).map(row => row.group_name);
+    }
+
+    // Renames a group (to = null takes its stashes out of it). Returns how many stashes moved.
+    renameGroup(userId, from, to) {
+        return this.db
+            .prepare('UPDATE user_stashes SET group_name = ? WHERE user_id = ? AND group_name = ?')
+            .run(to || null, userId, from).changes;
+    }
+
     // Pins or unpins a stash that is in the user's list. False when it is not in the list.
     setPinned(userId, stashId, pinned, now = new Date()) {
         return this.db
@@ -441,7 +462,7 @@ class UserModel {
         const at = now.toISOString();
         return this.db
             .prepare(
-                `SELECT us.stash_id, us.pinned_at, us.added_at, us.last_seen_at, us.grant_role, us.grant_salt, us.grant_version, us.grant_view_hash,
+                `SELECT us.stash_id, us.pinned_at, us.group_name, us.added_at, us.last_seen_at, us.grant_role, us.grant_salt, us.grant_version, us.grant_view_hash,
                         s.slug, s.label, s.mcp_access, (s.id = (SELECT clipboard_stash_id FROM users WHERE id = us.user_id)) AS is_clipboard_target, s.owner_id, s.is_private, s.vault IS NOT NULL AS is_vault, s.password_hash, s.password_salt, s.session_version, s.view_token_hash, s.expires_at,
                         (SELECT role FROM stash_members m WHERE m.stash_id = s.id AND m.user_id = us.user_id) AS member_role,
                         COUNT(i.id) AS items,

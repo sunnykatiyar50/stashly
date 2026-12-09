@@ -169,6 +169,8 @@
 
             <!-- Four lists, by what you can do: the stashes you own, the ones you can edit, the read-only ones, and the ones that
                  need the password again (account.js) -->
+            <!-- The groups you made: one section each, above the lists by role (account.js) -->
+            <div id="groupSections"></div>
             <section id="ownedGroup" class="stash-group hidden" aria-labelledby="ownedTitle">
                 <h2 id="ownedTitle" class="group-title">Created by You <span id="ownedCount" class="group-count"></span></h2>
                 <ul id="ownedList" class="follow-list" aria-label="Created by You"></ul>
@@ -307,6 +309,24 @@
             <div class="qr-actions">
                 <button type="button" id="forgotCancel" class="ghost">Close</button>
                 <button type="submit" id="forgotSend" class="primary">Send link</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="groupDialog" class="qr-dialog share-dialog" aria-labelledby="groupTitle">
+        <form id="groupForm" class="qr-body share-body" novalidate>
+            <h2 id="groupTitle">Move to a Group</h2>
+            <p class="muted" id="groupIntro"></p>
+            <div class="field">
+                <label for="groupName">Group name</label>
+                <input type="text" id="groupName" list="groupNames" autocomplete="off" maxlength="30" placeholder="Work, Personal..." />
+                <datalist id="groupNames"></datalist>
+                <small class="field-error" id="groupError" role="alert"></small>
+            </div>
+            <div class="qr-actions">
+                <button type="button" id="groupRemove" class="ghost hidden">Remove from group</button>
+                <button type="button" id="groupCancel" class="ghost">Cancel</button>
+                <button type="submit" id="groupSave" class="primary">Save</button>
             </div>
         </form>
     </dialog>

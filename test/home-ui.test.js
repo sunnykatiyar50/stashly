@@ -111,6 +111,19 @@ test('the home page paints from the last visit (this tab only) while the server 
     assert.ok(js.includes("saveSnapshot({ kind: 'account', me: me, stashes: res.body.stashes })"));
 });
 
+test('Home groups stashes into folding sections and every menu entry on a stash has an icon', () => {
+    const js = view('account.js');
+    const html = view('account.html');
+    assert.match(html, /id="groupSections"/);
+    assert.match(html, /id="groupDialog"/);
+    assert.match(js, /renderGroups\(stashes\.filter/);
+    assert.match(js, /label: stash\.group \? 'Change group' : 'Move to group'/);
+    // Each entry of the stash's "..." menu is drawn with an icon (common.js draws item.icon in front of the label)
+    const menu = js.slice(js.indexOf('function rowMenu(stash)'), js.indexOf('function setStashMcp'));
+    assert.equal((menu.match(/icon:/g) || []).length, 7);
+    assert.match(view('common.js'), /entry\.insertBefore\(entryIcon\(item\), entry\.firstChild\)/);
+});
+
 test('Home does not ask for the same thing twice while it starts', () => {
     const nav = view('account-nav.js');
     const home = view('account.js');
