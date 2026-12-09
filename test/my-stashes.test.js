@@ -33,12 +33,14 @@ test('stashes are listed by what you can do; the name opens the stash, and Setti
     // Settings opens the stash on its Options, only for a stash you own
     assert.match(js, /if \(stash\.owned\) \{\s*items\.push\(\{ label: 'Stash Settings', icon: \[[^\]]*\], ariaLabel: 'Stash Settings for ' \+ shown, onClick: function \(\) \{ location\.href = '\/s\/' \+ encodeURIComponent\(stash\.slug\) \+ '#options'; \} \}\);/);
     // The green Owner tag stays; Unfollow (red) only for stashes someone else made, after a divider
-    assert.match(js, /if \(stash\.owned\) id\.appendChild\(make\('span', 'chip owner-chip', 'Owner'\)\)/);
+    // The Owner chip is left out of the "Created by You" group (the heading says it), and kept in a group of your own
+    assert.match(js, /if \(stash\.owned && !hideOwner\) id\.appendChild\(make\('span', 'chip owner-chip', 'Owner'\)\)/);
+    assert.match(js, /buildRow\(stash, name === 'owned'\)/);
     assert.match(js, /if \(!stash\.owned\) \{\s*if \(items\.length\) items\.push\(null\);\s*items\.push\(\{ label: 'Unfollow', icon: \[[^\]]*\], danger: true/);
     // Pinning says which way it will go, and a pinned stash wears a Pinned tag
     assert.match(js, /U\.menuButton\(rowMenu\(stash\), 'More actions for ' \+ shown\)/);
     assert.match(js, /label: stash\.pinned \? 'Unpin from sidebar' : 'Pin to sidebar'/);
-    assert.match(js, /if \(stash\.pinned\) \{\s*var pinned = make\('span', 'chip pinned-chip'\);/);
+    assert.match(js, /slot\(stash\.pinned \? iconChip\('pinned-chip', PIN_ICON, 'Pinned to the sidebar'\) : null\)/);
     assert.doesNotMatch(js, /pin-button|GEAR_ICON/);
     // The name's click area covers the row, with the menu above it
     const css = await page(makeApp(), '/styles.css');
@@ -59,7 +61,7 @@ test('"Copy from clipboard to stash" is a menu item on each stash, like the swit
     assert.match(js, /function stopSavingClipboard\(stash\) \{\s*window\.StashlyClipboard\.turnOff\(\);/);
     // A browser that cannot read the clipboard can still choose where the others save it
     assert.match(js, /if \(!C\.supported\(\)\) \{[\s\S]*?C\.setTarget\(stash\.slug\)/);
-    // The stash it saves to says so under its name, and whether this browser is saving
+    // The stash it saves to says so on its clipboard icon (hover), and whether this browser is saving
     assert.match(js, /var text = savingHere\(stash\) \? 'Saving your copied text here'/);
     assert.match(js, /: 'Your copied text is saved here · off in this browser';/);
     assert.match(js, /window\.addEventListener\('stashly-clipboard', function \(\) \{ paintClipboard\(\); loadList\(\); \}\)/);
@@ -70,8 +72,9 @@ test('"Copy from clipboard to stash" is a menu item on each stash, like the swit
     const html = await page(ctx, '/account');
     assert.doesNotMatch(html, /clipboardCard|clipboardToggle|clipboardStash/);
     const css = await page(ctx, '/styles.css');
-    assert.match(css, /\.stash-note \{ grid-area: note; justify-self: end;/);
-    assert.match(css, /\.stash-note\.on \{ color: var\(--success\);/);
+    // The words are a tooltip now, not a line under the name
+    assert.doesNotMatch(css, /\.stash-note/);
+    assert.doesNotMatch(js, /stash-note/);
 });
 
 test('a signed-in user sees which of their stashes is the clipboard default in the list', async () => {
@@ -95,12 +98,15 @@ test('the rows are one wide compact line, and two lines on a phone', async () =>
     const css = await page(makeApp(), '/styles.css');
     assert.match(css, /#viewAccount > \* \{ width: 100%; max-width: 1100px; margin-inline: auto; \}/);
     // Two lines: the name and chips, then the facts under it; the note about copied text and the buttons on the right
-    assert.match(css, /\.stash-row \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto auto; grid-template-areas: "id note actions" "meta note actions";[^}]*padding: 8px 14px; min-height: 48px; \}/);
+    // Small green icons after the name; the facts under them, or in a column of their own from 900px
+    assert.match(css, /\.stash-row \.chip\[data-tip\] \{[^}]*background: var\(--success-soft\); color: var\(--success\);/);
+    assert.match(css, /\.stash-row \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto; grid-template-areas: "id actions" "meta actions";[^}]*padding: 8px 14px; min-height: 48px; \}/);
+    assert.match(css, /@media \(min-width: 900px\) \{\s*\.stash-row \{ grid-template-columns: minmax\(0, 1\.2fr\) minmax\(0, 1fr\) auto; grid-template-areas: "id meta actions";/);
     assert.match(css, /\.stash-meta \{ grid-area: meta;/);
     // The old roomy cards are gone
     assert.doesNotMatch(css, /#viewAccount \.follow-item \{ padding: 18px 22px/);
-    const phone = css.slice(css.indexOf('.stash-row, .stash-row:not(:has(.stash-note)) { grid-template-columns: minmax(0, 1fr) auto;'));
-    assert.match(phone, /grid-template-areas: "id actions" "meta meta" "note note";/);
+    const phone = css.slice(css.indexOf('.stash-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id actions" "meta meta";'));
+    assert.match(phone, /grid-template-areas: "id actions" "meta meta";/);
     assert.match(css, /\.group-title \{[^}]*text-transform: uppercase/);
 });
 
@@ -142,8 +148,20 @@ test('the stash your clipboard is saved to wears a clipboard icon, green while t
     const ctx = makeApp({ adminPassword: 'admin-pass-123' });
     const js = await page(ctx, '/account.js');
     assert.match(js, /var CLIPBOARD_ICON = '<svg/);
-    assert.match(js, /make\('span', 'chip clip-chip' \+ \(savingHere\(stash\) \? ' on' : ''\)\)/);
-    assert.match(js, /clip\.innerHTML = CLIPBOARD_ICON;\s*id\.appendChild\(clip\);\s*rowNote = note;/);
+    assert.match(js, /iconChip\('clip-chip' \+ \(savingHere\(stash\) \? ' on' : ''\), CLIPBOARD_ICON, clipText\)/);
     const css = await page(ctx, '/styles.css');
     assert.match(css, /\.chip\.clip-chip\.on \{ background: var\(--success-soft\); color: var\(--success\); \}/);
+});
+
+test('the Expiring soon tile shows the stash that ends next, and its time, when nothing ends within a day', async () => {
+    const ctx = makeApp({ adminPassword: 'admin-pass-123' });
+    const js = await page(ctx, '/account.js');
+    const html = await page(ctx, '/account');
+    assert.ok(html.includes('id="uExpiringLabel"'));
+    assert.match(js, /\$\('uExpiringLabel'\)\.textContent = 'Next to expire';/);
+    assert.match(js, /\$\('uExpiring'\)\.textContent = U\.expiryText\(next\.expiresAt, \{ prefix: '' \}\);/);
+    assert.match(js, /\$\('uExpiringSub'\)\.textContent = next\.label \|\| next\.slug;/);
+    // With stashes ending within a day it is still the count, and the amber glow only then
+    assert.match(js, /\$\('uExpiring'\)\.textContent = soon\.length;/);
+    assert.match(js, /toggle\('lit', soon\.length > 0\)/);
 });

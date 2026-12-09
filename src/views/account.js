@@ -245,7 +245,7 @@
     }
 
     // The four tiles above the lists, worked out from the same list: what you own, what is in the stashes you can open, what
-    // is new since you last looked, and what ends within a day.
+    // is new since you last looked, and what ends within a day (when nothing does, the one that ends next, and when).
     var DAY = 24 * 60 * 60 * 1000;
 
     function renderStats(stashes) {
@@ -254,7 +254,7 @@
         if (!stashes.length) return;
         var open = stashes.filter(function (stash) { return !stash.needsPassword; });
         var owned = stashes.filter(function (stash) { return stash.owned; }).length;
-        var items = 0, files = 0, fresh = 0, freshIn = 0, soon = [];
+        var items = 0, files = 0, fresh = 0, freshIn = 0, soon = [], next = null;
         open.forEach(function (stash) {
             items += stash.items || 0;
             files += stash.files || 0;
@@ -262,6 +262,7 @@
             if (stash.expiresAt) {
                 var left = new Date(stash.expiresAt).getTime() - Date.now();
                 if (left > 0 && left <= DAY) soon.push(stash);
+                if (left > 0 && (!next || new Date(stash.expiresAt) < new Date(next.expiresAt))) next = stash;
             }
         });
         var shared = stashes.length - owned;
@@ -271,12 +272,21 @@
         $('uItemsSub').textContent = files + (files === 1 ? ' file' : ' files') + ' in ' + open.length + (open.length === 1 ? ' stash' : ' stashes');
         $('uNew').textContent = fresh;
         $('uNewSub').textContent = fresh ? 'in ' + freshIn + (freshIn === 1 ? ' stash' : ' stashes') : 'Nothing new';
-        $('uExpiring').textContent = soon.length;
         if (soon.length) {
+            // Something ends within a day: how many, and which is first
             soon.sort(function (a, b) { return new Date(a.expiresAt) - new Date(b.expiresAt); });
+            $('uExpiringLabel').textContent = 'Expiring soon';
+            $('uExpiring').textContent = soon.length;
             $('uExpiringSub').textContent = 'next: ' + (soon[0].label || soon[0].slug) + ', ' + U.expiryText(soon[0].expiresAt, { prefix: 'in ' });
+        } else if (next) {
+            // Nothing today (most of the time): show the one that ends next, and how long it has
+            $('uExpiringLabel').textContent = 'Next to expire';
+            $('uExpiring').textContent = U.expiryText(next.expiresAt, { prefix: '' });
+            $('uExpiringSub').textContent = next.label || next.slug;
         } else {
-            $('uExpiringSub').textContent = 'None in the next day';
+            $('uExpiringLabel').textContent = 'Expiring soon';
+            $('uExpiring').textContent = '0';
+            $('uExpiringSub').textContent = 'Nothing is set to expire';
         }
         panel.querySelector('[data-tone="green"]').classList.toggle('lit', fresh > 0);
         panel.querySelector('[data-tone="amber"]').classList.toggle('lit', soon.length > 0);
@@ -430,7 +440,7 @@
     function fillGroup(name, stashes) {
         var list = $(name + 'List');
         list.textContent = '';
-        stashes.forEach(function (stash) { list.appendChild(buildRow(stash)); });
+        stashes.forEach(function (stash) { list.appendChild(buildRow(stash, name === 'owned')); });
         $(name + 'Group').classList.toggle('hidden', stashes.length === 0);
         $(name + 'Count').textContent = stashes.length ? String(stashes.length) : '';
     }
@@ -438,16 +448,16 @@
     // Constant markup from this file only
     var CLIPBOARD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>';
     var CLIPBOARD_PATHS = ['M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2', 'M9 2h6v4H9z'];
+    var AI_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15v4"/><path d="M17 17h4"/></svg>';
     var PIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l-1 7 4 3v2H6v-2l4-3z"/></svg>';
 
     // One compact row: the name (it opens the stash), its tags, a line of facts, and the "..." menu with everything else
-    function buildRow(stash) {
+    function buildRow(stash, hideOwner) {
         var li = make('li', 'stash-row card' + (stash.needsPassword ? ' stale' : ''));
         li.dataset.slug = stash.slug;
 
         // A stash with a display name is shown by it (its own name stays small beside it)
         var shown = stash.label || stash.slug;
-        var rowNote = null;
         var id = make('div', 'stash-id');
         var nameClass = stash.label ? 'follow-name' : 'mono follow-name';
         if (stash.needsPassword) {
@@ -464,47 +474,33 @@
             open.title = stash.slug;
             id.appendChild(open);
         }
+        // After the name: small icons for what is special about the stash (the words are in their tooltips), so a row stays light
         if (stash.needsPassword) {
             id.appendChild(make('span', 'chip warn', 'Needs the password'));
         } else {
-            if (stash.owned) id.appendChild(make('span', 'chip owner-chip', 'Owner'));
-            if (stash.hasPassword) {
-                var lock = make('span', 'chip lock-chip');
-                lock.title = 'Password protected';
-                lock.setAttribute('role', 'img');
-                lock.setAttribute('aria-label', 'Password protected');
-                lock.innerHTML = LOCK_ICON;
-                id.appendChild(lock);
-            }
+            // The heading already says "Created by You"; the Owner chip is for a group of your own, where the stashes are mixed
+            if (stash.owned && !hideOwner) id.appendChild(make('span', 'chip owner-chip', 'Owner'));
             // The group says what you can do; a stash shared with you by name says so
             if (stash.shared && !stash.owned) id.appendChild(make('span', 'chip', 'Shared with you'));
+            var slot = function (chip) { if (chip) id.appendChild(chip); };
+            var iconChip = function (className, icon, label) {
+                var chip = make('span', 'chip ' + className);
+                // The tooltip shows at once on hover (stash-row in styles.css); the browser's own title one is slow
+                chip.dataset.tip = label;
+                chip.setAttribute('role', 'img');
+                chip.setAttribute('aria-label', label);
+                chip.innerHTML = icon;
+                return chip;
+            };
             // Pinning lives in the "..." menu, so a pinned stash says so here
-            if (stash.pinned) {
-                var pinned = make('span', 'chip pinned-chip');
-                pinned.title = 'Pinned to the sidebar';
-                pinned.innerHTML = PIN_ICON;
-                pinned.appendChild(document.createTextNode('Pinned'));
-                id.appendChild(pinned);
-            }
-            if (stash.newItems > 0) id.appendChild(make('span', 'chip new-chip', stash.newItems + ' new'));
+            slot(stash.pinned ? iconChip('pinned-chip', PIN_ICON, 'Pinned to the sidebar') : null);
+            slot(stash.hasPassword ? iconChip('lock-chip', LOCK_ICON, 'Password protected') : null);
+            // The stash your copied text is saved to wears a clipboard icon (green); its tooltip says whether this browser is saving to it
+            var clipText = clipboardText(stash);
+            slot(clipText ? iconChip('clip-chip' + (savingHere(stash) ? ' on' : ''), CLIPBOARD_ICON, clipText) : null);
             // A stash of yours that AI assistants may use says so
-            if (mcpRunning && stash.owned && stash.mcpAccess) {
-                var ai = make('span', 'chip', 'AI');
-                ai.title = 'AI assistants (MCP) can use this stash';
-                id.appendChild(ai);
-            }
-            // The stash your copied text is saved to wears a clipboard icon (green while this browser is saving to it), and says so on a
-            // line of its own under the name
-            var note = clipboardNote(stash);
-            if (note) {
-                var clip = make('span', 'chip clip-chip' + (savingHere(stash) ? ' on' : ''));
-                clip.title = savingHere(stash) ? 'Your clipboard is being saved to this stash' : 'Your clipboard goes to this stash (off in this browser)';
-                clip.setAttribute('role', 'img');
-                clip.setAttribute('aria-label', clip.title);
-                clip.innerHTML = CLIPBOARD_ICON;
-                id.appendChild(clip);
-                rowNote = note;
-            }
+            slot(mcpRunning && stash.owned && stash.mcpAccess ? iconChip('ai-chip', AI_ICON, 'AI assistants (MCP) can use this stash') : null);
+            slot(stash.newItems > 0 ? make('span', 'chip new-chip', stash.newItems + ' new') : null);
         }
         li.appendChild(id);
 
@@ -516,8 +512,6 @@
                 ' · ' + (stash.latestAt ? 'last ' + relativeTime(stash.latestAt) : 'no activity yet') + ' · ' + expiryText(stash.expiresAt);
         }
         li.appendChild(sub);
-        // The note about copied text sits on the right, between the two lines (stash-row in styles.css)
-        if (rowNote) li.appendChild(rowNote);
 
         var actions = make('div', 'row-actions');
         if (stash.needsPassword) {
@@ -545,18 +539,15 @@
         return Boolean(C && stash.clipboardTarget && C.enabled());
     }
 
-    // The line under the name of the stash your clipboard goes to. It says whether this browser is saving to it, because the
-    // stash is chosen once for the account but each browser turns saving on for itself.
-    function clipboardNote(stash) {
+    // What the clipboard icon of the stash your clipboard goes to says on hover. It says whether this browser is saving to it,
+    // because the stash is chosen once for the account but each browser turns saving on for itself.
+    function clipboardText(stash) {
         var C = window.StashlyClipboard;
         if (!C || !clipboardAllowed || !stash.clipboardTarget || !canTakeClipboard(stash)) return null;
         var text = savingHere(stash) ? 'Saving your copied text here'
             : !C.supported() ? 'Your copied text is saved here · this browser cannot read it'
             : 'Your copied text is saved here · off in this browser';
-        var note = make('span', 'stash-note', text);
-        note.classList.toggle('on', savingHere(stash));
-        note.title = 'Text you copy is saved into this stash when you come back to Stashly. Each browser turns it on or off for itself, from this menu or the stash\'s settings.';
-        return note;
+        return text;
     }
 
     // Everything you can do with a stash besides opening it. Settings is only for a stash you own; Unfollow only for one
