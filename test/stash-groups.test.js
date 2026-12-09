@@ -1,6 +1,8 @@
 // Groups of stashes: a user files stashes in their list under names of their choice; the groups are per person.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
 const request = require('supertest');
 const { makeApp } = require('./helpers/app');
 
@@ -80,4 +82,14 @@ test('sign-in is needed', async () => {
     const { app } = await setup();
     await request(app).put('/api/me/stashes/stash-aaaaaaaa/group').send({ group: 'x' }).expect(401);
     await request(app).put('/api/me/groups').send({ from: 'x' }).expect(401);
+});
+
+test('Move to a Group lists the groups you have to pick from, and a new name makes a new group', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'src/views/account.html'), 'utf8');
+    const js = fs.readFileSync(path.join(__dirname, '..', 'src/views/account.js'), 'utf8');
+    assert.ok(html.includes('id="groupChoices"') && html.includes('id="groupHint"'));
+    assert.ok(!html.includes('<datalist id="groupNames">'), 'the hidden suggestion list is replaced by visible choices');
+    assert.match(js, /choice\.addEventListener\('click', function \(\) \{\s*\$\('groupName'\)\.value = name;/);
+    assert.match(js, /'A new group "' \+ typed \+ '" will be made\.'/);
+    assert.match(js, /'Create and move' : 'Save'/);
 });
