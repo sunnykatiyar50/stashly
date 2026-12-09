@@ -72,7 +72,7 @@ test('"Copy from clipboard to stash" is a menu item on each stash, like the swit
     const html = await page(ctx, '/account');
     assert.doesNotMatch(html, /clipboardCard|clipboardToggle|clipboardStash/);
     const css = await page(ctx, '/styles.css');
-    assert.match(css, /\.stash-note \{ grid-area: note; justify-self: end;/);
+    assert.match(css, /\.stash-note \{ grid-area: note; justify-self: start;/);
     assert.match(css, /\.stash-note\.on \{ color: var\(--success\);/);
 });
 
@@ -98,8 +98,8 @@ test('the rows are one wide compact line, and two lines on a phone', async () =>
     assert.match(css, /#viewAccount > \* \{ width: 100%; max-width: 1100px; margin-inline: auto; \}/);
     // Two lines: the name and chips, then the facts under it; the note about copied text and the buttons on the right
     // The badges (pinned, password, clipboard, AI, new) are a column in fixed slots; the note's room is kept only while a stash has one
-    assert.match(css, /\.stash-row \{ display: grid; grid-template-columns: minmax\(0, 1fr\) 184px auto; grid-template-areas: "id badges actions" "meta badges actions";[^}]*padding: 8px 14px; min-height: 48px; \}/);
-    assert.match(css, /#viewAccount:has\(\.stash-note\) \.stash-row \{ grid-template-columns: minmax\(0, 1fr\) 184px 300px auto; grid-template-areas: "id badges note actions" "meta badges note actions";/);
+    assert.match(css, /\.stash-row \{ display: grid; grid-template-columns: minmax\(180px, 1fr\) 184px auto; grid-template-areas: "id badges actions" "meta badges actions" "note note note";[^}]*padding: 8px 14px; min-height: 48px; \}/);
+    assert.match(css, /@media \(min-width: 1200px\) \{\s*#viewAccount:has\(\.stash-note\) \.stash-row \{ grid-template-columns: minmax\(180px, 1fr\) 184px 300px auto; grid-template-areas: "id badges note actions" "meta badges note actions";/);
     assert.match(css, /\.stash-badges \{ grid-area: badges; display: grid; grid-template-columns: repeat\(4, 24px\) 60px;/);
     assert.match(css, /\.stash-meta \{ grid-area: meta;/);
     // The old roomy cards are gone
