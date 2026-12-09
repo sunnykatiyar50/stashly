@@ -465,8 +465,7 @@
             open.title = stash.slug;
             id.appendChild(open);
         }
-        // The facts that tell stashes apart sit in their own column (stash-badges), in fixed slots, so the same badge is in the same place on every row
-        var badges = null;
+        // After the name: small icons for what is special about the stash (the words are in their tooltips), so a row stays light
         if (stash.needsPassword) {
             id.appendChild(make('span', 'chip warn', 'Needs the password'));
         } else {
@@ -474,12 +473,7 @@
             if (stash.owned && !hideOwner) id.appendChild(make('span', 'chip owner-chip', 'Owner'));
             // The group says what you can do; a stash shared with you by name says so
             if (stash.shared && !stash.owned) id.appendChild(make('span', 'chip', 'Shared with you'));
-            badges = make('div', 'stash-badges');
-            var slot = function (chip) {
-                var cell = make('span', 'badge-slot');
-                if (chip) cell.appendChild(chip);
-                badges.appendChild(cell);
-            };
+            var slot = function (chip) { if (chip) id.appendChild(chip); };
             var iconChip = function (className, icon, label) {
                 var chip = make('span', 'chip ' + className);
                 chip.title = label;
@@ -514,8 +508,7 @@
                 ' · ' + (stash.latestAt ? 'last ' + relativeTime(stash.latestAt) : 'no activity yet') + ' · ' + expiryText(stash.expiresAt);
         }
         li.appendChild(sub);
-        if (badges) li.appendChild(badges);
-        // The note about copied text sits on the right, after the badges (stash-row in styles.css)
+        // The note about copied text sits on the right, or under the facts on a narrower screen (stash-row in styles.css)
         if (rowNote) li.appendChild(rowNote);
 
         var actions = make('div', 'row-actions');
