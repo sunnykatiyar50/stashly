@@ -122,8 +122,12 @@
                 if (!listRetry) listRetry = setTimeout(function () { listRetry = null; loadList(); }, 1000);
                 return null;
             }
-            renderList(res.body.stashes);
-            if (me) saveSnapshot({ kind: 'account', me: me, stashes: res.body.stashes });
+            // The same answer as what is on the page (the common case for the 20-second refresh): leave the rows alone, so the page
+            // does not redraw for nothing. It is redrawn at least once a minute, so "5 min left" and "3 h ago" keep moving.
+            if (listKeyOf(res.body.stashes) !== listKey || Date.now() - listDrawnAt > LIST_REDRAW_MS) {
+                renderList(res.body.stashes);
+                if (me) saveSnapshot({ kind: 'account', me: me, stashes: res.body.stashes });
+            }
             $('refreshInfo').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '. Refreshes by itself while this page is open.';
             return null;
         }).catch(function () { /* the next refresh tries again */ }).then(function () {
@@ -208,8 +212,18 @@
     }
 
     // The stashes you own, then the ones you follow: two lists (each hidden when empty), pinned first in each
+    // What the rows were drawn from: the list, and the settings that change how a row looks
+    var LIST_REDRAW_MS = 60000;
+    var listKey = '';
+    var listDrawnAt = 0;
+    function listKeyOf(stashes) {
+        return JSON.stringify([stashes, clipboardAllowed, mcpRunning, stashSort]);
+    }
+
     function renderList(stashes) {
         lastStashes = stashes;
+        listKey = listKeyOf(stashes);
+        listDrawnAt = Date.now();
         // The rows are built again, so the button that had the keyboard focus gets it back in its new row
         var focused = focusedControl();
         // By what you can do: the ones you own come first, then the ones you can edit, the read-only ones, and last the ones
