@@ -670,13 +670,12 @@ audio.detail-media { max-height: none; }
 .group-title .group-menu ~ .sort-button { margin-left: 0; }
 .group-count { padding: 0 8px; border-radius: 999px; background: var(--surface-alt); border: 1px solid var(--border); font-size: 11.5px; letter-spacing: 0; color: var(--text-soft); }
 #viewAccount .follow-list { max-width: none; gap: 6px; }
-/* Two lines: the name with small icons after it, and under it the facts (items, last activity, expiry). The note about copied
-   text goes under the facts; only on a really wide screen does it get a column of its own before the buttons (and only while some
-   stash has one: the whole page then keeps room for it, so the buttons stay lined up). */
+/* A narrower screen: two lines, the name with small icons after it, and under it the facts (items, last activity, expiry), then the
+   note about copied text (when this is that stash). From 900px up it is one line: the name, the facts in a column of their own
+   (they line up from row to row), and the buttons; the note then gets a thin line under them. */
 .stash-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id actions" "meta actions" "note note"; align-items: center; gap: 2px 18px; padding: 8px 14px; min-height: 48px; }
-@media (min-width: 1200px) {
-    #viewAccount:has(.stash-note) .stash-row { grid-template-columns: minmax(0, 1fr) 300px auto; grid-template-areas: "id note actions" "meta note actions"; }
-    #viewAccount .stash-note { justify-self: end; text-align: right; }
+@media (min-width: 900px) {
+    .stash-row { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; grid-template-areas: "id meta actions" "note note actions"; column-gap: 24px; }
 }
 .chip.pinned-chip, .chip.ai-chip { padding: 2px 6px; }
 .chip.pinned-chip svg, .chip.ai-chip svg { width: 13px; height: 13px; }
@@ -704,7 +703,6 @@ audio.detail-media { max-height: none; }
 @media (max-width: 760px) {
     /* A phone: the name and the buttons on one line, the facts under them, then the note about copied text */
     .stash-row, #viewAccount:has(.stash-note) .stash-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id actions" "meta meta" "note note"; padding: 8px 12px; }
-    #viewAccount .stash-note { justify-self: start; text-align: left; }
 }
 #viewAccount .empty-state { padding: 36px 16px; text-align: center; }
 #viewAccount .refresh-info { text-align: center; }

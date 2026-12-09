@@ -99,7 +99,7 @@ test('the rows are one wide compact line, and two lines on a phone', async () =>
     // Two lines: the name and chips, then the facts under it; the note about copied text and the buttons on the right
     // Small icons after the name; the note about copied text goes under the facts, or in its own column on a very wide screen
     assert.match(css, /\.stash-row \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto; grid-template-areas: "id actions" "meta actions" "note note";[^}]*padding: 8px 14px; min-height: 48px; \}/);
-    assert.match(css, /@media \(min-width: 1200px\) \{\s*#viewAccount:has\(\.stash-note\) \.stash-row \{ grid-template-columns: minmax\(0, 1fr\) 300px auto; grid-template-areas: "id note actions" "meta note actions";/);
+    assert.match(css, /@media \(min-width: 900px\) \{\s*\.stash-row \{ grid-template-columns: minmax\(0, 1\.2fr\) minmax\(0, 1fr\) auto; grid-template-areas: "id meta actions" "note note actions";/);
     assert.match(css, /\.stash-meta \{ grid-area: meta;/);
     // The old roomy cards are gone
     assert.doesNotMatch(css, /#viewAccount \.follow-item \{ padding: 18px 22px/);
