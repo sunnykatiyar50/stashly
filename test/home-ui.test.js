@@ -106,7 +106,7 @@ test('the home page paints from the last visit (this tab only) while the server 
     const js = view('account.js');
     assert.ok(js.includes("var SNAP_KEY = 'sl_home_snapshot';") && js.includes('sessionStorage'));
     // read before the request, replaced by the answer, and signing out leaves a sign-in snapshot (no stash names)
-    assert.ok(js.indexOf('var snap = !justSignedIn && !resetToken ? readSnapshot() : null;') < js.indexOf("api('/api/me').then"));
+    assert.ok(js.indexOf('var snap = !justSignedIn && !resetToken ? readSnapshot() : null;') < js.indexOf("(shared || api('/api/me')).then"));
     assert.ok(js.includes("if (name === 'login' || name === 'disabled') saveSnapshot({ kind: name });"));
     assert.ok(js.includes("saveSnapshot({ kind: 'account', me: me, stashes: res.body.stashes })"));
 });
@@ -117,4 +117,29 @@ test('the 20-second refresh leaves the rows alone when the list has not changed,
     assert.match(js, /var LIST_REDRAW_MS = 60000;/);
     // The key covers what changes how a row looks besides the list itself
     assert.match(js, /JSON\.stringify\(\[stashes, clipboardAllowed, mcpRunning, stashSort\]\)/);
+});
+
+test('Home groups stashes into folding sections and every menu entry on a stash has an icon', () => {
+    const js = view('account.js');
+    const html = view('account.html');
+    assert.match(html, /id="groupSections"/);
+    assert.match(html, /id="groupDialog"/);
+    assert.match(js, /renderGroups\(stashes\.filter/);
+    assert.match(js, /label: stash\.group \? 'Change group' : 'Move to group'/);
+    // Each entry of the stash's "..." menu is drawn with an icon (common.js draws item.icon in front of the label)
+    const menu = js.slice(js.indexOf('function rowMenu(stash)'), js.indexOf('function setStashMcp'));
+    assert.equal((menu.match(/icon:/g) || []).length, 7);
+    assert.match(view('common.js'), /entry\.insertBefore\(entryIcon\(item\), entry\.firstChild\)/);
+});
+
+test('Home does not ask for the same thing twice while it starts', () => {
+    const nav = view('account-nav.js');
+    const home = view('account.js');
+    // The menu starts the stash list (when signed in last time) and the Home list takes that request; the first "who am I" is shared too
+    assert.match(nav, /startStashesRequest\(\)/);
+    assert.match(nav, /stashesOnce: function/);
+    assert.match(home, /nav\.stashesOnce\(\)/);
+    assert.match(home, /nav\.meOnce\(\)/);
+    // The Admin section and account card were already worked out by the menu, so only a sign-in asks it to redo them
+    assert.match(home, /if \(justSignedIn\) refreshAdminNav\(\)/);
 });

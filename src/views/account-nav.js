@@ -253,9 +253,28 @@
         });
     }
 
+    // The stash list asked for while the page starts is shared: the menu (below) and the Home page's list each take it once, so
+    // the server builds it once instead of two or three times. Anything asked for later (after a pin, say) is a new request.
+    var startList = null;
+    var startListTakers = {};
+    function startupStashes(who) {
+        if (!startList || startListTakers[who]) return null;
+        startListTakers[who] = true;
+        return startList;
+    }
+    function startStashesRequest() {
+        if (!startList) {
+            startList = window.StashlyUtil.api('/api/me/stashes');
+            startList.catch(function () { /* each taker handles failure */ });
+            // Forgotten after a few seconds, so a taker that comes late asks again
+            setTimeout(function () { startList = null; }, 4000);
+        }
+        return startList;
+    }
+
     function refreshPins() {
-        return fetch('/api/me/stashes', { credentials: 'same-origin' })
-            .then(function (res) { return res.ok ? res.json() : null; })
+        return (startupStashes('nav') || window.StashlyUtil.api('/api/me/stashes'))
+            .then(function (res) { return res.ok ? res.body : null; })
             .then(function (body) { if (body && body.stashes) drawPins(body.stashes); else drawPins([]); })
             .catch(function () { /* keeps what it shows */ });
     }
@@ -355,9 +374,19 @@
     // Started now, and used by the first refresh() below
     firstMe = getMe();
     var shared = firstMe;
-    window.StashlyAccountNav = { refresh: refresh, refreshPins: refreshPins, firstMe: function () { return shared; } };
+    // Taken once by the Home page's own start, so it does not ask who is signed in a second time
+    var onceMe = shared;
+    window.StashlyAccountNav = {
+        refresh: refresh,
+        refreshPins: refreshPins,
+        firstMe: function () { return shared; },
+        meOnce: function () { var request = onceMe; onceMe = null; return request; },
+        stashesOnce: function () { return startupStashes('page'); },
+    };
     var known = remembered();
     if (known) {
+        // Signed in last time: the stash list is asked for now, alongside the question of who is signed in, instead of after it
+        startStashesRequest();
         paint(known);
         // The pinned stashes seen last time are drawn at once too, so the menu does not grow after the page appears;
         // the server's answer (with the new-item counts) replaces them a moment later

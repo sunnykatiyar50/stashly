@@ -358,6 +358,13 @@ const MIGRATIONS = [
     db => {
         addColumn(db, 'items', 'sealed_tags', 'TEXT');
     },
+
+    // 23: groups of stashes. A user can file the stashes in their list under a name of their choice (Work, Personal...);
+    // Home shows each group as its own section. `group_name` lives on the follow row, so it is per person and goes away with
+    // the follow. A group exists while a stash is in it (null = not in a group).
+    db => {
+        addColumn(db, 'user_stashes', 'group_name', 'TEXT');
+    },
 ];
 
 const SCHEMA_VERSION = MIGRATIONS.length;
