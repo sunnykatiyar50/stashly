@@ -113,7 +113,10 @@
 
     function loadList() {
         var mine = ++listSeq;
-        listRequest = api('/api/me/stashes').then(function (res) {
+        // The first load can take the request the page's start already sent (account-nav.js)
+        var nav = window.StashlyAccountNav;
+        var early = nav && nav.stashesOnce ? nav.stashesOnce() : null;
+        listRequest = (early || api('/api/me/stashes')).then(function (res) {
             if (mine !== listSeq) return null;
             if (res.status === 401) return sessionEnded();
             if (!res.ok) return null;
@@ -813,16 +816,20 @@
         } else if (snap && (snap.kind === 'login' || snap.kind === 'disabled')) {
             show(snap.kind);
         }
-        api('/api/me').then(function (res) {
+        // The menu already asked who is signed in as the page started: reuse that answer for the page's own first start
+        var nav = window.StashlyAccountNav;
+        var shared = !justSignedIn && !resetToken && nav && nav.meOnce ? nav.meOnce() : null;
+        (shared || api('/api/me')).then(function (res) {
             if (!res.ok) return toast('Could not reach the server.', true);
             if (!res.body.enabled) return show('disabled');
             $('forgotLink').classList.toggle('hidden', !res.body.resetByEmail);
             if (resetToken && !res.body.user) { show('reset'); $('resetPassword').focus(); return null; }
-            if (!res.body.user) { me = null; refreshAdminNav(); show('login'); $('loginUsername').focus(); return null; }
+            if (!res.body.user) { me = null; if (justSignedIn) refreshAdminNav(); show('login'); $('loginUsername').focus(); return null; }
             me = res.body.user;
             if (justSignedIn && me.role === 'admin' && nextTarget(location.search)) { location.href = nextTarget(location.search); return null; }
             paintMe(me);
-            refreshAdminNav();
+            // The menu has worked out the Admin section and the account card from the same answer as the page started
+            if (justSignedIn) refreshAdminNav();
             show('account');
             U.showFlash();
             if (window.StashlyHome) window.StashlyHome.refresh();
