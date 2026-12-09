@@ -33,12 +33,14 @@ test('stashes are listed by what you can do; the name opens the stash, and Setti
     // Settings opens the stash on its Options, only for a stash you own
     assert.match(js, /if \(stash\.owned\) \{\s*items\.push\(\{ label: 'Stash Settings', icon: \[[^\]]*\], ariaLabel: 'Stash Settings for ' \+ shown, onClick: function \(\) \{ location\.href = '\/s\/' \+ encodeURIComponent\(stash\.slug\) \+ '#options'; \} \}\);/);
     // The green Owner tag stays; Unfollow (red) only for stashes someone else made, after a divider
-    assert.match(js, /if \(stash\.owned\) id\.appendChild\(make\('span', 'chip owner-chip', 'Owner'\)\)/);
+    // The Owner chip is left out of the "Created by You" group (the heading says it), and kept in a group of your own
+    assert.match(js, /if \(stash\.owned && !hideOwner\) id\.appendChild\(make\('span', 'chip owner-chip', 'Owner'\)\)/);
+    assert.match(js, /buildRow\(stash, name === 'owned'\)/);
     assert.match(js, /if \(!stash\.owned\) \{\s*if \(items\.length\) items\.push\(null\);\s*items\.push\(\{ label: 'Unfollow', icon: \[[^\]]*\], danger: true/);
     // Pinning says which way it will go, and a pinned stash wears a Pinned tag
     assert.match(js, /U\.menuButton\(rowMenu\(stash\), 'More actions for ' \+ shown\)/);
     assert.match(js, /label: stash\.pinned \? 'Unpin from sidebar' : 'Pin to sidebar'/);
-    assert.match(js, /if \(stash\.pinned\) \{\s*var pinned = make\('span', 'chip pinned-chip'\);/);
+    assert.match(js, /slot\(stash\.pinned \? iconChip\('pinned-chip', PIN_ICON, 'Pinned to the sidebar'\) : null\)/);
     assert.doesNotMatch(js, /pin-button|GEAR_ICON/);
     // The name's click area covers the row, with the menu above it
     const css = await page(makeApp(), '/styles.css');
@@ -95,12 +97,16 @@ test('the rows are one wide compact line, and two lines on a phone', async () =>
     const css = await page(makeApp(), '/styles.css');
     assert.match(css, /#viewAccount > \* \{ width: 100%; max-width: 1100px; margin-inline: auto; \}/);
     // Two lines: the name and chips, then the facts under it; the note about copied text and the buttons on the right
-    assert.match(css, /\.stash-row \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto auto; grid-template-areas: "id note actions" "meta note actions";[^}]*padding: 8px 14px; min-height: 48px; \}/);
+    // The badges (pinned, password, clipboard, AI, new) are a column in fixed slots; the note's room is kept only while a stash has one
+    assert.match(css, /\.stash-row \{ display: grid; grid-template-columns: minmax\(0, 1fr\) 184px auto; grid-template-areas: "id badges actions" "meta badges actions";[^}]*padding: 8px 14px; min-height: 48px; \}/);
+    assert.match(css, /#viewAccount:has\(\.stash-note\) \.stash-row \{ grid-template-columns: minmax\(0, 1fr\) 184px 300px auto; grid-template-areas: "id badges note actions" "meta badges note actions";/);
+    assert.match(css, /\.stash-badges \{ grid-area: badges; display: grid; grid-template-columns: repeat\(4, 24px\) 60px;/);
     assert.match(css, /\.stash-meta \{ grid-area: meta;/);
     // The old roomy cards are gone
     assert.doesNotMatch(css, /#viewAccount \.follow-item \{ padding: 18px 22px/);
-    const phone = css.slice(css.indexOf('.stash-row, .stash-row:not(:has(.stash-note)) { grid-template-columns: minmax(0, 1fr) auto;'));
-    assert.match(phone, /grid-template-areas: "id actions" "meta meta" "note note";/);
+    const phone = css.slice(css.indexOf('.stash-row, #viewAccount:has(.stash-note) .stash-row { grid-template-columns: minmax(0, 1fr) auto;'));
+    assert.match(phone, /grid-template-areas: "id actions" "meta meta" "badges badges" "note note";/);
+    assert.match(phone, /\.badge-slot:empty \{ display: none; \}/);
     assert.match(css, /\.group-title \{[^}]*text-transform: uppercase/);
 });
 
@@ -142,8 +148,8 @@ test('the stash your clipboard is saved to wears a clipboard icon, green while t
     const ctx = makeApp({ adminPassword: 'admin-pass-123' });
     const js = await page(ctx, '/account.js');
     assert.match(js, /var CLIPBOARD_ICON = '<svg/);
-    assert.match(js, /make\('span', 'chip clip-chip' \+ \(savingHere\(stash\) \? ' on' : ''\)\)/);
-    assert.match(js, /clip\.innerHTML = CLIPBOARD_ICON;\s*id\.appendChild\(clip\);\s*rowNote = note;/);
+    assert.match(js, /iconChip\('clip-chip' \+ \(saving \? ' on' : ''\), CLIPBOARD_ICON/);
+    assert.match(js, /CLIPBOARD_ICON, saving \? [^\n]*\)\);\s*rowNote = note;/);
     const css = await page(ctx, '/styles.css');
     assert.match(css, /\.chip\.clip-chip\.on \{ background: var\(--success-soft\); color: var\(--success\); \}/);
 });

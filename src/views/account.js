@@ -430,7 +430,7 @@
     function fillGroup(name, stashes) {
         var list = $(name + 'List');
         list.textContent = '';
-        stashes.forEach(function (stash) { list.appendChild(buildRow(stash)); });
+        stashes.forEach(function (stash) { list.appendChild(buildRow(stash, name === 'owned')); });
         $(name + 'Group').classList.toggle('hidden', stashes.length === 0);
         $(name + 'Count').textContent = stashes.length ? String(stashes.length) : '';
     }
@@ -438,10 +438,11 @@
     // Constant markup from this file only
     var CLIPBOARD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>';
     var CLIPBOARD_PATHS = ['M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2', 'M9 2h6v4H9z'];
+    var AI_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15v4"/><path d="M17 17h4"/></svg>';
     var PIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l-1 7 4 3v2H6v-2l4-3z"/></svg>';
 
     // One compact row: the name (it opens the stash), its tags, a line of facts, and the "..." menu with everything else
-    function buildRow(stash) {
+    function buildRow(stash, hideOwner) {
         var li = make('li', 'stash-row card' + (stash.needsPassword ? ' stale' : ''));
         li.dataset.slug = stash.slug;
 
@@ -464,47 +465,44 @@
             open.title = stash.slug;
             id.appendChild(open);
         }
+        // The facts that tell stashes apart sit in their own column (stash-badges), in fixed slots, so the same badge is in the same place on every row
+        var badges = null;
         if (stash.needsPassword) {
             id.appendChild(make('span', 'chip warn', 'Needs the password'));
         } else {
-            if (stash.owned) id.appendChild(make('span', 'chip owner-chip', 'Owner'));
-            if (stash.hasPassword) {
-                var lock = make('span', 'chip lock-chip');
-                lock.title = 'Password protected';
-                lock.setAttribute('role', 'img');
-                lock.setAttribute('aria-label', 'Password protected');
-                lock.innerHTML = LOCK_ICON;
-                id.appendChild(lock);
-            }
+            // The heading already says "Created by You"; the Owner chip is for a group of your own, where the stashes are mixed
+            if (stash.owned && !hideOwner) id.appendChild(make('span', 'chip owner-chip', 'Owner'));
             // The group says what you can do; a stash shared with you by name says so
             if (stash.shared && !stash.owned) id.appendChild(make('span', 'chip', 'Shared with you'));
+            badges = make('div', 'stash-badges');
+            var slot = function (chip) {
+                var cell = make('span', 'badge-slot');
+                if (chip) cell.appendChild(chip);
+                badges.appendChild(cell);
+            };
+            var iconChip = function (className, icon, label) {
+                var chip = make('span', 'chip ' + className);
+                chip.title = label;
+                chip.setAttribute('role', 'img');
+                chip.setAttribute('aria-label', label);
+                chip.innerHTML = icon;
+                return chip;
+            };
             // Pinning lives in the "..." menu, so a pinned stash says so here
-            if (stash.pinned) {
-                var pinned = make('span', 'chip pinned-chip');
-                pinned.title = 'Pinned to the sidebar';
-                pinned.innerHTML = PIN_ICON;
-                pinned.appendChild(document.createTextNode('Pinned'));
-                id.appendChild(pinned);
-            }
-            if (stash.newItems > 0) id.appendChild(make('span', 'chip new-chip', stash.newItems + ' new'));
-            // A stash of yours that AI assistants may use says so
-            if (mcpRunning && stash.owned && stash.mcpAccess) {
-                var ai = make('span', 'chip', 'AI');
-                ai.title = 'AI assistants (MCP) can use this stash';
-                id.appendChild(ai);
-            }
-            // The stash your copied text is saved to wears a clipboard icon (green while this browser is saving to it), and says so on a
-            // line of its own under the name
+            slot(stash.pinned ? iconChip('pinned-chip', PIN_ICON, 'Pinned to the sidebar') : null);
+            slot(stash.hasPassword ? iconChip('lock-chip', LOCK_ICON, 'Password protected') : null);
+            // The stash your copied text is saved to wears a clipboard icon (green while this browser is saving to it)
             var note = clipboardNote(stash);
             if (note) {
-                var clip = make('span', 'chip clip-chip' + (savingHere(stash) ? ' on' : ''));
-                clip.title = savingHere(stash) ? 'Your clipboard is being saved to this stash' : 'Your clipboard goes to this stash (off in this browser)';
-                clip.setAttribute('role', 'img');
-                clip.setAttribute('aria-label', clip.title);
-                clip.innerHTML = CLIPBOARD_ICON;
-                id.appendChild(clip);
+                var saving = savingHere(stash);
+                slot(iconChip('clip-chip' + (saving ? ' on' : ''), CLIPBOARD_ICON, saving ? 'Your clipboard is being saved to this stash' : 'Your clipboard goes to this stash (off in this browser)'));
                 rowNote = note;
+            } else {
+                slot(null);
             }
+            // A stash of yours that AI assistants may use says so
+            slot(mcpRunning && stash.owned && stash.mcpAccess ? iconChip('ai-chip', AI_ICON, 'AI assistants (MCP) can use this stash') : null);
+            slot(stash.newItems > 0 ? make('span', 'chip new-chip', stash.newItems + ' new') : null);
         }
         li.appendChild(id);
 
@@ -516,7 +514,8 @@
                 ' · ' + (stash.latestAt ? 'last ' + relativeTime(stash.latestAt) : 'no activity yet') + ' · ' + expiryText(stash.expiresAt);
         }
         li.appendChild(sub);
-        // The note about copied text sits on the right, between the two lines (stash-row in styles.css)
+        if (badges) li.appendChild(badges);
+        // The note about copied text sits on the right, after the badges (stash-row in styles.css)
         if (rowNote) li.appendChild(rowNote);
 
         var actions = make('div', 'row-actions');
