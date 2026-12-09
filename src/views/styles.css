@@ -197,6 +197,13 @@ body.sidebar-collapsed .sidebar-toggle { margin: 0 auto; padding: 7px; }
 .nav-pins { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
 .nav-pins-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.6; padding: 0 12px 4px; }
 .nav-pin svg { width: 16px; height: 16px; }
+.nav-pin-mark { display: none; }
+body.sidebar-collapsed .nav-pin { justify-content: center; }
+body.sidebar-collapsed .nav-pin svg { display: none; }
+body.sidebar-collapsed .nav-pin-mark { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 24px; border-radius: 6px; background: rgba(255, 255, 255, 0.12); font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
+body.sidebar-collapsed .nav-pin.active .nav-pin-mark { background: rgba(255, 255, 255, 0.25); }
+.nav-tip { position: fixed; z-index: 1000; transform: translateY(-50%); padding: 5px 9px; border-radius: 6px; background: #111827; color: #fff; border: 1px solid rgba(255, 255, 255, 0.15); font-size: 12px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.08s; }
+.nav-tip.show { opacity: 1; }
 .nav-pin .label { font-family: var(--mono, monospace); font-size: 13px; }
 .nav-badge { margin-left: auto; font-size: 11px; background: var(--sidebar-active); color: #fff; border-radius: 999px; padding: 0 7px; }
 /* A labelled group in the left menu (the admin section) */
