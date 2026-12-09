@@ -476,7 +476,8 @@
             var slot = function (chip) { if (chip) id.appendChild(chip); };
             var iconChip = function (className, icon, label) {
                 var chip = make('span', 'chip ' + className);
-                chip.title = label;
+                // The tooltip shows at once on hover (stash-row in styles.css); the browser's own title one is slow
+                chip.dataset.tip = label;
                 chip.setAttribute('role', 'img');
                 chip.setAttribute('aria-label', label);
                 chip.innerHTML = icon;

@@ -678,6 +678,13 @@ audio.detail-media { max-height: none; }
     .stash-row { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; grid-template-areas: "id meta actions" "note note actions"; column-gap: 24px; }
 }
 .chip.pinned-chip, .chip.ai-chip { padding: 2px 6px; }
+/* The icons name themselves at once on hover. They sit above the click area of the row (the name's link covers it all). */
+.stash-row .chip[data-tip] { position: relative; z-index: 1; }
+.stash-row .chip[data-tip]:hover::after {
+    content: attr(data-tip); position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 30; white-space: nowrap;
+    padding: 5px 9px; border-radius: 6px; font-size: 12px; font-weight: 500; pointer-events: none;
+    background: #0f172a; color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3);
+}
 .chip.pinned-chip svg, .chip.ai-chip svg { width: 13px; height: 13px; }
 .stash-row.stale { border-style: dashed; }
 .stash-id { grid-area: id; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
