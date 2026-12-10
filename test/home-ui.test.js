@@ -128,7 +128,7 @@ test('Home groups stashes into folding sections and every menu entry on a stash 
     assert.match(js, /label: stash\.group \? 'Change group' : 'Move to group'/);
     // Each entry of the stash's "..." menu is drawn with an icon (common.js draws item.icon in front of the label)
     const menu = js.slice(js.indexOf('function rowMenu(stash)'), js.indexOf('function setStashMcp'));
-    assert.equal((menu.match(/icon:/g) || []).length, 7);
+    assert.equal((menu.match(/icon:/g) || []).length, 8);
     assert.match(view('common.js'), /entry\.insertBefore\(entryIcon\(item\), entry\.firstChild\)/);
 });
 

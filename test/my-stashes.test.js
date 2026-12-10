@@ -165,3 +165,13 @@ test('the Expiring soon tile shows the stash that ends next, and its time, when 
     assert.match(js, /\$\('uExpiring'\)\.textContent = soon\.length;/);
     assert.match(js, /toggle\('lit', soon\.length > 0\)/);
 });
+
+test('the owner can rename a stash (its display name) from the "..." menu on Home', async () => {
+    const ctx = makeApp({ adminPassword: 'admin-pass-123' });
+    const js = await page(ctx, '/account.js');
+    const html = await page(ctx, '/account');
+    assert.ok(html.includes('id="renameStashDialog"') && html.includes('id="renameStashForm"') && html.includes('id="renameStashName"'));
+    assert.match(js, /if \(stash\.owned && !stash\.needsPassword\) \{\s*items\.push\(\{ label: 'Rename', icon: RENAME_ICON,/);
+    assert.match(js, /\/display-name', \{ method: 'PUT', body: \{ name: \$\('renameStashName'\)\.value \} \}/);
+    assert.match(js, /StashlyAccountNav\.refreshPins\(\);/);
+});
