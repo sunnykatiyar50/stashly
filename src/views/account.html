@@ -313,6 +313,21 @@
         </form>
     </dialog>
 
+    <dialog id="renameStashDialog" class="qr-dialog share-dialog" aria-labelledby="renameStashTitle">
+        <form id="renameStashForm" class="qr-body share-body" novalidate>
+            <h2 id="renameStashTitle">Rename Stash</h2>
+            <p class="muted" id="renameStashIntro"></p>
+            <div class="field">
+                <label for="renameStashName">Name</label>
+                <input type="text" id="renameStashName" autocomplete="off" maxlength="60" />
+                <small class="field-error" id="renameStashError" role="alert"></small>
+            </div>
+            <div class="qr-actions">
+                <button type="button" id="renameStashCancel" class="ghost">Cancel</button>
+                <button type="submit" id="renameStashSave" class="primary">Save</button>
+            </div>
+        </form>
+    </dialog>
     <dialog id="groupDialog" class="qr-dialog share-dialog" aria-labelledby="groupTitle">
         <form id="groupForm" class="qr-body share-body" novalidate>
             <h2 id="groupTitle">Move to a Group</h2>

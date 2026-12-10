@@ -421,6 +421,40 @@
     }
     $('groupName').addEventListener('input', paintGroupChoice);
 
+    // ---- Rename: the display name shown in the lists and the sidebar; the stash's own name (its address) stays ----
+    var renameDialog = $('renameStashDialog');
+    var renameTarget = null;
+    function openRenameDialog(stash) {
+        renameTarget = stash;
+        $('renameStashIntro').textContent = 'The name shown for "' + stash.slug + '" in your lists and the sidebar. Its address and links stay the same. Leave it empty to show the stash name.';
+        $('renameStashName').value = stash.label || '';
+        $('renameStashName').placeholder = stash.slug;
+        $('renameStashError').textContent = '';
+        openDialog(renameDialog);
+        $('renameStashName').focus();
+        $('renameStashName').select();
+    }
+    closeOnBackdrop(renameDialog);
+    $('renameStashCancel').addEventListener('click', function () { renameDialog.close(); });
+    $('renameStashForm').addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (!renameTarget) return;
+        $('renameStashSave').disabled = true;
+        api('/api/stashes/' + encodeURIComponent(renameTarget.slug) + '/display-name', { method: 'PUT', body: { name: $('renameStashName').value } }).then(function (res) {
+            $('renameStashSave').disabled = false;
+            if (res.status === 401) { renameDialog.close(); return sessionEnded(); }
+            if (!res.ok) { $('renameStashError').textContent = (res.body && res.body.error) || 'Could not rename the stash.'; return null; }
+            renameDialog.close();
+            toast(res.body && res.body.label ? 'Renamed to "' + res.body.label + '"' : 'Showing the stash name again');
+            loadList();
+            if (window.StashlyAccountNav) window.StashlyAccountNav.refreshPins();
+            return null;
+        }).catch(function () {
+            $('renameStashSave').disabled = false;
+            $('renameStashError').textContent = 'Could not reach the server.';
+        });
+    });
+
     function sendGroup(path, body, done) {
         $('groupSave').disabled = true;
         $('groupRemove').disabled = true;
@@ -587,6 +621,10 @@
         var items = [];
         if (stash.owned) {
             items.push({ label: 'Stash Settings', icon: ['M4 21v-7', 'M4 10V3', 'M12 21v-9', 'M12 8V3', 'M20 21v-5', 'M20 12V3', 'M1 14h6', 'M9 8h6', 'M17 16h6'], ariaLabel: 'Stash Settings for ' + shown, onClick: function () { location.href = '/s/' + encodeURIComponent(stash.slug) + '#options'; } });
+        }
+        // The name shown in your lists (the owner's); the stash's own name, its address, stays
+        if (stash.owned && !stash.needsPassword) {
+            items.push({ label: 'Rename', icon: RENAME_ICON, ariaLabel: 'Rename ' + shown, onClick: function () { openRenameDialog(stash); } });
         }
         if (!stash.needsPassword) {
             items.push({
