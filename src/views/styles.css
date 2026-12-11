@@ -666,7 +666,10 @@ audio.detail-media { max-height: none; }
 .group-choice:hover { border-color: var(--blue); color: var(--text); }
 .group-choice[aria-pressed="true"] { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); font-weight: 600; }
 .group-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-#groupSections { display: contents; }
+/* A column of its own, so the groups in it get the same width and centring as the other sections of the page (display: contents
+   made them direct children of the page and left them out of that rule). Its gap matches the page's; it takes no room when empty. */
+#groupSections { display: flex; flex-direction: column; gap: 18px; }
+#groupSections:empty { display: none; }
 .group-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 2px 4px; margin-left: -4px; background: none; border: none; border-radius: 6px; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
 .group-toggle:hover, .group-toggle:focus-visible { background: var(--surface-alt); outline: none; }
 .group-toggle::before { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .12s; margin-right: 2px; }
