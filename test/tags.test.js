@@ -22,6 +22,22 @@ test('tags are lowercased, stripped of #, de-duplicated and limited', () => {
     assert.deepEqual(splitSearch('invoice #Work #2024 # #a!'), { text: 'invoice # #a!', tags: ['work', '2024'] });
 });
 
+test('pasting a comma-separated list of tags makes one tag each, and keeps letters like s inside a tag', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 'stash-tags.js'), 'utf8');
+    const match = source.match(/var words = String\(raw\)\.split\((\/.+?\/[a-z]*)\)/);
+    assert.ok(match, 'the paste handler splits the pasted text with a regular expression');
+    const splitPaste = eval(match[1]);
+    const pasted = 'claude, december, claude-opus-5-5, debug, wsl2, hyper-v, networking';
+    assert.deepEqual(
+        String(pasted).split(splitPaste).filter(Boolean),
+        ['claude', 'december', 'claude-opus-5-5', 'debug', 'wsl2', 'hyper-v', 'networking']
+    );
+    assert.deepEqual('a\tb\nc; d'.split(splitPaste).filter(Boolean), ['a', 'b', 'c', 'd']);
+    assert.deepEqual(parseTags(['Hyper-V', 'NET_Working', 'WSL2']).value, ['hyper-v', 'net_working', 'wsl2']);
+});
+
 test('a clip can be tagged and untagged, and the listing says which tags the stash uses', async () => {
     const ctx = makeApp();
     const base = await stash(ctx);
