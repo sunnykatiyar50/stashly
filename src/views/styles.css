@@ -684,6 +684,11 @@ audio.detail-media { max-height: none; }
 .group-title .group-menu:hover, .group-title .group-menu:focus-visible, .group-title .group-menu[aria-expanded="true"] { border-color: var(--border-strong); background: var(--surface-alt); color: var(--text); }
 .group-count { padding: 0 8px; border-radius: 999px; background: var(--surface-alt); border: 1px solid var(--border); font-size: 11.5px; letter-spacing: 0; color: var(--text-soft); }
 #viewAccount .follow-list { max-width: none; gap: 6px; }
+/* Dragging a group by its heading: the one being moved fades, and a line shows where it will land */
+.group-title[draggable="true"] { cursor: grab; }
+.stash-group.dragging { opacity: .45; }
+.stash-group.drop-before { box-shadow: inset 0 3px 0 var(--blue); }
+.stash-group.drop-after { box-shadow: inset 0 -3px 0 var(--blue); }
 /* A narrower screen: two lines, the name with small icons after it, and under it the facts (items, last activity, expiry). From
    900px up it is one line: the name, the facts in a column of their own (they line up from row to row), and the buttons. */
 .stash-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id actions" "meta actions"; align-items: center; gap: 2px 18px; padding: 8px 14px; min-height: 48px; }
