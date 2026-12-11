@@ -112,6 +112,7 @@ test('detection: fences, mixed signals and lists count; prose, code comments and
     assert.equal(looks('Read [the docs](https://example.com/docs) and **do** it'), true);
     assert.equal(looks('| a | b |\n|---|---|\n| 1 | 2 |'), true);
     assert.equal(looks('> a quote\n\n# And a heading'), true);
+    assert.equal(looks('## Deploy notes\nRestart the server after the change.'), true);
 
     for (const plain of [
         'Lunch at 1pm, bring the report.',

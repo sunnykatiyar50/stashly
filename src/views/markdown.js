@@ -387,6 +387,9 @@
         // A table (a row of | cells followed by a |---| line) is unmistakable on its own
         if (lines.some(function (line, i) { return line.indexOf('|') !== -1 && i + 1 < lines.length && TABLE_DELIM.test(lines[i + 1]) && lines[i + 1].indexOf('|') !== -1; })) return true;
         if (kinds >= 2) return true;
+        // A second-level or deeper heading ("## Title") is written for Markdown even with one line under it; a lone "#"
+        // is more often a comment, so it still needs company
+        if (count(/^ {0,3}#{2,6}[ \t]+\S/) >= 1 && lines.length >= 2) return true;
         // A heading with paragraphs under it, or a real list of three or more things
         if (heading && lines.length >= 3 && /\n[ \t]*\n/.test(t)) return true;
         return items >= 3;

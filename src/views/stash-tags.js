@@ -166,7 +166,7 @@
         // "a, b, c" (typed or pasted) becomes one tag each. Good words are kept even when another one is not a valid tag
         // or the clip is full, and the toast says what was left out
         function add(raw) {
-            var words = String(raw).split(/[s,;]+/).filter(Boolean);
+            var words = String(raw).split(/[\s,;]+/).filter(Boolean);
             if (!words.length) return;
             var next = tags.slice();
             var bad = [];
