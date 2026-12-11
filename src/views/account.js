@@ -334,22 +334,112 @@
         return names.sort(function (a, b) { a = a.toLowerCase(); b = b.toLowerCase(); return a < b ? -1 : a > b ? 1 : 0; });
     }
 
+    // The order the groups are dragged into (names, first to last), kept in this browser like the open and closed ones. A group
+    // not in it yet comes after those, A to Z. Renaming a group keeps its place; a group that is gone is simply not shown.
+    var ORDER_KEY = 'stashly.groupOrder';
+    var UP_ICON = ['M12 19V5', 'M6 11l6-6 6 6'];
+    var DOWN_ICON = ['M12 5v14', 'M6 13l6 6 6-6'];
+    var groupOrder = (function () {
+        try {
+            var saved = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]');
+            return Array.isArray(saved) ? saved.filter(function (name) { return typeof name === 'string'; }) : [];
+        } catch (e) { return []; }
+    })();
+    var lastGrouped = [];
+    var draggedGroup = null;
+
+    function rememberOrder() {
+        try { localStorage.setItem(ORDER_KEY, JSON.stringify(groupOrder)); } catch (e) { /* not remembered */ }
+    }
+
+    function orderedGroupNames(grouped) {
+        // Array.sort keeps the A-to-Z order of names that are not in the saved order (both come back as 0)
+        return groupNames(grouped).sort(function (a, b) {
+            var ia = groupOrder.indexOf(a);
+            var ib = groupOrder.indexOf(b);
+            if (ia < 0 && ib < 0) return 0;
+            if (ia < 0) return 1;
+            if (ib < 0) return -1;
+            return ia - ib;
+        });
+    }
+
+    // Puts a group just before or just after another one, saves the order and draws the groups again
+    function placeGroup(name, targetName, after) {
+        var names = orderedGroupNames(lastGrouped).filter(function (other) { return other !== name; });
+        var at = names.indexOf(targetName);
+        if (at < 0 || name === targetName) return;
+        names.splice(at + (after ? 1 : 0), 0, name);
+        groupOrder = names;
+        rememberOrder();
+        renderGroups(lastGrouped);
+    }
+
+    function renameInOrder(from, to) {
+        groupOrder = groupOrder.map(function (name) { return name === from ? to : name; })
+            .filter(function (name, i, all) { return all.indexOf(name) === i; });
+        rememberOrder();
+    }
+
+    function clearDropMarks() {
+        Array.prototype.forEach.call(document.querySelectorAll('.stash-group.dragging, .stash-group.drop-before, .stash-group.drop-after'), function (el) {
+            el.classList.remove('dragging', 'drop-before', 'drop-after');
+        });
+    }
+
     function renderGroups(grouped) {
+        lastGrouped = grouped;
         var box = $('groupSections');
         box.textContent = '';
-        groupNames(grouped).forEach(function (name) {
+        var names = orderedGroupNames(grouped);
+        names.forEach(function (name, index) {
             var members = sortStashes(grouped.filter(function (stash) { return stash.group === name; }));
             var section = make('section', 'stash-group');
             var heading = make('h2', 'group-title');
+            heading.draggable = true;
+            heading.title = 'Drag to move this group, or use its menu';
             var toggle = make('button', 'group-toggle');
             toggle.type = 'button';
             toggle.appendChild(make('span', null, name));
             toggle.appendChild(make('span', 'group-count', String(members.length)));
             heading.appendChild(toggle);
-            heading.appendChild(U.menuButton([
-                { label: 'Rename group', icon: RENAME_ICON, onClick: function () { openGroupDialog({ rename: name }); } },
-                { label: 'Ungroup all', icon: FOLDER_OFF_ICON, ariaLabel: 'Take every stash out of ' + name, onClick: function () { ungroup(name); } },
-            ], 'Options for the group ' + name, { className: 'group-menu' }));
+            // Moving by menu, for keyboard and touch users (dragging needs a mouse)
+            var menu = [];
+            if (index > 0) menu.push({ label: 'Move up', icon: UP_ICON, ariaLabel: 'Move the group ' + name + ' up', onClick: function () { placeGroup(name, names[index - 1], false); } });
+            if (index < names.length - 1) menu.push({ label: 'Move down', icon: DOWN_ICON, ariaLabel: 'Move the group ' + name + ' down', onClick: function () { placeGroup(name, names[index + 1], true); } });
+            menu.push({ label: 'Rename group', icon: RENAME_ICON, onClick: function () { openGroupDialog({ rename: name }); } });
+            menu.push({ label: 'Ungroup all', icon: FOLDER_OFF_ICON, ariaLabel: 'Take every stash out of ' + name, onClick: function () { ungroup(name); } });
+            heading.appendChild(U.menuButton(menu, 'Options for the group ' + name, { className: 'group-menu' }));
+
+            heading.addEventListener('dragstart', function (event) {
+                draggedGroup = name;
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', name);
+                section.classList.add('dragging');
+            });
+            heading.addEventListener('dragend', function () { draggedGroup = null; clearDropMarks(); });
+            section.addEventListener('dragover', function (event) {
+                if (!draggedGroup || draggedGroup === name) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+                var rect = section.getBoundingClientRect();
+                var after = event.clientY > rect.top + rect.height / 2;
+                section.classList.toggle('drop-before', !after);
+                section.classList.toggle('drop-after', after);
+            });
+            section.addEventListener('dragleave', function (event) {
+                if (!section.contains(event.relatedTarget)) section.classList.remove('drop-before', 'drop-after');
+            });
+            section.addEventListener('drop', function (event) {
+                if (!draggedGroup || draggedGroup === name) return;
+                event.preventDefault();
+                var rect = section.getBoundingClientRect();
+                var after = event.clientY > rect.top + rect.height / 2;
+                var dragged = draggedGroup;
+                draggedGroup = null;
+                clearDropMarks();
+                placeGroup(dragged, name, after);
+            });
             var list = make('ul', 'follow-list');
             list.setAttribute('aria-label', name);
             members.forEach(function (stash) { list.appendChild(buildRow(stash)); });
@@ -485,6 +575,7 @@
         var name = $('groupName').value.trim();
         if (groupTarget.rename) {
             if (!name) { $('groupError').textContent = 'Give the group a name.'; return; }
+            renameInOrder(groupTarget.rename, name);
             sendGroup('/api/me/groups', { from: groupTarget.rename, to: name }, 'Group renamed');
         } else {
             sendGroup('/api/me/stashes/' + encodeURIComponent(groupTarget.stash.slug) + '/group', { group: name || null }, name ? 'Moved to "' + name + '"' : 'Taken out of its group');
