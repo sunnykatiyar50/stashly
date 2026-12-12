@@ -18,7 +18,7 @@ A stash an assistant creates is its person's own and is switched on for assistan
 
 1. Sign in as the admin and open **Admin > Server Settings > MCP**. Tick **Enable the MCP server** and **Save changes** (or start the server with `MCP_ENABLED=true`).
 2. **Restart Stashly.** The endpoint only starts with the server. It needs `ADMIN_PASSWORD`, because accounts need the admin area.
-3. Each person who wants to connect an assistant opens **User Settings > MCP**, types a **name** for the token (say *Claude Code on my laptop*, so you know where it is used) and presses **Make a token**. The token is shown once, with ready-made commands for each client. Afterwards the list shows each token's name, its **last four characters** (to match it to the one in a client's settings), when it was made and when it was last used. **Revoke** ends one at once. Up to 10 tokens per person. The admin sees every token under **User Settings > MCP** and can revoke any.
+3. Each person who wants to connect an assistant opens **User Settings > MCP**, types a **name** for the token (say *Claude Code on my laptop*, so you know where it is used) and presses **Make a token**. The token is shown once in its own box with a **Copy token** button, followed by ready-made commands for each client. Below, **Your tokens** lists each token on two lines: its name, whether it was created manually or is a signed-in app (ChatGPT, Claude on the web...), its **last four characters** (to match it to the one in a client's settings), when it was made and when it was last used. **Revoke** ends one at once. Up to 50 tokens per person. The admin sees every token under **User Settings > MCP** and can revoke any.
 
 ## Connect ChatGPT, Claude on the web and other apps that sign in (OAuth)
 

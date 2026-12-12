@@ -22,7 +22,7 @@ const BAD_LINK = 'This link is not valid or has expired. Ask for a new one.';
 const GENERIC_LOGIN_ERROR = 'That username or password is not right.';
 const NOT_ENABLED = 'Accounts are not enabled on this server.';
 const MAX_DISPLAY_NAME = 60;
-const MAX_MCP_TOKENS = 10;
+const MAX_MCP_TOKENS = 50;
 const MAX_TOKEN_NAME = 40;
 const MANAGED_MESSAGE = 'This account is set by ADMIN_USERNAME and ADMIN_PASSWORD in the server environment.';
 

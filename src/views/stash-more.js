@@ -58,12 +58,36 @@
 
     // The two clipboard switches, at the end of the menu: { label, on, run }. "Copy from clipboard to stash" is only for someone
     // signed in who can add to the stash, when the admin allows it and this browser can read the clipboard.
+    // Icons for the two: the same clipboard, with the arrow going in (stash to clipboard) or out (clipboard to stash)
+    var CLIP_COMMON = ['M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h2', 'M16 4h2a2 2 0 0 1 2 2v2'];
+    var CLIP_TOP = 'M15 2H9a1 1 0 0 0-1 1v2c0 .6.4 1 1 1h6c.6 0 1-.4 1-1V3c0-.6-.4-1-1-1Z';
+    var CLIP_IN = [CLIP_TOP].concat(CLIP_COMMON, ['M21 14H11', 'm15 10-4 4 4 4']);
+    var CLIP_OUT = [CLIP_TOP].concat(CLIP_COMMON, ['M11 14h10', 'm17 10 4 4-4 4']);
+
+    function iconOf(paths) {
+        var ns = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        paths.forEach(function (d) {
+            var path = document.createElementNS(ns, 'path');
+            path.setAttribute('d', d);
+            svg.appendChild(path);
+        });
+        return svg;
+    }
+
     function clipboardEntries(now) {
         var C = window.StashlyClipboard;
-        var list = [{ label: 'Copy from stash to clipboard', on: Boolean(P.state.autoCopy), run: function () { P.setAutoCopy(!P.state.autoCopy); } }];
+        var list = [{ label: 'Copy from stash to clipboard', icon: CLIP_IN, on: Boolean(P.state.autoCopy), run: function () { P.setAutoCopy(!P.state.autoCopy); } }];
         if (C && now && now.signedIn && now.allowed && C.supported() && P.role() === 'full') {
             var on = C.enabled() && now.slug === P.slug;
-            list.push({ label: 'Copy from clipboard to stash', on: on, run: function () { P.setClipToStash(!on); } });
+            list.push({ label: 'Copy from clipboard to stash', icon: CLIP_OUT, on: on, run: function () { P.setClipToStash(!on); } });
         }
         return list;
     }
@@ -106,7 +130,8 @@
             entry.type = 'button';
             entry.setAttribute('role', 'menuitemcheckbox');
             entry.setAttribute('aria-checked', extra.on ? 'true' : 'false');
-            entry.className = 'row-menu-item' + (extra.on ? ' on' : '') + (at === 0 && buttons.length ? ' menu-divider' : '');
+            entry.className = 'row-menu-item switch' + (extra.on ? ' on' : '') + (at === 0 && buttons.length ? ' menu-divider' : '');
+            if (extra.icon) entry.appendChild(iconOf(extra.icon));
             var text = document.createElement('span');
             text.textContent = extra.label;
             entry.appendChild(text);
