@@ -437,8 +437,14 @@
                 <h3 id="optHead-device" class="offscreen">This Device</h3>
             <div class="share-row" data-option="list">
                 <strong>The list</strong>
-                <label class="opt"><input type="checkbox" id="contentLinesInput" /> Show note lines under each title</label>
-                <span class="muted" data-more="Two lines of each note under its title. Turn it off for a shorter list, or on a screen others can see.">Remembered on this device only.</span>
+                <label class="opt">Note lines under each title
+                    <select id="contentLinesSelect">
+                        <option value="2">2 lines</option>
+                        <option value="1">1 line</option>
+                        <option value="0">None</option>
+                    </select>
+                </label>
+                <span class="muted" data-more="How much of each note shows under its title. Fewer lines make a shorter list; None is for a screen others can see.">Remembered on this device only.</span>
             </div>
             <div class="share-row" data-option="clip-tags">
                 <strong>Tags</strong>

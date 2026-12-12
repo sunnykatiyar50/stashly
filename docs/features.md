@@ -42,7 +42,7 @@ _What goes in a stash and how it looks._
 
 - A note can have an optional title (up to 150 characters).
 - Without one, the first 40 characters of the note are used.
-- The list shows the title and two lines of the note (**Stash Settings > This device > Show note lines under each title** hides the note lines; the choice is kept per device); search matches titles too.
+- The list shows the title and two lines of the note (**Stash Settings > Device > Note lines under each title** shows two lines, one line or none; the choice is kept per device); search matches titles too.
 
 ### 🔥 Note options
 

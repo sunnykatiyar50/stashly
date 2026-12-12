@@ -121,6 +121,8 @@ input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: var
 .opt { display: flex; align-items: center; gap: 12px; line-height: 1.4; cursor: pointer; }
 .opt input[type="checkbox"], .opt input[type="radio"] { flex: none; width: 15px; height: 15px; margin: 0; }
 .opt + .muted, .opt + .field-hint, .opt + .opt-hintline { margin: -6px 0 0 28px; font-size: 12px; }
+/* An option with no checkbox or radio (a label and a select) has no box to line up with, so its hint starts at the left edge */
+.opt:not(:has(input[type="checkbox"], input[type="radio"])) + .muted, .opt:not(:has(input[type="checkbox"], input[type="radio"])) + .field-hint, .opt:not(:has(input[type="checkbox"], input[type="radio"])) + .opt-hintline { margin-left: 0; }
 .opt + .opt-hintline .muted, .opt + .opt-hintline .field-hint { font-size: 12px; }
 .muted + .opt, .field-hint + .opt, .opt-hintline + .opt { margin-top: 10px; }
 
@@ -405,6 +407,7 @@ body.sidebar-collapsed .theme-switch .label { display: none; }
 .clip-sub, .clip-time { color: var(--muted); font-size: 12px; }
 /* Two lines of the note under its title; the rest is cut off. Options > This device can hide them. */
 .clip-list.hide-content .clip-preview { display: none; }
+.clip-list.one-line .clip-preview { -webkit-line-clamp: 1; line-clamp: 1; }
 /* The drag handle: a narrow column on the left, faint until the row is hovered (always shown on touch screens) */
 .clip.has-grip { grid-template-columns: 14px 34px minmax(0, 1fr) auto; padding-left: 2px; }
 .clip-grip { align-self: center; display: inline-flex; justify-content: center; color: var(--muted); cursor: grab; touch-action: none; opacity: .35; }

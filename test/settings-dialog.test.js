@@ -37,7 +37,7 @@ test('Options has six groups as a side list of tabs, one panel each, and the row
     assert.deepEqual(rowsIn(sectionOf(dialog, 'access')), ['access', 'people', 'mcp', 'session']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'device')), ['list', 'startpage', 'tab', 'notify']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'danger')), ['danger']);
-    for (const id of ['renameInput', 'renameSave', 'optExtendButton', 'ownerToggle', 'tagManager', 'keepSelect', 'changePasswordToggle', 'signOutOthers', 'logoutNow', 'contentLinesInput', 'defaultStashInput', 'autoCopyInput', 'notifyInput', 'deleteStashButton', 'optionsClose']) {
+    for (const id of ['renameInput', 'renameSave', 'optExtendButton', 'ownerToggle', 'tagManager', 'keepSelect', 'changePasswordToggle', 'signOutOthers', 'logoutNow', 'contentLinesSelect', 'defaultStashInput', 'autoCopyInput', 'notifyInput', 'deleteStashButton', 'optionsClose']) {
         assert.match(dialog, new RegExp(`id="${id}"`), id);
     }
     // The name is a field that is always there, with its button waiting for a change

@@ -541,21 +541,27 @@
         if (phone.addEventListener) phone.addEventListener('change', place); else phone.addListener(place);
     })();
 
-    // A checkbox in Options (This device) shows or hides the note lines under each title, for a shorter list or a
+    // A choice in Options (This device): two lines, one line or none of each note under its title, for a shorter list or a
     // screen others can see. The choice is kept on this device only.
-    var CONTENT_KEY = 'stashly.hideContent';
+    var LINES_KEY = 'stashly.contentLines';
+    var OLD_HIDE_KEY = 'stashly.hideContent'; // before the choice of lines: '1' meant none
 
-    function setContentHidden(hidden, save) {
-        $('items').classList.toggle('hide-content', hidden);
-        $('contentLinesInput').checked = !hidden;
-        if (save) { try { localStorage.setItem(CONTENT_KEY, hidden ? '1' : '0'); } catch (e) { /* storage may be blocked */ } }
+    function setContentLines(lines, save) {
+        $('items').classList.toggle('hide-content', lines === 0);
+        $('items').classList.toggle('one-line', lines === 1);
+        $('contentLinesSelect').value = String(lines);
+        if (save) { try { localStorage.setItem(LINES_KEY, String(lines)); } catch (e) { /* storage may be blocked */ } }
     }
 
-    $('contentLinesInput').addEventListener('change', function (event) {
-        setContentHidden(!event.target.checked, true);
+    $('contentLinesSelect').addEventListener('change', function (event) {
+        setContentLines(Number(event.target.value), true);
     });
 
-    try { setContentHidden(localStorage.getItem(CONTENT_KEY) === '1', false); } catch (e) { setContentHidden(false, false); }
+    try {
+        var savedLines = localStorage.getItem(LINES_KEY);
+        if (savedLines === null) savedLines = localStorage.getItem(OLD_HIDE_KEY) === '1' ? '0' : '2';
+        setContentLines(savedLines === '0' ? 0 : savedLines === '1' ? 1 : 2, false);
+    } catch (e) { setContentLines(2, false); }
 
     var LIST_MIN = 200;
 
@@ -648,7 +654,7 @@
     P.addPage = addPage;
     P.updateMore = updateMore;
     P.sortItems = sortItems;
-    P.setContentHidden = setContentHidden;
+    P.setContentLines = setContentLines;
     P.listLimits = listLimits;
     P.setListWidth = setListWidth;
     P.resetListWidth = resetListWidth;
