@@ -12,7 +12,7 @@
     if (!button) return;
 
     // In the order they appear in the menu: the ones used most first
-    var BUTTONS = ['copyLatestButton', 'copyLinkButton', 'qrButton', 'shareButton', 'extendButton', 'followStashButton', 'pinStashButton'];
+    var BUTTONS = ['copyLatestButton', 'copyLinkButton', 'qrButton', 'extendButton', 'followStashButton', 'pinStashButton', 'shareButton'];
     var open = null; // { menu }
 
     function available() {
