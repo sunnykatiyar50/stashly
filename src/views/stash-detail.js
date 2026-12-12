@@ -214,14 +214,14 @@
     }
 
     // What a note looks like: a code or data language, 'markdown', 'slack' for a note pasted from a chat app, or null
-    // for plain text. A note with a fenced code block is Markdown whatever is inside the fences; otherwise code is
+    // for plain text. A note with a fenced code block, or with several clear Markdown signs, is Markdown whatever words are inside; otherwise code is
     // checked before Markdown, because a shell comment starts with the same # as a Markdown heading. Chat formatting is
     // checked first: one asterisk for bold, • bullets and :emoji: names do not appear in code or in ordinary prose.
     function detectFormat(text) {
         var markdown = window.StashlyMarkdown;
         var highlight = window.StashlyHighlight;
         if (markdown && markdown.looksSlack(text)) return 'slack';
-        if (markdown && markdown.hasFence(text)) return 'markdown';
+        if (markdown && (markdown.hasFence(text) || markdown.looksStrong(text))) return 'markdown';
         var code = highlight ? highlight.detect(text) : null;
         if (code) return code;
         return markdown && markdown.looks(text) ? 'markdown' : null;

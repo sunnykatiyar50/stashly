@@ -70,7 +70,7 @@
             var hl = window.StashlyHighlight;
             var text = clip.text || '';
             // Rendered like the stash page does: Markdown and chat text as blocks, code coloured, links clickable
-            var language = md && md.looksSlack(text) ? 'slack' : md && md.hasFence(text) ? 'markdown' : hl ? hl.detect(text) : null;
+            var language = md && md.looksSlack(text) ? 'slack' : md && (md.hasFence(text) || md.looksStrong(text)) ? 'markdown' : hl ? hl.detect(text) : null;
             if (!language && md && md.looks(text)) language = 'markdown';
             if ((language === 'markdown' || language === 'slack') && md) {
                 pre.classList.add('md');
