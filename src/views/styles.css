@@ -434,6 +434,7 @@ body.sidebar-collapsed .theme-switch .label { display: none; }
 .tag-chip.static { cursor: default; padding-right: 3px; }
 .tag-chip.static:hover { border-color: var(--border); color: var(--text-soft); }
 .tag-chip.static:not(:has(.tag-remove)) { padding-right: 7px; }
+.clip-list.hide-tags .clip-tags { display: none; }
 .clip-tags { display: flex; align-items: center; gap: 4px; margin-top: 2px; overflow: hidden; }
 .clip-tags .tag-chip { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tag-more { color: var(--muted); font-size: 11.5px; cursor: help; }
