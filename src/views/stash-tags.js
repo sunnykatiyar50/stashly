@@ -68,6 +68,26 @@
         return line;
     }
 
+    // ---- showing or hiding the tags ----
+
+    // "Show tags under each clip" (Stash Settings > Device, this device only). Off: the chips leave the rows, and a Tags button
+    // next to the search box opens the strip of tags to filter by.
+    var TAGS_KEY = 'stashly.hideClipTags';
+    var tagsHidden = false;
+    var tagsOpen = false;
+
+    function setTagsHidden(hidden, save) {
+        tagsHidden = hidden;
+        tagsOpen = false;
+        $('items').classList.toggle('hide-tags', hidden);
+        $('clipTagsInput').checked = !hidden;
+        if (save) { try { localStorage.setItem(TAGS_KEY, hidden ? '1' : '0'); } catch (e) { /* storage may be blocked */ } }
+        renderTagBar();
+    }
+
+    $('clipTagsInput').addEventListener('change', function (event) { setTagsHidden(!event.target.checked, true); });
+    $('tagsToggle').addEventListener('click', function () { tagsOpen = !tagsOpen; renderTagBar(); });
+
     // ---- the filter strip above the list ----
 
     function activeTags() { return state.filters.tags || []; }
@@ -89,7 +109,14 @@
         var names = list.map(function (entry) { return entry.name; });
         active.forEach(function (tag) { if (names.indexOf(tag) === -1) list = list.concat({ name: tag, count: 0 }); });
         bar.textContent = '';
-        bar.classList.toggle('hidden', !list.length);
+        // With the tags hidden on the clips the strip is behind the Tags button (and stays while a tag is being filtered by, so it can be cleared)
+        var open = !tagsHidden || tagsOpen || active.length > 0;
+        bar.classList.toggle('hidden', !list.length || !open);
+        var toggle = $('tagsToggle');
+        toggle.classList.toggle('hidden', !tagsHidden || !list.length);
+        toggle.classList.toggle('active', active.length > 0);
+        toggle.setAttribute('aria-expanded', String(open && list.length > 0));
+        toggle.title = active.length ? 'Tags (' + active.length + ' filtered)' : 'Tags';
         list.forEach(function (entry) {
             var on = active.indexOf(entry.name) !== -1;
             var chip = make('button', 'tag-chip' + (on ? ' on' : ''));
@@ -261,6 +288,8 @@
             return null;
         });
     }
+
+    try { setTagsHidden(localStorage.getItem(TAGS_KEY) === '1', false); } catch (e) { setTagsHidden(false, false); }
 
     P.cleanTag = cleanTag;
     P.splitSearch = splitSearch;
