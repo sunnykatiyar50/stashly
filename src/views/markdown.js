@@ -395,6 +395,25 @@
         return items >= 3;
     }
 
+    // Clearly Markdown, not just possibly: three or more different Markdown signs (a heading of level 2 or deeper, **bold**,
+    // a list of two or more, a [link](https://...), a quote, a table). Code that mentions SELECT ... FROM or "by" and "table" in
+    // its words can be mistaken for SQL or another language by the code colouring, so this is asked before that is. A shell
+    // or YAML file with "# comment" lines has at most one or two of these, so it stays code.
+    function looksStrong(text) {
+        var t = String(text || '');
+        if (!looks(t)) return false;
+        var lines = t.split('\n');
+        var count = function (re) { return lines.filter(function (line) { return re.test(line); }).length; };
+        if (lines.some(function (line, i) { return line.indexOf('|') !== -1 && i + 1 < lines.length && TABLE_DELIM.test(lines[i + 1]) && lines[i + 1].indexOf('|') !== -1; })) return true;
+        var signs = 0;
+        if (count(/^ {0,3}#{2,6}[ \t]+\S/) >= 1) signs++;
+        if (/(^|[^*\w])\*\*[^*\s][^*\n]*[^*\s]\*\*(?!\*)|(^|[^_\w])__[^_\s][^_\n]*[^_\s]__(?!_)/.test(t)) signs++;
+        if (count(/^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\S/) >= 2) signs++;
+        if (/\[[^\]\n]+\]\(https?:\/\/[^)\s]+\)/.test(t)) signs++;
+        if (count(/^ {0,3}>[ \t]?\S/) >= 1) signs++;
+        return signs >= 3;
+    }
+
     // ---- does a note look like it was pasted from a chat app (Slack, Teams, Discord)? ----
     // Those write bold with one asterisk (*text*, italic in Markdown), bullets with a dot (•) and emoji as names
     // (:rocket:). Two or more bullets, two or more bold lines, or one known emoji name are enough; a lone bullet or a
@@ -529,7 +548,7 @@
         return fragment;
     }
 
-    var api = { parse: parse, parseInline: parseInline, looks: looks, looksSlack: looksSlack, hasFence: hasFence, render: render, shortcodes: shortcodes, EMOJI: EMOJI };
+    var api = { parse: parse, parseInline: parseInline, looks: looks, looksStrong: looksStrong, looksSlack: looksSlack, hasFence: hasFence, render: render, shortcodes: shortcodes, EMOJI: EMOJI };
     if (typeof window !== 'undefined') window.StashlyMarkdown = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

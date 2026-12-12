@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 // The browser script also works as a CommonJS module, so the parser and detector can be tested here
-const { parse, parseInline, looks, looksSlack, hasFence, shortcodes, EMOJI } = require('../src/views/markdown.js');
+const { parse, parseInline, looks, looksStrong, looksSlack, hasFence, shortcodes, EMOJI } = require('../src/views/markdown.js');
 
 const text = nodes => nodes.map(n => (n.t === 'text' ? n.v : n.children ? text(n.children) : n.v || '')).join('');
 const kinds = blocks => blocks.map(b => b.t);
@@ -298,4 +298,33 @@ test('chat style parses hostile notes fast too', () => {
         assert.doesNotThrow(() => shortcodes(nasty));
     }
     assert.ok(Date.now() - started < 5000, 'took ' + (Date.now() - started) + ' ms');
+});
+
+test('a note with several clear Markdown signs is Markdown even when its words look like SQL (looksStrong)', () => {
+    const note = [
+        '## Grist widget: code lives in the doc',
+        '',
+        '**Session:** 2026-12-12 · self-hosted Grist',
+        '',
+        '- Save with **Ctrl+S**; others see changes only after saving.',
+        '- Find a widget: `SELECT id,title FROM _grist_Views_section WHERE title LIKE \'%widget%\'`',
+        '- Change the table via Data tab, then Group by Quarter + Subteam.'
+    ].join('\n');
+    assert.equal(looksStrong(note), true);
+    // Code and config with # comments or ** in it stay code: too few Markdown signs
+    assert.equal(looksStrong('# install\nnpm install\n\n# run\nnpm start\n'), false);
+    assert.equal(looksStrong('# config\nitems:\n  - a\n  - b\n## section\nname: x\n'), false);
+    assert.equal(looksStrong('## helpers\ndef f(**kw):\n    return g(**kw, **other)\n'), false);
+    assert.equal(looksStrong('plain words with nothing special'), false);
+    // A table is enough on its own
+    assert.equal(looksStrong('| a | b |\n|---|---|\n| 1 | 2 |'), true);
+});
+
+test('the stash page and the clip page ask for clearly Markdown before the code colouring', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const detail = fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 'stash-detail.js'), 'utf8');
+    const clip = fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 'clip.js'), 'utf8');
+    assert.match(detail, /\(markdown\.hasFence\(text\) \|\| markdown\.looksStrong\(text\)\)\) return 'markdown';\s*\r?\n\s*var code = highlight/);
+    assert.match(clip, /\(md\.hasFence\(text\) \|\| md\.looksStrong\(text\)\) \? 'markdown'/);
 });
