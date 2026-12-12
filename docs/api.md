@@ -65,7 +65,7 @@ Everything the web page does goes through this API, so scripts can do it too. Se
 | GET | `/api/me/mcp-default` | signed in: `{running, enabled}`: whether this server runs MCP, and whether the stashes you make from now on start switched on for AI assistants (with secret and burn notes kept from them) |
 | PUT | `/api/me/mcp-default` | signed in: `{enabled: true | false}` turns that on or off. Only stashes made afterwards are affected. Answers like GET |
 | GET | `/api/me/mcp-tokens` | signed in: `{running, path, max, tokens: [{id, name, last4, createdAt, lastUsedAt}]}`, your AI assistant (MCP) tokens (never the token itself) |
-| POST | `/api/me/mcp-tokens` | signed in: `{name}` (required, up to 40 characters, say where it is used) makes a token. `201 {id, name, last4, createdAt, lastUsedAt, token}`: the token is shown only now. `409` when the MCP server is not running or you have 10 tokens |
+| POST | `/api/me/mcp-tokens` | signed in: `{name}` (required, up to 40 characters, say where it is used) makes a token. `201 {id, name, last4, createdAt, lastUsedAt, token}`: the token is shown only now. `409` when the MCP server is not running or you have 50 tokens |
 | DELETE | `/api/me/mcp-tokens/:id` | signed in: revokes one of your tokens at once (`404` for anyone else's) |
 | POST | `/api/me/password` | `{currentPassword, newPassword}`: changes your own password, signs out your other sessions |
 | GET | `/api/me/stashes` | the stashes you follow with counts and `newItems` (for a stash you own, `mcpAccess` says whether AI assistants may use it); a stash whose grant ended shows only `slug`, `role: null`, `needsPassword: true`, `addedAt` |

@@ -559,13 +559,13 @@
             control.appendChild(note);
             if (field.isSet) {
                 var clear = document.createElement('label');
-                clear.className = 'inline-check';
+                clear.className = 'opt inline-check';
                 var box = document.createElement('input');
                 box.type = 'checkbox';
                 box.id = 'clear-' + field.key;
                 box.setAttribute('form', 'settingsForm');
                 clear.appendChild(box);
-                clear.appendChild(document.createTextNode(' Remove the saved password when I save'));
+                clear.appendChild(document.createTextNode('Remove the saved password when I save'));
                 control.appendChild(clear);
             }
         } else {
@@ -736,7 +736,7 @@
 
     function paintSnippet() {
         var picked = clientSnippet($('mcpClient').value, mcpFresh);
-        $('mcpClientNote').textContent = picked.note;
+        $('mcpClientNote').setAttribute('data-tip', picked.note);
         $('mcpSnippet').textContent = picked.text;
     }
 
@@ -747,17 +747,27 @@
         if (!SERVER_PAGE && Boolean(state.running) !== mcpRunning) { mcpRunning = Boolean(state.running); renderSettings(); }
         var list = $('mcpTokenList');
         list.textContent = '';
+        $('mcpTokenCount').textContent = state.tokens.length ? state.tokens.length + (state.max ? ' of ' + state.max : '') + ' in use' : 'You have no tokens yet.';
         state.tokens.forEach(function (token) {
             var li = document.createElement('li');
+            var head = document.createElement('div');
+            head.className = 'mcp-token-head';
             var name = document.createElement('strong');
             name.textContent = token.name;
-            var tail = document.createElement('code');
-            tail.textContent = token.last4 ? '…' + token.last4 : '…';
-            tail.title = 'The last characters of this token';
-            var meta = document.createElement('span');
-            meta.className = 'muted';
             // An app you approved on the sign-in page (ChatGPT, Claude on the web...), not a token you made by hand
-            meta.textContent = (token.app ? 'signed in app, ' : '') + 'made ' + new Date(token.createdAt).toLocaleDateString() + ', ' + (token.lastUsedAt ? 'last used ' + new Date(token.lastUsedAt).toLocaleString() : 'not used yet');
+            var kind = document.createElement('span');
+            kind.className = 'mcp-kind' + (token.app ? ' app' : '');
+            kind.textContent = token.app ? 'Signed-in app' : 'Created manually';
+            var tail = document.createElement('code');
+            tail.textContent = '***' + (token.last4 || '');
+            tail.title = 'The last characters of this token';
+            head.appendChild(name);
+            head.appendChild(kind);
+            head.appendChild(tail);
+            var meta = document.createElement('div');
+            meta.className = 'muted mcp-token-meta';
+            var when = function (iso) { return new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); };
+            meta.textContent = 'Created ' + when(token.createdAt) + '  ·  Last used ' + (token.lastUsedAt ? when(token.lastUsedAt) : 'never');
             var revoke = document.createElement('button');
             revoke.type = 'button';
             revoke.className = 'danger-ghost small';
@@ -773,15 +783,17 @@
                     return null;
                 }).catch(function () { revoke.disabled = false; toast('Could not reach the server.', true); });
             });
-            li.appendChild(name);
-            li.appendChild(tail);
+            li.appendChild(head);
             li.appendChild(meta);
             li.appendChild(revoke);
             list.appendChild(li);
         });
         // The connect box shows once there is a token to connect with; right after one is made it carries the token itself
         $('mcpConnect').classList.toggle('hidden', !state.tokens.length && !mcpFresh);
-        $('mcpFreshNote').textContent = mcpFresh ? 'Your new token is in the text below. Copy it now: it is not shown again.' : 'Replace <your token> with a token you made (it is only shown when made).';
+        if (mcpFresh) $('mcpConnect').open = true;
+        $('mcpFresh').classList.toggle('hidden', !mcpFresh);
+        if (mcpFresh) $('mcpFreshToken').value = mcpFresh;
+        $('mcpFreshNote').textContent = mcpFresh ? 'These include your new token.' : 'Replace <your token> with one you made.';
         paintSnippet();
     }
 
@@ -809,10 +821,18 @@
     });
 
     $('mcpClient').addEventListener('change', paintSnippet);
+    $('mcpFreshCopy').addEventListener('click', function () {
+        var button = $('mcpFreshCopy');
+        var input = $('mcpFreshToken');
+        var done = function (ok) { button.textContent = ok ? 'Copied' : 'Press Ctrl+C'; setTimeout(function () { button.textContent = 'Copy token'; }, 1500); };
+        input.focus(); input.select();
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(input.value).then(function () { done(true); }, function () { done(false); });
+        else done(false);
+    });
     $('mcpCopy').addEventListener('click', function () {
         var button = $('mcpCopy');
         var text = $('mcpSnippet').textContent;
-        var done = function (ok) { button.textContent = ok ? 'Copied' : 'Select and copy by hand'; setTimeout(function () { button.textContent = 'Copy'; }, 1500); };
+        var done = function (ok) { button.textContent = ok ? 'Copied' : 'Select and copy by hand'; setTimeout(function () { button.textContent = 'Copy command'; }, 1500); };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
         else done(false);
     });

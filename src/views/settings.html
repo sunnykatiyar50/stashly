@@ -165,12 +165,10 @@
 
                     <section class="card settings-section hidden" id="mcpSection" aria-labelledby="mcpTitle">
                         <h2 id="mcpTitle">AI Assistants</h2>
-                        <p class="muted">A token lets an AI assistant (Claude Code, Codex, opencode, VS Code, Cursor, Gemini CLI, Antigravity and others) act as you. It only reaches stashes whose Stash Settings have &ldquo;Let AI assistants use this stash&rdquo; switched on. Name each token after where it is used; the last four characters help you match it to the one in a client.</p>
+                        <p class="muted">A token lets an AI assistant act as you, on the stashes you switch on for it. <span class="tip" tabindex="0" role="note" aria-label="More about tokens" data-tip="Works with Claude Code, Codex, opencode, VS Code, Cursor, Gemini CLI, Antigravity and others. A token only reaches stashes whose Stash Settings have &ldquo;Let AI assistants use this stash&rdquo; switched on. Name each token after where it is used; the last four characters help you match it to the one in a client.">i</span></p>
                         <div class="mcp-default">
-                            <label class="opt"><input type="checkbox" id="mcpDefaultToggle" /> Let AI assistants use the stashes I make from now on</label>
-                            <span class="muted">Secret and burn-after-reading notes stay hidden from them. Each stash has its own switch in its Stash Settings, and in the menu on My stashes.</span>
+                            <label class="opt"><input type="checkbox" id="mcpDefaultToggle" /> Let AI assistants use the stashes I make from now on <span class="tip" tabindex="0" role="note" aria-label="More about this setting" data-tip="Secret and burn-after-reading notes stay hidden from them. Each stash has its own switch in its Stash Settings, and in the menu on My stashes.">i</span></label>
                         </div>
-                        <ul id="mcpTokenList" class="mcp-tokens" aria-label="Your tokens"></ul>
                         <form id="mcpTokenForm" novalidate>
                             <div class="field">
                                 <label for="mcpTokenName">Name for a new token</label>
@@ -181,26 +179,43 @@
                                 <button type="submit" id="mcpTokenMake" class="primary">Make a token</button>
                             </div>
                         </form>
-                        <div id="mcpConnect" class="mcp-detail hidden">
-                            <strong>Connect a client</strong>
+                        <div id="mcpFresh" class="mcp-fresh hidden" role="status">
+                            <strong>Your new token</strong>
+                            <small class="field-hint">Copy it now. It is not shown again.</small>
+                            <div class="input-row">
+                                <input type="text" id="mcpFreshToken" readonly spellcheck="false" autocomplete="off" aria-label="Your new token" />
+                                <button type="button" id="mcpFreshCopy" class="primary">Copy token</button>
+                            </div>
+                        </div>
+                        <details id="mcpConnect" class="mcp-connect hidden">
+                            <summary>Set up a client (Claude Code, Codex, VS Code, Cursor and more)</summary>
+                            <div class="mcp-connect-body">
                             <small class="field-hint" id="mcpFreshNote"></small>
                             <label for="mcpClient" class="offscreen">Client</label>
-                            <select id="mcpClient" aria-label="Client">
-                                <option value="claude">Claude Code</option>
-                                <option value="codex">Codex</option>
-                                <option value="opencode">opencode</option>
-                                <option value="vscode">VS Code</option>
-                                <option value="antigravity">Antigravity</option>
-                                <option value="cursor">Cursor</option>
-                                <option value="gemini">Gemini CLI</option>
-                                <option value="windsurf">Windsurf</option>
-                                <option value="zed">Zed</option>
-                                <option value="cline">Cline</option>
-                                <option value="stdio">Claude Desktop (or any client that starts a program)</option>
-                            </select>
-                            <small class="field-hint" id="mcpClientNote"></small>
+                            <div class="mcp-client-row">
+                                <select id="mcpClient" aria-label="Client">
+                                    <option value="claude">Claude Code</option>
+                                    <option value="codex">Codex</option>
+                                    <option value="opencode">opencode</option>
+                                    <option value="vscode">VS Code</option>
+                                    <option value="antigravity">Antigravity</option>
+                                    <option value="cursor">Cursor</option>
+                                    <option value="gemini">Gemini CLI</option>
+                                    <option value="windsurf">Windsurf</option>
+                                    <option value="zed">Zed</option>
+                                    <option value="cline">Cline</option>
+                                    <option value="stdio">Claude Desktop (or any client that starts a program)</option>
+                                </select>
+                                <span class="tip" id="mcpClientNote" tabindex="0" role="note" aria-label="How to use this">i</span>
+                            </div>
                             <pre id="mcpSnippet" class="mcp-snippet"></pre>
-                            <div><button type="button" id="mcpCopy" class="ghost">Copy</button></div>
+                            <div><button type="button" id="mcpCopy" class="ghost">Copy command</button></div>
+                            </div>
+                        </details>
+                        <div class="mcp-detail">
+                            <strong>Your tokens</strong>
+                            <small class="field-hint" id="mcpTokenCount"></small>
+                            <ul id="mcpTokenList" class="mcp-tokens" aria-label="Your tokens"></ul>
                         </div>
                     </section>
                 </div>

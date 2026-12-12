@@ -116,6 +116,14 @@ input:focus, textarea:focus, select:focus { outline: 3px solid var(--blue-soft);
 textarea { resize: vertical; font-family: var(--mono); line-height: 1.5; }
 input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: var(--blue); }
 
+/* One option, the same on every settings screen: the box (or radio) and its text with room between, lined up.
+   A hint that follows it belongs to it: tucked under, in line with the text, smaller. The next option starts further down. */
+.opt { display: flex; align-items: center; gap: 12px; line-height: 1.4; cursor: pointer; }
+.opt input[type="checkbox"], .opt input[type="radio"] { flex: none; width: 15px; height: 15px; margin: 0; }
+.opt + .muted, .opt + .field-hint, .opt + .opt-hintline { margin: -6px 0 0 28px; font-size: 12px; }
+.opt + .opt-hintline .muted, .opt + .opt-hintline .field-hint { font-size: 12px; }
+.muted + .opt, .field-hint + .opt, .opt-hintline + .opt { margin-top: 10px; }
+
 button, .button-link {
     font: inherit;
     display: inline-flex;
@@ -638,7 +646,7 @@ audio.detail-media { max-height: none; }
 .settings-control input[type="number"] { width: 130px; }
 .settings-control select { width: 100%; }
 .settings-control input.wide-input { width: 100%; }
-.inline-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-soft); flex-basis: 100%; }
+.inline-check { font-size: 13px; color: var(--text-soft); flex-basis: 100%; }
 .email-test { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
 .email-test h3 { font-size: 15px; margin: 0; }
 .email-test .input-row { max-width: 520px; }
@@ -866,7 +874,7 @@ body.pins-new .drawer-button::after { content: ''; position: absolute; top: 5px;
 .clip-flag-burn { background: var(--warning-bg); color: var(--warning-text); }
 .clip-flag-expiry { font-variant-numeric: tabular-nums; }
 .lock-chip { padding: 2px 6px; }
-.mcp-default { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; margin-bottom: 12px; }
+.mcp-default { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; margin-bottom: 12px; }
 .chip.clip-chip { padding: 2px 6px; }
 .chip.clip-chip.on { background: var(--success-soft); color: var(--success); }
 
@@ -941,7 +949,7 @@ body:not(.stash-open) .in-topbar { display: none; }
 .more-button svg { fill: currentColor; stroke: none; }
 .more-menu .row-menu-item { display: flex; align-items: center; gap: 12px; min-height: 40px; }
 .more-menu .row-menu-item svg { width: 17px; height: 17px; flex: none; }
-.more-menu .row-menu-item.on { color: var(--blue); }
+.more-menu .row-menu-item.on { color: var(--success); }
 .more-menu .row-menu-item.on svg { fill: currentColor; }
 .more-menu .row-menu-item[disabled] { opacity: .55; }
 @media (max-width: 760px) {
@@ -1030,7 +1038,8 @@ body:not(.stash-open) .in-topbar { display: none; }
 .opt-scroll { min-width: 0; height: min(62vh, 480px); overflow-y: auto; padding-right: 4px; }
 .opt-section { display: flex; flex-direction: column; gap: 10px; }
 .opt-section.hidden { display: none; }
-.opt-section .share-row { padding: 12px 14px; gap: 6px; }
+.opt-section .share-row { padding: 14px 16px; gap: 10px; }
+.opt-section .share-row > strong { margin-bottom: 6px; }
 .content-choices { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 /* A short hint, with its small "i": the rest is the tooltip, and the "i" opens it under the hint on a touch screen */
 .opt-hintline { display: inline-flex; align-items: flex-start; gap: 6px; }
@@ -1174,10 +1183,34 @@ body:not(.stash-open) .in-topbar { display: none; }
 .mcp-detail { display: flex; flex-direction: column; gap: 8px; }
 .mcp-detail strong { margin-top: 8px; }
 .mcp-box .input-row { max-width: 640px; }
-.mcp-tokens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.mcp-tokens li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.mcp-tokens li button { margin-left: auto; }
-.mcp-snippet { margin: 0; padding: 10px 12px; overflow-x: auto; white-space: pre; font-family: var(--mono, monospace); font-size: 13px; background: var(--surface-2, rgba(127,127,127,.12)); border-radius: 6px; }
+.mcp-tokens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mcp-tokens li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--border, rgba(127,127,127,.3)); border-radius: 8px; }
+.mcp-token-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.mcp-token-head strong { overflow-wrap: anywhere; }
+.mcp-token-meta { grid-column: 1; font-size: 11.5px; white-space: pre-wrap; }
+.mcp-token-head code { margin-left: auto; margin-right: 18px; }
+.mcp-tokens li button { grid-column: 2; grid-row: 1 / span 2; }
+.mcp-kind { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border-strong, rgba(127,127,127,.4)); color: var(--muted); }
+.mcp-kind.app { border-color: var(--blue); color: var(--blue); }
+#mcpSection { position: relative; }
+.mcp-connect { border: 1px solid var(--border, rgba(127,127,127,.3)); border-radius: 8px; padding: 10px 12px; }
+.mcp-connect-body { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; }
+.mcp-client-row { display: flex; align-items: center; gap: 10px; }
+.mcp-client-row select { flex: 1; min-width: 0; }
+.mcp-client-row .tip { flex: none; margin-left: 0; }
+.mcp-connect summary { cursor: pointer; font-weight: 600; }
+/* A small "i" that explains itself on hover or focus: keeps the long text off the page */
+.tip { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-left: 4px; border: 1px solid var(--border-strong, rgba(127,127,127,.5)); border-radius: 50%; font: italic 600 11px/1 serif; color: var(--muted); cursor: help; vertical-align: middle; }
+.tip:hover, .tip:focus-visible { color: var(--blue); border-color: var(--blue); outline: none; }
+.tip[data-tip]:hover::after, .tip[data-tip]:focus-visible::after {
+    content: attr(data-tip); position: absolute; margin-top: 24px; left: 16px; right: 16px; max-width: 380px; z-index: 30; white-space: normal;
+    padding: 7px 10px; border-radius: 6px; font: 500 12.5px/1.4 var(--font, system-ui, sans-serif); text-align: left; pointer-events: none;
+    background: #0f172a; color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3);
+}
+.mcp-fresh { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--blue); border-radius: 8px; background: var(--blue-soft); }
+.mcp-fresh .input-row { display: flex; gap: 8px; }
+.mcp-fresh input { flex: 1; min-width: 0; font-family: var(--mono, monospace); }
+.mcp-snippet { margin: 0; padding: 10px 12px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono, monospace); font-size: 13px; background: var(--surface-2, rgba(127,127,127,.12)); border-radius: 6px; }
 
 /* Keeping a stash longer: the clock chip is a button when this person may extend it, and the dialog lists the lengths */
 .chip.extendable { cursor: pointer; }
@@ -1210,6 +1243,9 @@ body:not(.stash-open) .in-topbar { display: none; }
 .people-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-alt); }
 .people-name { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
 .people-row select { width: auto; padding: 4px 8px; }
+/* The two clipboard switches have an icon and show "on" with the blue text and a tick at the end, not a filled icon */
+.more-menu .row-menu-item.switch.on svg { fill: none; }
+.more-menu .row-menu-item.switch[aria-checked="true"]::after { content: "\2713"; margin-left: auto; padding-left: 12px; position: static; }
 .more-menu .row-menu-item.menu-divider { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0 0 6px 6px; padding-top: 10px; }
 .more-menu .row-menu-item[role="menuitemcheckbox"]:not(:has(svg)) { padding-left: 39px; }
 .more-menu .row-menu-item[role="menuitemcheckbox"]:not(:has(svg))::before { content: ""; }
@@ -1335,7 +1371,6 @@ body.vault-stash #shareButton, body.vault-stash .note-options,
 body.vault-stash [data-option="export"],
 body.vault-stash [id="optNav-access"] { display: none !important; }
 .vault-code { font-size: 1.15rem; letter-spacing: 0.04em; padding: 10px 12px; border: 1px dashed var(--border, #888); border-radius: 8px; user-select: all; overflow-wrap: anywhere; }
-.vault-field .opt { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
-.vault-field .opt input[type="checkbox"] { width: 15px; flex: none; }
+.vault-field .opt { font-weight: 600; }
 .vault-only { display: none; }
 body.vault-stash .vault-only { display: block; }

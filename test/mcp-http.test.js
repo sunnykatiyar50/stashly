@@ -139,8 +139,8 @@ test('tokens are per user: nobody else can see or revoke yours, the admin can re
         assert.ok([401, 403].includes(res.status), `${method} ${path} gave ${res.status}`);
     }
 
-    for (let i = 0; i < 10; i++) await ctx.makeToken(kim, `client ${i}`);
-    assert.match((await kim.post('/api/me/mcp-tokens').send({ name: 'one more' }).expect(409)).body.error, /10 tokens/);
+    for (let i = 0; i < 50; i++) await ctx.makeToken(kim, `client ${i}`);
+    assert.match((await kim.post('/api/me/mcp-tokens').send({ name: 'one more' }).expect(409)).body.error, /50 tokens/);
 });
 
 test('a disabled user and a deleted user stop being able to use their tokens', async () => {
