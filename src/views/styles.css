@@ -114,7 +114,7 @@ input, textarea, select {
 }
 input:focus, textarea:focus, select:focus { outline: 3px solid var(--blue-soft); border-color: var(--blue); }
 textarea { resize: vertical; font-family: var(--mono); line-height: 1.5; }
-input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: var(--blue); }
+input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: var(--success); }
 
 /* One option, the same on every settings screen: the box (or radio) and its text with room between, lined up.
    A hint that follows it belongs to it: tucked under, in line with the text, smaller. The next option starts further down. */
@@ -722,13 +722,13 @@ audio.detail-media { max-height: none; }
 .row-link:hover, .row-link:focus-visible { text-decoration: underline; }
 .stash-row:has(.row-link:hover) { border-color: var(--border-strong); }
 .stash-row .row-actions { position: relative; z-index: 1; }
-.chip.pinned-chip { background: var(--blue-soft); color: var(--blue); }
+.chip.pinned-chip { background: var(--success-soft); color: var(--success); }
 .chip.pinned-chip svg { fill: currentColor; }
 .stash-meta { grid-area: meta; min-width: 0; font-size: 13px; line-height: 1.4; }
 .stash-row .row-actions { grid-area: actions; justify-content: flex-end; gap: 6px; }
 .icon-action { display: inline-flex; align-items: center; justify-content: center; padding: 5px 7px; }
 .icon-action svg { width: 16px; height: 16px; }
-.icon-action.pinned { color: var(--blue); border-color: var(--blue); }
+.icon-action.pinned { color: var(--success); border-color: var(--success); }
 .icon-action.pinned svg { fill: currentColor; }
 @media (max-width: 760px) {
     /* A phone: the name and the buttons on one line, the facts under them */
@@ -741,10 +741,11 @@ audio.detail-media { max-height: none; }
 .users-form .field-row { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .users-table .row-actions { flex-wrap: wrap; justify-content: flex-end; }
 .header-actions .button-link.hidden { display: none; }
+/* One rule for the product: something switched on (pinned, followed, copying, AI access) is green. Blue is for the selected or active tab, filter and sort. */
 /* A pinned stash: the Pin button is green */
 #pinStashButton.pinned { border-color: var(--success); color: var(--success); background: var(--success-soft); }
 #pinStashButton.pinned svg { fill: currentColor; }
-#followStashButton.following { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+#followStashButton.following { border-color: var(--success); color: var(--success); background: var(--success-soft); }
 #followStashButton.following .follow-icon { fill: currentColor; } /* the state shows without the word */
 #followStashButton .owner-icon, #followStashButton.is-owner .follow-icon { display: none; }
 #followStashButton.is-owner .owner-icon { display: block; } /* a person: this stash is yours */
@@ -934,7 +935,7 @@ body:not(.stash-open) .in-topbar { display: none; }
 
 /* Pin and copy sit side by side under the time; the pin is filled in on a pinned clip */
 .clip-quick { display: flex; gap: 2px; }
-.clip-pin.on { color: var(--blue); }
+.clip-pin.on { color: var(--success); }
 .clip-pin.on svg { fill: currentColor; }
 
 /* Icons on the action buttons of an open clip */
