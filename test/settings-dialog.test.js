@@ -32,12 +32,12 @@ test('Options has six groups as a side list of tabs, one panel each, and the row
     // Panels start hidden; the script shows the one that is open
     assert.equal((dialog.match(/class="opt-section[^"]* hidden"/g) || []).length, 6);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'general')), ['rename', 'displayname', 'expiry', 'owner']);
-    assert.deepEqual(rowsIn(sectionOf(dialog, 'organize')), ['tags', 'move', 'content', 'filetypes', 'keep']);
+    assert.deepEqual(rowsIn(sectionOf(dialog, 'organize')), ['tags', 'content', 'filetypes', 'keep']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'import')), ['import', 'export']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'access')), ['access', 'people', 'mcp', 'session']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'device')), ['list', 'startpage', 'tab', 'notify']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'danger')), ['danger']);
-    for (const id of ['renameInput', 'renameSave', 'optExtendButton', 'ownerToggle', 'tagManager', 'optSelectClips', 'keepSelect', 'changePasswordToggle', 'signOutOthers', 'logoutNow', 'contentLinesInput', 'defaultStashInput', 'autoCopyInput', 'notifyInput', 'deleteStashButton', 'optionsClose']) {
+    for (const id of ['renameInput', 'renameSave', 'optExtendButton', 'ownerToggle', 'tagManager', 'keepSelect', 'changePasswordToggle', 'signOutOthers', 'logoutNow', 'contentLinesInput', 'defaultStashInput', 'autoCopyInput', 'notifyInput', 'deleteStashButton', 'optionsClose']) {
         assert.match(dialog, new RegExp(`id="${id}"`), id);
     }
     // The name is a field that is always there, with its button waiting for a change
@@ -85,7 +85,6 @@ test('the settings are shown to whoever manages the stash, and the tag manager t
     const js = src('stash-options.js');
     assert.match(js, /var manage = Boolean\(full && state\.stash && state\.stash\.canManage\);/);
     assert.match(js, /\['keep', 'danger', 'rename', 'content', 'filetypes', 'tags'\]\.forEach/);
-    assert.match(js, /\$\('optSelectClips'\)\.addEventListener\('click'/);
     // The tag manager is its own part of the page
     const tags = src('stash-tags-manage.js');
     assert.match(js, /P\.renderTagManager\(\);/);

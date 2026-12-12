@@ -128,7 +128,7 @@ class AdminController {
         if (!stash) return;
         if (!this.users) return res.status(404).json({ error: 'Accounts are not enabled on this server.' });
         if (stash.owner_id) {
-            return res.status(409).json({ error: 'This stash already has an owner. Only its owner can pass it on.' });
+            return res.status(409).json({ error: 'This stash already has an owner. Only its owner can transfer it.' });
         }
         if (stash.password_hash && !this.config.adminCanResetStashPasswords) {
             return res.status(403).json({ error: 'Choosing an owner for a password-protected stash lets that user in without the password, so it is switched off together with resetting stash passwords on this server.' });

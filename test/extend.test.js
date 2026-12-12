@@ -190,8 +190,6 @@ test('Extend in Options opens the dialog on top of Options, so Cancel returns to
     const options = (await request(ctx.app).get('/stash-options.js').expect(200)).text;
     assert.match(options, /\$\('optExtendButton'\)\.addEventListener\('click', openExtend\);/);
     assert.doesNotMatch(options, /\$\('optionsDialog'\)\.close\(\);\s*openExtend\(\)/);
-    // Selecting clips is different: it needs the page, so that one does close Options
-    assert.match(options, /\$\('optSelectClips'\)\.addEventListener\('click', function \(\) \{\s*\$\('optionsDialog'\)\.close\(\);/);
 });
 
 test('the listing says whether Never is allowed, and the Extend dialog explains when it is not', async () => {

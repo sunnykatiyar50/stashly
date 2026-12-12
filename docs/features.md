@@ -386,7 +386,7 @@ Drag the divider between the clip list and the open clip to make the list wider 
 - The buttons (Copy latest, Copy link, QR code, Share links, Extend, and Follow and Pin when you are signed in) are in a **three-dot menu** in the top bar, next to Close and Stash Settings, with their words.
 - The menu lists only the buttons that apply to you, shows Follow and Pin as on or off, and works with the keyboard (arrows, Escape); it is hidden while a clip is open, where the clip's own buttons take over. the header keeps the everyday buttons (QR code, Copy latest, Copy link, Share links, Extend, Log out or Exit).
 - Everything rarely needed is behind the **gear icon** at its right end. The groups are down the left side (tabs across the top on a phone), one group at a time, with a short hint on each setting and the detail in its tooltip (or under it from the small **i**):
-- **General**: the stash's **name**, as a field you change and press Rename on; **Expires** with Extend; **Owner**, to pass it on.
+- **General**: the stash's **name**, as a field you change and press Rename on; **Expires** with Extend; **Owner**, to transfer it to another user.
 - **Organize**: **Tags** to rename or delete across the stash, **Move or copy clips**, what the stash can hold, keep the last N.
 - **Access**: sign-in length, change password, sign out other devices (password-protected stashes only).
 - **This device**: the list's note lines, the start page for this device, auto-copy and notifications for this tab.

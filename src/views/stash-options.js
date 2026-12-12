@@ -250,7 +250,7 @@
         error.textContent = '';
         var username = $('ownerInput').value.trim();
         if (!username) { error.textContent = 'Enter the username of the new owner.'; $('ownerInput').focus(); return; }
-        if (!window.confirm('Pass "' + slug + '" on to ' + username + '? You will no longer own it, and only they can pass it on again.')) return;
+        if (!window.confirm('Transfer "' + slug + '" to ' + username + '? You will no longer own it, and only they can transfer it again.')) return;
         $('ownerSave').disabled = true;
         api(base + '/owner', { method: 'POST', body: { username: username } }).then(function (res) {
             $('ownerSave').disabled = false;
@@ -463,7 +463,6 @@
         $('mcpHideToggle').checked = Boolean(mcp && mcp.hideSensitive);
         $('mcpHideToggle').disabled = !$('mcpToggle').checked;
         closeOwnerForm();
-        paintMoveRow(manage);
         P.renderTagManager();
         Array.prototype.forEach.call(document.querySelectorAll('input[name="stashContent"]'), function (input) {
             input.checked = input.value === stashContent();
@@ -577,19 +576,6 @@
             var open = detail.classList.toggle('hidden') === false;
             info.setAttribute('aria-expanded', String(open));
         });
-    });
-
-    // ---- Options > Organize > Move or copy clips ----
-
-    // Offered to whoever manages the stash and is signed in (a clip can only go to a stash you own, and that needs an account)
-    function paintMoveRow(manage) {
-        var show = manage && P.signedIn && P.signedIn();
-        document.querySelector('[data-option="move"]').classList.toggle('hidden', !show);
-    }
-
-    $('optSelectClips').addEventListener('click', function () {
-        $('optionsDialog').close();
-        if (P.setSelecting) P.setSelecting(true);
     });
 
     // What the stash can hold
