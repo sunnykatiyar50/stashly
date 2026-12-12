@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "mailparser": "3.15.2",
-    "smtp-server": "3.21.7",
+    "smtp-server": "3.21.9",
     "supertest": "^7.3.1"
   },
   "license": "MIT",
