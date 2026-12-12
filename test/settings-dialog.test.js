@@ -23,7 +23,7 @@ test('Options has six groups as a side list of tabs, one panel each, and the row
     const dialog = dialogOf(html);
     assert.match(dialog, /<div class="opt-layout" id="optLayout">\s*<nav class="opt-nav" role="tablist"[^>]*aria-orientation="vertical"/);
     const tabs = [...dialog.matchAll(/class="opt-nav-item[^"]*" role="tab" id="optNav-([a-z]+)" data-group="([a-z]+)" aria-controls="optSection-\1"/g)].map(m => m[2]);
-    assert.deepEqual(tabs, ['general', 'organize', 'import', 'access', 'device', 'danger']);
+    assert.deepEqual(tabs, ['general', 'device', 'organize', 'import', 'access', 'danger']);
     const panels = [...dialog.matchAll(/id="optSection-([a-z]+)"[^>]*role="tabpanel" aria-labelledby="optNav-\1"/g)].map(m => m[1]);
     assert.deepEqual(panels, tabs);
     // The two long labels have a short form for a phone

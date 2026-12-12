@@ -383,10 +383,10 @@
             <div class="opt-layout" id="optLayout">
             <nav class="opt-nav" role="tablist" aria-label="Groups of options" aria-orientation="vertical">
                 <button type="button" class="opt-nav-item" role="tab" id="optNav-general" data-group="general" aria-controls="optSection-general" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg><span>General</span></button>
+                <button type="button" class="opt-nav-item" role="tab" id="optNav-device" data-group="device" aria-controls="optSection-device" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span><span class="opt-long">This Device</span><span class="opt-short">Device</span></span></button>
                 <button type="button" class="opt-nav-item" role="tab" id="optNav-organize" data-group="organize" aria-controls="optSection-organize" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>Organize</span></button>
                 <button type="button" class="opt-nav-item" role="tab" id="optNav-import" data-group="import" aria-controls="optSection-import" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg><span><span class="opt-long">Import / Export</span><span class="opt-short">Data</span></span></button>
                 <button type="button" class="opt-nav-item" role="tab" id="optNav-access" data-group="access" aria-controls="optSection-access" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Access</span></button>
-                <button type="button" class="opt-nav-item" role="tab" id="optNav-device" data-group="device" aria-controls="optSection-device" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span><span class="opt-long">This Device</span><span class="opt-short">Device</span></span></button>
                 <button type="button" class="opt-nav-item danger" role="tab" id="optNav-danger" data-group="danger" aria-controls="optSection-danger" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg><span><span class="opt-long">Danger Zone</span><span class="opt-short">Danger</span></span></button>
             </nav>
             <div class="opt-scroll" id="optScroll">
@@ -432,6 +432,36 @@
                         <button type="button" id="ownerCancel" class="ghost small">Cancel</button>
                     </div>
                 </form>
+            </div>
+            </section>
+            <section class="opt-section hidden" id="optSection-device" data-section="device" role="tabpanel" aria-labelledby="optNav-device">
+                <h3 id="optHead-device" class="offscreen">This Device</h3>
+            <div class="share-row" data-option="list">
+                <strong>The list</strong>
+                <label class="opt"><input type="checkbox" id="contentLinesInput" /> Show note lines under each title</label>
+                <span class="muted" data-more="Two lines of each note under its title. Turn it off for a shorter list, or on a screen others can see.">Remembered on this device only.</span>
+            </div>
+            <div class="share-row" data-option="clip-tags">
+                <strong>Tags</strong>
+                <label class="opt"><input type="checkbox" id="clipTagsInput" /> Show tags under each clip</label>
+                <span class="muted" data-more="Off: the list is shorter, and a tag button next to the search box opens the tags to filter by instead.">Remembered on this device only.</span>
+            </div>
+            <div class="share-row" data-option="startpage">
+                <strong>Start page</strong>
+                <label class="opt"><input type="checkbox" id="defaultStashInput" /> Open this stash when I start Stashly on this device</label>
+                <span class="muted" id="defaultStashHint" data-more="Opens when you launch the installed app, or open Stashly in a new tab. Home in the menu still goes to My stashes. Only this browser is affected: other devices keep their own choice.">Remembered on this device only.</span>
+            </div>
+            <div class="share-row" data-option="tab">
+                <strong>Clipboard</strong>
+                <label class="opt"><input type="checkbox" id="autoCopyInput" /> Copy from stash to clipboard</label>
+                <span class="muted" data-more="Stays on in this tab until you turn it off or close the tab. Browsers only allow it while this tab is in front; otherwise it is copied the moment you come back. Secret and burn-after-reading notes are never copied.">Clips from other devices go to this clipboard.</span>
+                <label class="opt hidden" data-clip-row><input type="checkbox" id="clipToStashInput" /> Copy from clipboard to stash</label>
+                <span class="muted hidden" data-clip-row id="clipToStashHint" data-more="What you copy is added here when you come back to Stashly. It works on this browser (all its tabs) and only for text. One stash per account: turning it on here moves it from the stash it was on before.">Text you copy on this device is added to this stash.</span>
+            </div>
+            <div class="share-row" data-option="notify">
+                <strong>Notifications</strong>
+                <label class="opt" title="Secret and burn-after-reading notes show no text."><input type="checkbox" id="notifyInput" /> Notify me about new items</label>
+                <span class="muted" id="notifyHint">A desktop notification while this tab is in the background.</span>
             </div>
             </section>
             <section class="opt-section hidden" id="optSection-organize" data-section="organize" role="tabpanel" aria-labelledby="optNav-organize">
@@ -562,36 +592,6 @@
                         <button type="button" id="changePasswordCancel" class="ghost small">Cancel</button>
                     </div>
                 </form>
-            </div>
-            </section>
-            <section class="opt-section hidden" id="optSection-device" data-section="device" role="tabpanel" aria-labelledby="optNav-device">
-                <h3 id="optHead-device" class="offscreen">This Device</h3>
-            <div class="share-row" data-option="list">
-                <strong>The list</strong>
-                <label class="opt"><input type="checkbox" id="contentLinesInput" /> Show note lines under each title</label>
-                <span class="muted" data-more="Two lines of each note under its title. Turn it off for a shorter list, or on a screen others can see.">Remembered on this device only.</span>
-            </div>
-            <div class="share-row" data-option="clip-tags">
-                <strong>Tags</strong>
-                <label class="opt"><input type="checkbox" id="clipTagsInput" /> Show tags under each clip</label>
-                <span class="muted" data-more="Off: the list is shorter, and a tag button next to the search box opens the tags to filter by instead.">Remembered on this device only.</span>
-            </div>
-            <div class="share-row" data-option="startpage">
-                <strong>Start page</strong>
-                <label class="opt"><input type="checkbox" id="defaultStashInput" /> Open this stash when I start Stashly on this device</label>
-                <span class="muted" id="defaultStashHint" data-more="Opens when you launch the installed app, or open Stashly in a new tab. Home in the menu still goes to My stashes. Only this browser is affected: other devices keep their own choice.">Remembered on this device only.</span>
-            </div>
-            <div class="share-row" data-option="tab">
-                <strong>Clipboard</strong>
-                <label class="opt"><input type="checkbox" id="autoCopyInput" /> Copy from stash to clipboard</label>
-                <span class="muted" data-more="Stays on in this tab until you turn it off or close the tab. Browsers only allow it while this tab is in front; otherwise it is copied the moment you come back. Secret and burn-after-reading notes are never copied.">Clips from other devices go to this clipboard.</span>
-                <label class="opt hidden" data-clip-row><input type="checkbox" id="clipToStashInput" /> Copy from clipboard to stash</label>
-                <span class="muted hidden" data-clip-row id="clipToStashHint" data-more="What you copy is added here when you come back to Stashly. It works on this browser (all its tabs) and only for text. One stash per account: turning it on here moves it from the stash it was on before.">Text you copy on this device is added to this stash.</span>
-            </div>
-            <div class="share-row" data-option="notify">
-                <strong>Notifications</strong>
-                <label class="opt" title="Secret and burn-after-reading notes show no text."><input type="checkbox" id="notifyInput" /> Notify me about new items</label>
-                <span class="muted" id="notifyHint">A desktop notification while this tab is in the background.</span>
             </div>
             </section>
             <section class="opt-section opt-danger hidden" id="optSection-danger" data-section="danger" role="tabpanel" aria-labelledby="optNav-danger">
