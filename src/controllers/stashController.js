@@ -662,7 +662,7 @@ class StashController {
     transferOwner = (req, res) => {
         const stash = req.stash;
         if (!this.users) return res.status(404).json({ error: 'Accounts are not enabled on this server.' });
-        if (!this.isOwner(req, stash)) return res.status(403).json({ error: 'Only the owner of this stash can pass it on.' });
+        if (!this.isOwner(req, stash)) return res.status(403).json({ error: 'Only the owner of this stash can transfer it.' });
         const to = this.users.findByUsername(normalizeUsername(req.body && req.body.username));
         // The same answer for a name that does not exist and an account that is switched off
         if (!to || to.disabled) return res.status(404).json({ error: 'No active user has that username.', field: 'username' });

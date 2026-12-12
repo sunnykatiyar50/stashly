@@ -11,8 +11,8 @@
     var button = $('moreButton');
     if (!button) return;
 
-    // In the order they appear in the menu: the ones used most first
-    var BUTTONS = ['copyLatestButton', 'copyLinkButton', 'qrButton', 'shareButton', 'extendButton', 'followStashButton', 'pinStashButton'];
+    // In the order they appear in the menu: Copy latest, then the ones that switch on and off (Follow, Pin), then the rest
+    var BUTTONS = ['copyLatestButton', 'followStashButton', 'pinStashButton', 'extendButton', 'qrButton', 'copyLinkButton', 'shareButton'];
     var open = null; // { menu }
 
     function available() {
