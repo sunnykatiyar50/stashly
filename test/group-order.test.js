@@ -52,3 +52,10 @@ test('the default section names are the agreed ones', () => {
     assert.ok(html.includes('class="group-title">Recently Opened'));
     assert.ok(!html.includes('Needs the Password') && !html.includes('Opened on This Device'));
 });
+
+test('a signed-out My Stashes page notices a sign-in made in another tab, without a reload', () => {
+    const js = view('account.js');
+    assert.ok(js.includes('function recheckSignIn()'), 'the signed-out page can check the session again');
+    assert.ok(js.includes("if (res.ok && res.body && res.body.user) start(true);"), 'a sign-in found on the check starts the account view');
+    assert.ok(js.includes("window.addEventListener('focus', function () { if (me && !document.hidden) refreshList(); else recheckSignIn(); });"), 'coming back to the page checks again when signed out');
+});

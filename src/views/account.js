@@ -984,12 +984,21 @@
         refreshTimer = null;
     }
 
+    // Signed out and the sign-in message is showing: the page may have been open before someone signed in (in another tab or
+    // window), so look again when the page is looked at. If they are signed in now, the page starts again as their account.
+    function recheckSignIn() {
+        if (me || document.hidden || states.login.classList.contains('hidden')) return;
+        api('/api/me').then(function (res) {
+            if (res.ok && res.body && res.body.user) start(true);
+        }).catch(function () { /* still signed out, or no answer: the message stays */ });
+    }
+
     document.addEventListener('visibilitychange', function () {
-        if (!me) return;
+        if (!me) { if (!document.hidden) recheckSignIn(); return; }
         if (document.hidden) stopRefresh();
         else { refreshList(); startRefresh(); }
     });
-    window.addEventListener('focus', function () { if (me && !document.hidden) refreshList(); });
+    window.addEventListener('focus', function () { if (me && !document.hidden) refreshList(); else recheckSignIn(); });
 
     // ---- start ----
 
