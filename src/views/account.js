@@ -202,7 +202,7 @@
 
     // Puts the button in the first visible list's heading (nothing to sort with fewer than two stashes)
     function placeSortButton(stashes) {
-        var heading = document.querySelector('#groupSections .group-title') || ['owned', 'edit', 'view', 'locked'].map(function (name) { return $(name + 'Group'); })
+        var heading = document.querySelector('#groupSections .group-title') || orderedSectionIds().map(function (id) { return $(id); })
             .filter(function (group) { return !group.classList.contains('hidden'); })
             .map(function (group) { return group.querySelector('.group-title'); })[0];
         var had = document.activeElement === sortButton;
@@ -327,6 +327,84 @@
     function rememberClosed() {
         try { localStorage.setItem(CLOSED_KEY, JSON.stringify(closedGroups)); } catch (e) { /* not remembered */ }
     }
+
+    // The four default sections (created by you, shared to edit, shared read only, password required) can be dragged into any
+    // order too. Their order is kept in this browser, like the groups'; the sections stay where they are on the page, in that order.
+    var SECTION_KEY = 'stashly.sectionOrder';
+    var SECTION_IDS = ['ownedGroup', 'editGroup', 'viewGroup', 'lockedGroup'];
+    var sectionOrder = (function () {
+        try {
+            var saved = JSON.parse(localStorage.getItem(SECTION_KEY) || '[]');
+            return Array.isArray(saved) ? saved.filter(function (id) { return SECTION_IDS.indexOf(id) !== -1; }) : [];
+        } catch (e) { return []; }
+    })();
+    var draggedSection = null;
+
+    function orderedSectionIds() {
+        return SECTION_IDS.slice().sort(function (a, b) {
+            var ia = sectionOrder.indexOf(a);
+            var ib = sectionOrder.indexOf(b);
+            if (ia < 0 && ib < 0) return SECTION_IDS.indexOf(a) - SECTION_IDS.indexOf(b);
+            if (ia < 0) return 1;
+            if (ib < 0) return -1;
+            return ia - ib;
+        });
+    }
+
+    // Moves the sections into their order, just before the "Nothing here yet" box so they keep their place on the page
+    function applySectionOrder() {
+        var parent = $('ownedGroup').parentNode;
+        var anchor = $('followEmpty');
+        orderedSectionIds().forEach(function (id) { parent.insertBefore($(id), anchor); });
+    }
+
+    function placeSection(id, targetId, after) {
+        var ids = orderedSectionIds().filter(function (other) { return other !== id; });
+        var at = ids.indexOf(targetId);
+        if (at < 0) return;
+        ids.splice(at + (after ? 1 : 0), 0, id);
+        sectionOrder = ids;
+        try { localStorage.setItem(SECTION_KEY, JSON.stringify(sectionOrder)); } catch (e) { /* not remembered */ }
+        applySectionOrder();
+        placeSortButton(lastStashes);
+    }
+
+    SECTION_IDS.forEach(function (id) {
+        var section = $(id);
+        var heading = section.querySelector('.group-title');
+        heading.draggable = true;
+        heading.title = 'Drag to move this section';
+        heading.addEventListener('dragstart', function (event) {
+            draggedSection = id;
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', id);
+            section.classList.add('dragging');
+        });
+        heading.addEventListener('dragend', function () { draggedSection = null; clearDropMarks(); });
+        section.addEventListener('dragover', function (event) {
+            if (!draggedSection || draggedSection === id) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+            var rect = section.getBoundingClientRect();
+            var after = event.clientY > rect.top + rect.height / 2;
+            section.classList.toggle('drop-before', !after);
+            section.classList.toggle('drop-after', after);
+        });
+        section.addEventListener('dragleave', function (event) {
+            if (!section.contains(event.relatedTarget)) section.classList.remove('drop-before', 'drop-after');
+        });
+        section.addEventListener('drop', function (event) {
+            if (!draggedSection || draggedSection === id) return;
+            event.preventDefault();
+            var rect = section.getBoundingClientRect();
+            var after = event.clientY > rect.top + rect.height / 2;
+            var from = draggedSection;
+            draggedSection = null;
+            clearDropMarks();
+            placeSection(from, id, after);
+        });
+    });
+    applySectionOrder();
 
     function groupNames(stashes) {
         var names = [];
@@ -906,12 +984,21 @@
         refreshTimer = null;
     }
 
+    // Signed out and the sign-in message is showing: the page may have been open before someone signed in (in another tab or
+    // window), so look again when the page is looked at. If they are signed in now, the page starts again as their account.
+    function recheckSignIn() {
+        if (me || document.hidden || states.login.classList.contains('hidden')) return;
+        api('/api/me').then(function (res) {
+            if (res.ok && res.body && res.body.user) start(true);
+        }).catch(function () { /* still signed out, or no answer: the message stays */ });
+    }
+
     document.addEventListener('visibilitychange', function () {
-        if (!me) return;
+        if (!me) { if (!document.hidden) recheckSignIn(); return; }
         if (document.hidden) stopRefresh();
         else { refreshList(); startRefresh(); }
     });
-    window.addEventListener('focus', function () { if (me && !document.hidden) refreshList(); });
+    window.addEventListener('focus', function () { if (me && !document.hidden) refreshList(); else recheckSignIn(); });
 
     // ---- start ----
 

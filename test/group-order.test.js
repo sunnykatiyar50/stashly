@@ -33,3 +33,29 @@ test('the order is kept in this browser, and a renamed group keeps its place', (
     assert.ok(js.includes('renameInOrder(groupTarget.rename, name)'), 'a rename moves the group\'s place to its new name');
     assert.ok(js.includes('function orderedGroupNames'), 'the saved order is applied when the groups are drawn');
 });
+
+test('the default sections can be dragged too, and their order is kept and applied on the page', () => {
+    const js = view('account.js');
+    assert.ok(js.includes("var SECTION_KEY = 'stashly.sectionOrder'"), 'the section order has its own saved key');
+    assert.ok(js.includes("var SECTION_IDS = ['ownedGroup', 'editGroup', 'viewGroup', 'lockedGroup']"), 'the four default sections are the ones that move');
+    assert.ok(js.includes('placeSection(from, id, after)'), 'a drop places the dragged section next to the one it lands on');
+    assert.ok(js.includes('applySectionOrder();'), 'the saved order is applied when the page loads');
+    assert.ok(js.includes('orderedSectionIds().map(function (id) { return $(id); })'), 'the sort button follows the first section in the new order');
+});
+
+test('the default section names are the agreed ones', () => {
+    const html = view('account.html');
+    assert.ok(html.includes('class="group-title">Created by You'));
+    assert.ok(html.includes('class="group-title">Shared: Can Edit'));
+    assert.ok(html.includes('class="group-title">Shared: View Only'));
+    assert.ok(html.includes('class="group-title">Password Required'));
+    assert.ok(html.includes('class="group-title">Recently Opened'));
+    assert.ok(!html.includes('Needs the Password') && !html.includes('Opened on This Device'));
+});
+
+test('a signed-out My Stashes page notices a sign-in made in another tab, without a reload', () => {
+    const js = view('account.js');
+    assert.ok(js.includes('function recheckSignIn()'), 'the signed-out page can check the session again');
+    assert.ok(js.includes("if (res.ok && res.body && res.body.user) start(true);"), 'a sign-in found on the check starts the account view');
+    assert.ok(js.includes("window.addEventListener('focus', function () { if (me && !document.hidden) refreshList(); else recheckSignIn(); });"), 'coming back to the page checks again when signed out');
+});
