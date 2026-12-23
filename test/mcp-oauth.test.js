@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const request = require('supertest');
 const { makeApp } = require('./helpers/app');
 const { validRedirect } = require('../src/routes/oauthRoutes');
+const { MAX_MCP_TOKENS } = require('../src/models/userModel');
 
 const ADMIN = 'admin-pass-123';
 const PASSWORD = 'correct horse battery';
@@ -215,9 +216,9 @@ test('revoking the app signs it out for good, and so does disabling the person',
     await ctx.trade({ grant_type: 'refresh_token', refresh_token: next.refresh_token }).expect(400);
 });
 
-test('a person cannot hold more than ten tokens, but approving an app they already approved is always allowed', async () => {
+test('a person cannot hold more than MAX_MCP_TOKENS tokens, but approving an app they already approved is always allowed', async () => {
     const ctx = await setup();
-    for (let i = 0; i < 10; i++) await ctx.sam.post('/api/me/mcp-tokens').send({ name: `t${i}` }).expect(201);
+    for (let i = 0; i < MAX_MCP_TOKENS; i++) await ctx.sam.post('/api/me/mcp-tokens').send({ name: `t${i}` }).expect(201);
     const client = await ctx.register();
     const refused = await ctx.sam.post('/oauth/decision').send({ ...ctx.authorize(client), approve: true }).expect(409);
     assert.equal(refused.body.error, 'too_many_tokens');

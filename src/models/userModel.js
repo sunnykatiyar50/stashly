@@ -4,6 +4,8 @@
 // Usernames are stored lowercase, so "Sunny" and "sunny" are one account. 3 to 40 letters, digits, dots, dashes, underscores.
 const USERNAME_PATTERN = /^[a-z0-9._-]{3,40}$/;
 const ROLES = ['admin', 'user'];
+// AI assistant (MCP) tokens one person can hold, pasted ones and OAuth sign-ins together
+const MAX_MCP_TOKENS = 50;
 
 // Returns the lowercase username, or '' when the value is not a string
 function normalizeUsername(value) {
@@ -478,4 +480,4 @@ class UserModel {
     }
 }
 
-module.exports = { UserModel, grantRole, normalizeUsername, USERNAME_PATTERN, ROLES };
+module.exports = { UserModel, grantRole, normalizeUsername, USERNAME_PATTERN, ROLES, MAX_MCP_TOKENS };
