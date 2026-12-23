@@ -15,6 +15,7 @@ const ICONS = {
     external: ['<path d="M15 3h6v6"/>', '<path d="M10 14 21 3"/>', '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'],
     clipboard: ['<rect x="8" y="2" width="8" height="4" rx="1"/>', '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>', '<path d="M12 11v6"/>', '<path d="M9 14h6"/>'],
     paperclip: ['<path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 0 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8l8.5-8.5"/>'],
+    plus: ['<path d="M12 5v14"/>', '<path d="M5 12h14"/>'],
     list: ['<path d="M8 6h13"/>', '<path d="M8 12h13"/>', '<path d="M8 18h13"/>', '<path d="M3 6h.01"/>', '<path d="M3 12h.01"/>', '<path d="M3 18h.01"/>'],
 };
 const SVG = 'http://www.w3.org/2000/svg';
@@ -180,7 +181,21 @@ function pickStash(slug) {
     closePicker();
     stashInput.value = slug;
     openStash();
-    $('text').focus();
+    ($('note-form').hidden ? $('search') : $('text')).focus();
+}
+
+// ---- The add form, hidden under the + button ----
+// It opens by itself when a half-typed draft is restored, so nothing typed is ever out of sight.
+function setAddForm(open, { focus = true, save = true } = {}) {
+    $('note-form').hidden = !open;
+    $('toggle-add').setAttribute('aria-expanded', String(open));
+    $('toggle-add').classList.toggle('active', open);
+    $('toggle-add').title = open ? 'Hide the add form' : 'Add a clip';
+    if (open) {
+        closePicker();
+        if (focus) $('text').focus();
+    }
+    if (save) saveView();
 }
 
 // ---- Where the popup was left ----
@@ -202,7 +217,7 @@ async function loadView() {
 
 function saveView() {
     if (!viewStore) return;
-    const view = { stash: stashInput.value, search: $('search').value, draft: $('text').value, scroll: $('notes').scrollTop };
+    const view = { stash: stashInput.value, search: $('search').value, draft: $('text').value, scroll: $('notes').scrollTop, adding: !$('note-form').hidden };
     viewStore.set({ [VIEW_KEY]: view }).catch(() => {});
 }
 
@@ -221,10 +236,12 @@ async function init() {
         $('search').value = view.search || '';
         $('text').value = view.draft || '';
         restoreScroll = view.scroll || 0;
+        if (view.adding || view.draft) setAddForm(true, { focus: false, save: false });
     } else {
         stashInput.value = settings.recent[0] || '';
     }
-    const focus = !stashInput.value ? stashInput : view && view.search && !view.draft ? $('search') : $('text');
+    const adding = !$('note-form').hidden;
+    const focus = !stashInput.value ? stashInput : adding && !(view && view.search && !view.draft) ? $('text') : $('search');
     focus.focus();
     // The cursor goes to the end of what was there
     if (focus.value) focus.setSelectionRange(focus.value.length, focus.value.length);
@@ -339,6 +356,16 @@ $('picker').addEventListener('keydown', event => {
     } else if (event.key === 'ArrowUp' && at >= 0) {
         event.preventDefault();
         (at === 0 ? $('picker-filter') : rows[at - 1]).focus();
+    }
+});
+$('toggle-add').append(icon('plus'));
+$('toggle-add').addEventListener('click', () => setAddForm($('note-form').hidden));
+// Escape in an empty add box closes the form (not the popup); with text in it, Escape does nothing here
+$('text').addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !$('text').value) {
+        event.preventDefault();
+        setAddForm(false);
+        $('toggle-add').focus();
     }
 });
 $('send-clipboard').append(icon('clipboard'));

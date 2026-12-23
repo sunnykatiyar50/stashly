@@ -70,8 +70,9 @@ pre {
     border: 1px solid var(--border);
     border-radius: 6px;
 }
-/* The status sits on the Add row, after the buttons */
-#status { flex: 1; min-width: 0; margin: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The status line sits under the add form (or under the stash box while the form is hidden) */
+#status { margin: 0 0 8px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#status:empty { display: none; }
 /* Square buttons that hold only an icon */
 .icon { display: inline-grid; place-items: center; padding: 6px; line-height: 0; }
 .icon svg { display: block; }
@@ -103,7 +104,7 @@ input[type="search"] { width: 100%; }
 .note-text { max-height: 120px; }
 #notes-info { margin: 0; }
 /* The list of your stashes, under the stash box */
-#pick-stash.active { border-color: var(--accent); color: var(--accent); }
+#pick-stash.active, #toggle-add.active { border-color: var(--accent); color: var(--accent); }
 #picker {
     border: 1px solid var(--border);
     border-radius: 6px;

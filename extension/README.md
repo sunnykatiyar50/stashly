@@ -4,9 +4,10 @@ A small Manifest V3 extension for Chrome, Edge and Firefox. It lets you use a st
 Stashly page. It has no build step: load this folder as it is.
 
 - **Popup** (toolbar button, or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>): type a stash name and choose **Open**
-  to see its clips right in the popup (the last five stashes are remembered and open by themselves). Type or paste
-  text and choose **Add** (or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). The clipboard icon adds what is on the clipboard, and
-  the paperclip icon, or dropping a file onto the popup, adds a file. Each clip has a copy icon. The search box finds
+  to see its clips right in the popup (the last five stashes are remembered and open by themselves). The **+** icon
+  opens the add form (<kbd>Escape</kbd> in an empty box closes it again): type or paste text and choose **Add** (or
+  <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). The clipboard icon adds what is on the clipboard, and the paperclip icon adds a
+  file. Dropping a file onto the popup adds it even while the form is closed. Each clip has a copy icon. The search box finds
   older clips. The ↗ icon next to **Open** opens the stash in a browser tab.
   The list icon next to the stash box shows your stashes, as on the Stashly home page: pinned first, then your groups,
   then Created by You, Shared: Can Edit, Shared: View Only and Password Required. Type to filter by name or group,
