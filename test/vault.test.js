@@ -159,6 +159,27 @@ test('notes are kept as ciphertext: the list, the file on disk and a live event 
     assert.ok(!dump.includes('4921') && !dump.includes('bank pin') && !dump.includes('Bank'));
 });
 
+test('plain note text is refused in a Vault stash, from JSON, a plain-text body and an edit', async () => {
+    const ctx = makeApp();
+    const { made, base } = await vaultStash(ctx);
+    const agent = request.agent(ctx.app);
+    await agent.post(`${base}/unlock`).send({ password: made.authKey, session: '24h' }).expect(200);
+    const plain = await agent.post(`${base}/notes`).set('Content-Type', 'application/json').send({ text: 'readable words' }).expect(400);
+    assert.equal(plain.body.vault, true);
+    assert.equal(plain.body.field, 'text');
+    await agent.post(`${base}/notes`).set('Content-Type', 'text/plain').send('readable words').expect(400);
+    // a sealed note is taken, and an edit must stay sealed; a title-only edit keeps the sealed text
+    const sent = await V.encryptRequest(made.stashKey, 'POST', '/notes', { text: 'secret' });
+    const note = (await agent.post(`${base}/notes`).set('Content-Type', 'application/json').send(sent).expect(201)).body;
+    await agent.put(`${base}/items/${note.id}`).send({ text: 'readable words' }).expect(400);
+    const title = await V.encryptRequest(made.stashKey, 'PUT', `/items/${note.id}`, { title: 'New title' });
+    await agent.put(`${base}/items/${note.id}`).send(title).expect(200);
+    const dump = JSON.stringify(ctx.db.prepare('SELECT * FROM items').all());
+    assert.ok(!dump.includes('readable') && !dump.includes('New title'));    // a plain file says it is a Vault too, so a client that did not know can ask for the passphrase
+    const file = await agent.post(`${base}/files`).set('X-File-Name', 'plain.txt').set('Content-Type', 'text/plain').send(Buffer.from('readable file')).expect(400);
+    assert.equal(file.body.vault, true);
+});
+
 test('what needs the server to read a stash is refused in a Vault stash', async () => {
     const ctx = makeApp();
     const { made, base } = await vaultStash(ctx);

@@ -15,7 +15,7 @@ const { TagController } = require('./stash/tagController');
 const { ImportController } = require('./stash/importController');
 const { MemberController } = require('./stash/memberController');
 const { FileController } = require('./stash/fileController');
-const { parseVault, parseRewrap, vaultOf, vaultView, vaultPublic, isAuthKey, parseSealedTitle } = require('../utils/vault');
+const { parseVault, parseRewrap, vaultOf, vaultView, vaultPublic, isAuthKey, isSealed, parseSealedTitle } = require('../utils/vault');
 const { MAX_BULK, CONTENT_KINDS, contentOf, FILE_MODES, fileTypesOf } = require('./stash/shared');
 
 // Three cookies per stash: full access (the password), or one of the two share links. The names cannot collide,
@@ -35,6 +35,9 @@ const MAX_LIST_LIMIT = 200;
 const PREVIEW_CHARS = 2000;
 // Said when something a Vault stash cannot do is asked of one
 const VAULT_MESSAGE = 'Not available in a Vault stash: the server cannot read it.';
+// A note in a Vault stash is sealed in the browser. Plain text is refused, so a client that does not know the stash is a
+// Vault (an old page, the extension, curl) can never leave readable text in it.
+const VAULT_TEXT_MESSAGE = 'This is a Vault stash: its notes are encrypted in the browser. Unlock it with its passphrase.';
 
 // The first PREVIEW_CHARS characters of a note, without cutting a character in half
 function previewOf(text) {
@@ -921,6 +924,7 @@ class StashController {
         const title = this.titleOf(stash, typeof req.body === 'string' ? undefined : req.body && req.body.title);
         if (title.error) return res.status(400).json({ error: title.error, field: 'title' });
         const text = raw.replace(/\r\n/g, '\n');
+        if (stash.vault && !isSealed(text, Infinity)) return res.status(400).json({ error: VAULT_TEXT_MESSAGE, field: 'text', vault: true });
         if (Buffer.byteLength(text) > this.config.maxNoteBytes) {
             return res.status(413).json({ error: `A note can be at most ${Math.round(this.config.maxNoteBytes / 1024)} KB.`, field: 'text' });
         }
@@ -999,6 +1003,7 @@ class StashController {
         const title = this.titleOf(stash, req.body.title);
         if (title.error) return res.status(400).json({ error: title.error, field: 'title' });
         const text = raw.replace(/\r\n/g, '\n');
+        if (!titleOnly && stash.vault && !isSealed(text, Infinity)) return res.status(400).json({ error: VAULT_TEXT_MESSAGE, field: 'text', vault: true });
         // A note already stored is kept as it is, even if the size limit was lowered since
         if (!titleOnly && Buffer.byteLength(text) > this.config.maxNoteBytes) {
             return res.status(413).json({ error: `A note can be at most ${Math.round(this.config.maxNoteBytes / 1024)} KB.`, field: 'text' });
