@@ -11,7 +11,7 @@ const { noopAudit } = require('../utils/auditLog');
 const { noopMetrics } = require('../utils/metrics');
 const { ZipWriter, safeEntryName } = require('../utils/zipWriter');
 const { planExport, writeEntries, fitsTogether } = require('../utils/stashExport');
-const { grantRole, normalizeUsername, USERNAME_PATTERN, ROLES } = require('../models/userModel');
+const { grantRole, normalizeUsername, USERNAME_PATTERN, ROLES, MAX_MCP_TOKENS } = require('../models/userModel');
 const MAX_PINS = 20;
 const MAX_GROUP = 30;
 const MAX_GROUPS = 30;
@@ -22,7 +22,6 @@ const BAD_LINK = 'This link is not valid or has expired. Ask for a new one.';
 const GENERIC_LOGIN_ERROR = 'That username or password is not right.';
 const NOT_ENABLED = 'Accounts are not enabled on this server.';
 const MAX_DISPLAY_NAME = 60;
-const MAX_MCP_TOKENS = 50;
 const MAX_TOKEN_NAME = 40;
 const MANAGED_MESSAGE = 'This account is set by ADMIN_USERNAME and ADMIN_PASSWORD in the server environment.';
 

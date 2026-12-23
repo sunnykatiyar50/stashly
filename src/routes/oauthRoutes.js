@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { generateLinkToken, hashLinkToken } = require('../utils/token');
+const { MAX_MCP_TOKENS: MAX_TOKENS } = require('../models/userModel');
 
 // Signing an AI app in with OAuth, for the ones that cannot be given a token to paste (ChatGPT, Claude on the web). It follows the
 // MCP authorization rules: the app finds out where to sign in from /.well-known/oauth-protected-resource (named in the 401 of /mcp),
@@ -17,7 +18,6 @@ const ACCESS_MS = 60 * 60 * 1000;
 const REFRESH_MS = 90 * 24 * 60 * 60 * 1000;
 const MAX_CLIENTS = 500;
 const MAX_REDIRECTS = 10;
-const MAX_TOKENS = 10; // the same number of sign-ins a person can have as the user controller allows
 const MAX_NAME = 40;
 const FORBIDDEN_SCHEMES = new Set(['javascript:', 'data:', 'file:', 'vbscript:', 'about:', 'blob:', 'ftp:', 'ws:', 'wss:']);
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
