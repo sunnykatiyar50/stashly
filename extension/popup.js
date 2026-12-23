@@ -260,15 +260,26 @@ async function handle(result, slug, onSuccess, again) {
     }
     if (result.status === 401 && result.data && result.data.locked) {
         retry = again;
-        await showUnlock();
-        return show(errorText(result), true);
+        if (result.data.vault) learnVault(slug, result.data.vault, { locked: true });
+        await showUnlock(result.data.vault ? vaultOf(slug) : null);
+        return show(result.data.vault ? 'This Vault is locked. Enter its passphrase.' : errorText(result), true);
+    }
+    // Plain text or a plain file sent to a stash not yet known to be a Vault: the server refuses it, so find out and ask
+    if ((result.status === 400 || result.status === 415) && result.data && result.data.vault && !vaultReady(slug) && again) {
+        retry = again;
+        return findVault(slug);
     }
     if (result.status === 404 && result.data && typeof result.data === 'object') forgetStash(slug);
     show(errorText(result), true);
 }
 
-async function showUnlock() {
+async function showUnlock(vault = null) {
     const form = $('unlock-form');
+    form.dataset.vault = vault ? '1' : '';
+    $('unlock-hint').textContent = vault ? 'This is a Vault. Enter its passphrase: it never leaves this browser.' : 'This stash has a password.';
+    $('password').placeholder = vault ? 'Passphrase' : 'Password';
+    $('password').setAttribute('aria-label', vault ? 'Passphrase' : 'Password');
+    $('vault-keep').hidden = !vault;
     if (form.hidden) {
         const config = await api(server, '/api/config');
         const options = (config.ok && config.data.sessionOptions) || [];
@@ -286,7 +297,9 @@ async function sendText(text) {
     if (!slug) return;
     if (!text.trim()) return show('Type or paste something first.', true);
     show('Adding…');
-    const result = await sendNote(server, slug, text);
+    const vault = vaultReady(slug);
+    const result = vault ? await sendVaultNote(server, slug, vault.key, text) : await sendNote(server, slug, text);
+    if (vault && result.ok) vault.items = null;
     await handle(result, slug, () => {
         // Also after a retry that followed the password, so the box only clears once the note is in
         if ($('text').value === text) {
@@ -303,7 +316,10 @@ async function upload(file) {
     if (!slug || !file) return;
     show(`Adding ${file.name}…`);
     // A big file goes up in pieces: say how far it got
-    const result = await sendFile(server, slug, file, { onProgress: done => show(`Adding ${file.name}… ${Math.floor(done * 100)}%`) });
+    const onProgress = done => show(`Adding ${file.name}… ${Math.floor(done * 100)}%`);
+    const vault = vaultReady(slug);
+    const result = vault ? await vaultUpload(server, slug, vault.key, file, { onProgress }) : await sendFile(server, slug, file, { onProgress });
+    if (vault && result.ok) vault.items = null;
     await handle(result, slug, () => {
         show(`Added ${file.name}.`);
         loadNotes();
@@ -375,10 +391,16 @@ $('unlock-form').addEventListener('submit', async event => {
     event.preventDefault();
     const slug = currentStash();
     if (!slug) return;
-    const json = { password: $('password').value };
-    if ($('session').value) json.session = $('session').value;
-    const result = await api(server, `${stashPath(slug)}/unlock`, { method: 'POST', json });
-    if (!result.ok) return show(errorText(result), true);
+    if ($('unlock-form').dataset.vault && vaultOf(slug)) {
+        show('Opening the Vault…');
+        const problem = await unlockVault(slug, $('password').value, $('session').value || '24h', $('vault-keep-box').checked);
+        if (problem) return show(problem, true);
+    } else {
+        const json = { password: $('password').value };
+        if ($('session').value) json.session = $('session').value;
+        const result = await api(server, `${stashPath(slug)}/unlock`, { method: 'POST', json });
+        if (!result.ok) return show(errorText(result), true);
+    }
     $('password').value = '';
     $('unlock-form').hidden = true;
     show(`Unlocked ${slug}.`);
@@ -518,7 +540,7 @@ function noteRow(slug, item, role) {
     main.append(el('div', 'note-title', shortcodes(isFile ? item.title || item.fileName : item.title)), el('div', 'note-meta', meta.join(' · ')));
     row.append(main);
     // A file is listed by name only; a secret note is copied without being shown, as on the stash page
-    if (!isFile && !item.burn) row.append(copyButton(item.text));
+    if (!isFile && !item.burn && !item.unreadable) row.append(copyButton(item.text));
     if (item.burn && role === 'full') row.append(revealButton(slug, item, row));
     return row;
 }
@@ -527,8 +549,129 @@ const LIST_LIMIT = 20;
 let listSeq = 0;
 let searchTimer = null;
 
+// ---- Vault stashes (see common.js and vault.js) ----
+// What the popup knows of the open stash when it is a Vault: its details from the server (`blob`, the wrapped keys, comes
+// once the browser may read the stash; before that only `kdf`, how to stretch the passphrase), the opened key, and the
+// whole list, opened. The server cannot search or cut what it cannot read, so a Vault is read whole and searched here.
+let vault = null;
+const VAULT_PAGE = 200;
+
+const vaultOf = slug => (vault && vault.slug === slug ? vault : null);
+const vaultReady = slug => (vault && vault.slug === slug && vault.key ? vault : null);
+
+function learnVault(slug, details, { locked = false } = {}) {
+    const known = vaultOf(slug);
+    const blob = details && details.wrapped ? details : known && known.blob;
+    // Other wrapped keys: the stash was made again under the same name, so the key opened before is not its key
+    const sameKeys = known && known.blob && blob && known.blob.wrapped === blob.wrapped;
+    vault = { slug, kdf: (details && details.kdf) || (known && known.kdf), blob: blob || null, key: sameKeys ? known.key : null, items: null, role: known ? known.role : null, locked };
+    return vault;
+}
+
+// The key this browser kept for the Vault, if there is one
+async function recallKey(v) {
+    if (!v.key && v.blob) v.key = await recallVaultKey(server, v.slug, v.blob.wrapped);
+    return v.key;
+}
+
+// After the server refused plain text or a plain file: asks what the stash is, then opens it or asks for the passphrase
+async function findVault(slug) {
+    const probe = await probeStash(server, slug);
+    if (!probe.vault) return show(probe.error ? errorText(probe.error) : 'This stash could not be read.', true);
+    const v = learnVault(slug, probe.vault, { locked: Boolean(probe.locked) });
+    if (await recallKey(v)) {
+        const again = retry;
+        retry = null;
+        if (again) again();
+        return;
+    }
+    await showUnlock(v);
+    show(v.locked ? 'This Vault is locked. Enter its passphrase.' : 'This is a Vault. Enter its passphrase to add to it.', true);
+}
+
+// The passphrase opens the stash key in the popup; only a key made from it goes to the server, and only when the stash
+// still needs unlocking there. Resolves to an error message, or null when the Vault is open.
+async function unlockVault(slug, passphrase, session, keep) {
+    const V = globalThis.StashlyVault;
+    const v = vaultOf(slug);
+    try {
+        let opened = v.blob ? await V.openWithPassphrase(passphrase, v.blob) : null;
+        if (v.locked || !v.blob) {
+            const authKey = opened ? opened.authKey : await V.authKeyFor(passphrase, v.kdf);
+            const result = await api(server, `${stashPath(slug)}/unlock`, { method: 'POST', json: { password: authKey, session } });
+            if (!result.ok) return result.status === 401 ? 'That passphrase is not right.' : errorText(result);
+            v.locked = false;
+        }
+        if (!opened) {
+            // Now the server sends the wrapped keys
+            const probe = await probeStash(server, slug);
+            if (!probe.vault || !probe.vault.wrapped) return 'Could not open the Vault.';
+            v.blob = probe.vault;
+            opened = await V.openWithPassphrase(passphrase, v.blob);
+        }
+        v.key = opened.stashKey;
+        v.items = null;
+        if (keep) await keepVaultKey(server, slug, v.key, v.blob.wrapped, session);
+        else await forgetVaultKey(server, slug);
+        return null;
+    } catch (err) {
+        return err && err.code === 'WRONG_PASSPHRASE' ? 'That passphrase is not right.' : 'Could not open the Vault.';
+    }
+}
+
+// Forgets the key on this device; the next open asks for the passphrase again
+async function lockVault(slug) {
+    const v = vaultOf(slug);
+    if (!v) return;
+    await forgetVaultKey(server, slug);
+    v.key = null;
+    v.items = null;
+    retry = () => loadNotes();
+    $('notes').replaceChildren();
+    $('notes-info').textContent = 'Locked on this device.';
+    await showUnlock(v);
+}
+
+// Every page of a Vault, opened. Resolves to the error result, or null.
+async function readVault(v) {
+    let items = [];
+    for (let offset = 0; ; ) {
+        const result = await api(server, `${stashPath(v.slug)}/query`, { method: 'POST', json: { limit: VAULT_PAGE, offset, preview: false } });
+        if (!result.ok) return result;
+        const page = result.data.items || [];
+        v.role = result.data.role;
+        items = items.concat(page);
+        if (!result.data.hasMore || !page.length) break;
+        offset += page.length;
+    }
+    v.items = await globalThis.StashlyVault.decryptDeep(v.key, items);
+    return null;
+}
+
+function renderList(slug, { role, total, items }, search, isVault) {
+    $('notes').replaceChildren(...items.map(item => noteRow(slug, item, role)));
+    let info;
+    if (role === 'drop') info = 'This drop-box link can add things but cannot read them.';
+    else if (!items.length) info = search ? 'Nothing matches.' : 'No clips yet. Add one above.';
+    else if (total > items.length) info = `The newest ${items.length} of ${total}${search ? ' matches' : ''}. Search to find others.`;
+    else info = search ? `${total} match${total === 1 ? '' : 'es'}.` : '';
+    const line = [info];
+    if (isVault) {
+        const lock = button('Lock', 'Forget the Vault key on this device');
+        lock.className = 'link';
+        lock.addEventListener('click', () => lockVault(slug));
+        line.unshift('🔐 Vault · ');
+        line.push(info ? ' · ' : '', lock);
+    }
+    $('notes-info').replaceChildren(...line);
+    if (restoreScroll !== null) {
+        $('notes').scrollTop = restoreScroll;
+        restoreScroll = null;
+    }
+}
+
 // The newest notes of the stash, or those matching the search. The search runs on the server (in the request
-// body, so the words stay out of addresses), and only LIST_LIMIT items come back.
+// body, so the words stay out of addresses), and only LIST_LIMIT items come back. A Vault is searched here instead.
 async function loadNotes() {
     clearTimeout(searchTimer);
     const slug = parseStash(stashInput.value);
@@ -539,29 +682,54 @@ async function loadNotes() {
         return;
     }
     const search = $('search').value.trim();
+    $('notes-info').textContent = search ? 'Searching…' : 'Loading…';
+    if (vaultReady(slug)) return listVault(slug, search, seq);
     const json = { limit: LIST_LIMIT };
     if (search) json.search = search;
-    $('notes-info').textContent = search ? 'Searching…' : 'Loading…';
     const result = await api(server, `${stashPath(slug)}/query`, { method: 'POST', json });
     // A newer search or another stash has been asked for since
     if (seq !== listSeq) return;
     if (!result.ok) $('notes-info').textContent = '';
+    if (result.ok && result.data && result.data.vault) {
+        // A Vault this browser may read: open it with the kept key, or ask for the passphrase
+        const v = learnVault(slug, result.data.vault);
+        if (await recallKey(v)) {
+            fillRecent(await rememberStash(slug));
+            return seq === listSeq ? listVault(slug, search, seq) : undefined;
+        }
+        if (seq !== listSeq) return;
+        retry = () => loadNotes();
+        $('notes').replaceChildren();
+        $('notes-info').textContent = 'This Vault is encrypted in the browser.';
+        await showUnlock(v);
+        return show('Enter the passphrase to open this Vault.', true);
+    }
+    if (result.ok && vaultOf(slug)) vault = null;
     await handle(result, slug, () => {
-        const { role, total } = result.data;
         // An older server ignores the limit, so it is applied here too
         const items = (result.data.items || []).slice(0, LIST_LIMIT);
-        $('notes').replaceChildren(...items.map(item => noteRow(slug, item, role)));
-        let info;
-        if (role === 'drop') info = 'This drop-box link can add things but cannot read them.';
-        else if (!items.length) info = search ? 'Nothing matches.' : 'No clips yet. Add one above.';
-        else if (total > items.length) info = `The newest ${items.length} of ${total}${search ? ' matches' : ''}. Search to find others.`;
-        else info = search ? `${total} match${total === 1 ? '' : 'es'}.` : '';
-        $('notes-info').textContent = info;
-        if (restoreScroll !== null) {
-            $('notes').scrollTop = restoreScroll;
-            restoreScroll = null;
-        }
+        renderList(slug, { role: result.data.role, total: result.data.total, items }, search, false);
     }, () => loadNotes());
+}
+
+async function listVault(slug, search, seq) {
+    const v = vaultOf(slug);
+    if (!v.items) {
+        const failed = await readVault(v);
+        if (seq !== listSeq) return;
+        if (failed) {
+            $('notes-info').textContent = '';
+            // The stash needs unlocking on the server again (the sign-in ended); the key is still good
+            if (failed.status === 401) v.locked = true;
+            return handle(failed, slug, () => {}, () => loadNotes());
+        }
+    }
+    if (seq !== listSeq) return;
+    $('unlock-form').hidden = true;
+    fillRecent(await rememberStash(slug));
+    if (seq !== listSeq) return;
+    const page = globalThis.StashlyVault.localQuery(v.items, { search, limit: LIST_LIMIT });
+    renderList(slug, { role: v.role, total: page.total, items: page.items }, search, true);
 }
 
 stashInput.addEventListener('input', saveView);

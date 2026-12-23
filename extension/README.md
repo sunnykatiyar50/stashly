@@ -20,6 +20,13 @@ Stashly page. It has no build step: load this folder as it is.
   stash it becomes a submenu. The toolbar button shows **OK**, or **!** with the reason in its tooltip.
 - **Password-protected stashes**: the popup asks for the password the first time and then retries what you were doing.
   It uses the same sign-in cookie as the Stashly page, so unlocking in one unlocks the other.
+- **Vault stashes**: the popup asks for the passphrase and opens the Vault itself, with the stash page's own code
+  (`vault.js`, a copy of `src/views/vault.js`). The passphrase never leaves the popup. Notes and files are encrypted
+  before they are sent and decrypted in the popup, and the search runs there. With **Keep it open on this device**
+  ticked (the default), the key is kept in the extension's own storage for as long as you chose to stay signed in, so
+  the next popup and **Send to Stashly** can use it. It can't be read out, but anyone using this browser profile can use it
+  until then. **Lock**, under the clips, forgets it. Without a kept key, Send to Stashly refuses to send to a Vault,
+  and the server refuses plain text in a Vault anyway. A forgotten passphrase is recovered on the stash page.
 
 ## Load it
 

@@ -55,7 +55,7 @@ test('each browser gets only the manifest keys it uses', () => {
     assert.equal(firefox.version, '1.8.0');
     assert.equal(firefox.version_name, undefined);
     assert.equal(firefox.background.service_worker, undefined);
-    assert.deepEqual(firefox.background.scripts, ['common.js', 'background.js']);
+    assert.deepEqual(firefox.background.scripts, ['vault.js', 'common.js', 'background.js']);
     assert.equal(firefox.browser_specific_settings.gecko.id, source.browser_specific_settings.gecko.id);
 
     // The source object is left alone

@@ -1,6 +1,6 @@
 // The context menu: "Send to Stashly" for selected text, a link or the page, into one of the recent stashes.
 // Chrome runs this as a service worker (common.js is imported here); Firefox loads both files as background scripts.
-if (typeof importScripts === 'function' && typeof ext === 'undefined') importScripts('common.js');
+if (typeof importScripts === 'function' && typeof ext === 'undefined') importScripts('vault.js', 'common.js');
 
 const ROOT = 'stashly-send';
 const CONTEXTS = ['selection', 'link', 'page'];
@@ -58,7 +58,17 @@ async function sendFromMenu(info) {
     // The selection wins, then the link, then the page itself
     const text = info.selectionText || info.linkUrl || info.pageUrl;
     if (!text) return;
-    const result = await sendNote(server, slug, text);
+    // A Vault takes only sealed text: with the key kept by the popup it is sealed here, without it nothing is sent
+    const probe = await probeStash(server, slug);
+    if (probe.locked && probe.vault) return flash(false, `${slug} is a locked Vault. Open the popup to unlock it.`);
+    let result;
+    if (probe.vault) {
+        const key = await recallVaultKey(server, slug, probe.vault.wrapped);
+        if (!key) return flash(false, `${slug} is a Vault. Open it in the popup first, with "Keep it open" ticked.`);
+        result = await sendVaultNote(server, slug, key, text);
+    } else {
+        result = await sendNote(server, slug, text);
+    }
     if (result.ok) {
         await rememberStash(slug);
         return flash(true, `Sent to ${slug}`);

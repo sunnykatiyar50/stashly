@@ -28,12 +28,13 @@
         </section>
 
         <form id="unlock-form" hidden>
-            <p class="hint">This stash has a password.</p>
+            <p id="unlock-hint" class="hint">This stash has a password.</p>
             <div class="row">
                 <input id="password" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
                 <select id="session" aria-label="Stay signed in for"></select>
                 <button type="submit">Unlock</button>
             </div>
+            <label id="vault-keep" class="check" title="Keeps the Vault's key in this browser for as long as you stay signed in, so the next popup and Send to Stashly can use it. Anyone using this browser can then open the Vault. Untick it on a shared computer." hidden><input id="vault-keep-box" type="checkbox" checked> Keep it open on this device while signed in</label>
         </form>
 
         <form id="note-form" hidden>
@@ -53,6 +54,7 @@
         </section>
     </main>
     <div id="drop-hint" hidden>Drop to upload</div>
+    <script src="vault.js"></script>
     <script src="common.js"></script>
     <script src="emoji.js"></script>
     <script src="popup.js"></script>
