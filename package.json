@@ -23,7 +23,7 @@
     "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
-    "mailparser": "3.15.2",
+    "mailparser": "3.15.5",
     "smtp-server": "3.21.9",
     "supertest": "^7.3.1"
   },
