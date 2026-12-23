@@ -4,16 +4,29 @@ A small Manifest V3 extension for Chrome, Edge and Firefox. It lets you use a st
 Stashly page. It has no build step: load this folder as it is.
 
 - **Popup** (toolbar button, or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>): type a stash name and choose **Open**
-  to see its clips right in the popup (the last five stashes are remembered and open by themselves). Type or paste
-  text and choose **Add** (or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). The clipboard icon adds what is on the clipboard, and
-  the paperclip icon, or dropping a file onto the popup, adds a file. Each clip has a copy icon. The search box finds
+  to see its clips right in the popup (the last five stashes are remembered and open by themselves). The **+** icon
+  opens the add form (<kbd>Escape</kbd> in an empty box closes it again): type or paste text and choose **Add** (or
+  <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). The clipboard icon adds what is on the clipboard, and the paperclip icon adds a
+  file. Dropping a file onto the popup adds it even while the form is closed. Each clip has a copy icon. The search box finds
   older clips. The ↗ icon next to **Open** opens the stash in a browser tab.
+  The list icon next to the stash box shows your stashes, as on the Stashly home page: pinned first, then your groups,
+  then Created by You, Shared: Can Edit, Shared: View Only and Password Required. Type to filter by name or group,
+  use the arrow keys or Enter to pick one, and Escape to close it. It opens by itself when no stash is chosen yet. It
+  needs you to be signed in to Stashly in the same browser; the order you dragged groups and sections into on the
+  home page stays on that page. The stash box also suggests all your stashes, not only the recent ones.
   Closing the popup loses nothing. It reopens on the same stash, with the same search, any half-typed text, and the
   list scrolled to the same place.
 - **Right-click → Send to Stashly**: sends the selected text, the link or the page address. With more than one recent
   stash it becomes a submenu. The toolbar button shows **OK**, or **!** with the reason in its tooltip.
 - **Password-protected stashes**: the popup asks for the password the first time and then retries what you were doing.
   It uses the same sign-in cookie as the Stashly page, so unlocking in one unlocks the other.
+- **Vault stashes**: the popup asks for the passphrase and opens the Vault itself, with the stash page's own code
+  (`vault.js`, a copy of `src/views/vault.js`). The passphrase never leaves the popup. Notes and files are encrypted
+  before they are sent and decrypted in the popup, and the search runs there. With **Keep it open on this device**
+  ticked (the default), the key is kept in the extension's own storage for as long as you chose to stay signed in, so
+  the next popup and **Send to Stashly** can use it. It can't be read out, but anyone using this browser profile can use it
+  until then. **Lock**, under the clips, forgets it. Without a kept key, Send to Stashly refuses to send to a Vault,
+  and the server refuses plain text in a Vault anyway. A forgotten passphrase is recovered on the stash page.
 
 ## Load it
 

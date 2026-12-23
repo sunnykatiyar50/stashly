@@ -12,7 +12,7 @@
     "options_ui": { "page": "options.html", "open_in_tab": true },
     "background": {
         "service_worker": "background.js",
-        "scripts": ["common.js", "background.js"]
+        "scripts": ["vault.js", "common.js", "background.js"]
     },
     "permissions": ["storage", "contextMenus"],
     "optional_permissions": ["clipboardRead"],

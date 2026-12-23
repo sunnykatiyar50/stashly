@@ -72,8 +72,8 @@ class FileController extends StashPart {
         // A Vault file is encrypted in the page: its name arrives sealed, its bytes start with the vault file marker, and the server
         // can judge nothing else about it (not its type, not its content)
         if (stash.vault) {
-            if (!isSealed(rawName, 1500)) return { status: 400, error: 'The name of a file in a Vault is sent sealed.' };
-            if (head && !hasFileMagic(head)) return { status: 415, error: 'Files in a Vault are sent encrypted.' };
+            if (!isSealed(rawName, 1500)) return { status: 400, error: 'The name of a file in a Vault is sent sealed.', vault: true };
+            if (head && !hasFileMagic(head)) return { status: 415, error: 'Files in a Vault are sent encrypted.', vault: true };
             const sealedTitle = parseSealedTitle(rawTitle);
             if (sealedTitle.error) return { status: 400, error: sealedTitle.error, field: 'title' };
             return { fileName: rawName, mime: 'application/octet-stream', title: sealedTitle.value };
@@ -118,7 +118,7 @@ class FileController extends StashPart {
             }
         }
         const meta = this.fileMeta({ stash: req.stash, rawName, rawTitle, head, nameError: 'The file needs a name (X-File-Name header).' });
-        if (meta.error) return res.status(meta.status).json({ error: meta.error, ...(meta.field ? { field: meta.field } : {}) });
+        if (meta.error) return res.status(meta.status).json({ error: meta.error, ...(meta.field ? { field: meta.field } : {}), ...(meta.vault ? { vault: true } : {}) });
 
         const problem = this.limitProblem(stash, { file: true, size });
         if (problem) return res.status(problem.status).json({ error: problem.error });
@@ -189,7 +189,7 @@ class FileController extends StashPart {
         }
 
         const meta = this.fileMeta({ stash: req.stash, rawName: body.name, rawTitle: body.title, nameError: 'The file needs a name.' });
-        if (meta.error) return res.status(meta.status).json({ error: meta.error, ...(meta.field ? { field: meta.field } : {}) });
+        if (meta.error) return res.status(meta.status).json({ error: meta.error, ...(meta.field ? { field: meta.field } : {}), ...(meta.vault ? { vault: true } : {}) });
         if (size > this.config.maxFileBytes) {
             return res.status(413).json({ error: `A file can be at most ${Math.round(this.config.maxFileBytes / 1048576)} MB.`, field: 'size' });
         }

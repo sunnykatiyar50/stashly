@@ -99,13 +99,12 @@ const CHUNK_SIZE = 4 * 1024 * 1024;
 const CHUNK_RETRIES = 3;
 
 // Sends a file. Resolves to { ok, status, data } like api(). onProgress(fraction) is called as pieces of a big file arrive.
-function sendFile(server, slug, file, { onProgress, retryDelayMs = 1000 } = {}) {
-    if (file.size > CHUNKED_ABOVE) return sendInPieces(server, slug, file, { onProgress, retryDelayMs });
-    return api(server, `${stashPath(slug)}/files`, {
-        method: 'POST',
-        body: file,
-        headers: { 'X-File-Name': encodeURIComponent(file.name), 'Content-Type': file.type || 'application/octet-stream' },
-    });
+// name and title replace the file's own name and add a title: a Vault file sends both sealed (see vaultUpload()).
+function sendFile(server, slug, file, { onProgress, retryDelayMs = 1000, name = file.name, title = '' } = {}) {
+    if (file.size > CHUNKED_ABOVE) return sendInPieces(server, slug, file, { onProgress, retryDelayMs, name, title });
+    const headers = { 'X-File-Name': encodeURIComponent(name), 'Content-Type': file.type || 'application/octet-stream' };
+    if (title) headers['X-Title'] = encodeURIComponent(title);
+    return api(server, `${stashPath(slug)}/files`, { method: 'POST', body: file, headers });
 }
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -113,8 +112,8 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 // Start the upload (the server checks the name, size and quotas before any byte is sent), send each piece at the offset
 // the server expects, then complete it. A piece that fails is tried again after asking the server where the upload
 // stands; one that keeps failing cancels the upload, so nothing is left half done on the server.
-async function sendInPieces(server, slug, file, { onProgress, retryDelayMs }) {
-    const started = await api(server, `${stashPath(slug)}/uploads`, { method: 'POST', json: { name: file.name, size: file.size } });
+async function sendInPieces(server, slug, file, { onProgress, retryDelayMs, name, title }) {
+    const started = await api(server, `${stashPath(slug)}/uploads`, { method: 'POST', json: { name, size: file.size, ...(title ? { title } : {}) } });
     if (!started.ok) return started;
     const url = `${stashPath(slug)}/uploads/${encodeURIComponent(started.data.id)}`;
     const piece = Math.min(CHUNK_SIZE, started.data.chunkSize || CHUNK_SIZE);
@@ -155,4 +154,86 @@ async function sendInPieces(server, slug, file, { onProgress, retryDelayMs }) {
         if (done.ok || tries >= CHUNK_RETRIES || !(done.status === 0 || done.status >= 500)) return done.ok ? done : giveUp(done);
         await pause(retryDelayMs * 2 ** tries);
     }
+}
+
+// ---- Vault stashes ----
+// A Vault's notes and files are encrypted in the browser (vault.js, the same file as the stash page's src/views/vault.js;
+// test/extension-vault.test.js keeps them identical). The passphrase never leaves the popup. The stash key it opens is a
+// non-extractable CryptoKey: like the stash page, it is kept in this extension's IndexedDB for as long as the person chose
+// to stay signed in (unless they untick "Keep it open"), so the next popup and the context menu can use it.
+// Nothing can read the key out, but anyone using this browser profile can use it until it ends.
+
+const VAULT_HOUR = 60 * 60 * 1000;
+const VAULT_KEEP = { '30m': VAULT_HOUR / 2, '2h': 2 * VAULT_HOUR, '12h': 12 * VAULT_HOUR, '24h': 24 * VAULT_HOUR, '7d': 168 * VAULT_HOUR, '30d': 720 * VAULT_HOUR };
+const vaultKeyId = (server, slug) => `${server}|${slug}`;
+
+function vaultDb() {
+    return new Promise((resolve, reject) => {
+        if (!globalThis.indexedDB) return reject(new Error('no storage'));
+        const request = indexedDB.open('stashly-vault', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('keys', { keyPath: 'id' });
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+}
+
+async function vaultStore(mode, run) {
+    const db = await vaultDb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction('keys', mode);
+        const request = run(tx.objectStore('keys'));
+        tx.oncomplete = () => {
+            db.close();
+            resolve(request && request.result);
+        };
+        tx.onerror = tx.onabort = () => {
+            db.close();
+            reject(tx.error);
+        };
+    });
+}
+
+function keepVaultKey(server, slug, key, wrapped, session) {
+    const until = Date.now() + (VAULT_KEEP[session] || VAULT_KEEP['24h']);
+    return vaultStore('readwrite', store => store.put({ id: vaultKeyId(server, slug), key, wrapped, until })).catch(() => { /* not kept */ });
+}
+
+function forgetVaultKey(server, slug) {
+    return vaultStore('readwrite', store => store.delete(vaultKeyId(server, slug))).catch(() => { /* nothing kept */ });
+}
+
+// The kept key, when it is still in date and belongs to this very vault (a stash made again under the same name has
+// other keys, told apart by the wrapped key the server sends)
+async function recallVaultKey(server, slug, wrapped) {
+    let row = null;
+    try {
+        row = await vaultStore('readonly', store => store.get(vaultKeyId(server, slug)));
+    } catch {
+        return null;
+    }
+    if (row && row.key && row.wrapped === wrapped && row.until > Date.now()) return row.key;
+    if (row) forgetVaultKey(server, slug);
+    return null;
+}
+
+// Asks the server what the stash is: { vault } with the full vault details when it is a Vault this browser may read
+// (signed in or unlocked), { locked, vault } when it needs its password or passphrase first, {} for a normal stash.
+async function probeStash(server, slug) {
+    const result = await api(server, `${stashPath(slug)}/query`, { method: 'POST', json: { limit: 1, offset: 0, preview: false } });
+    const data = result.data && typeof result.data === 'object' ? result.data : {};
+    if (result.ok) return data.vault ? { vault: data.vault } : {};
+    if (result.status === 401 && data.locked) return { locked: true, vault: data.vault || null };
+    return { error: result };
+}
+
+// A note's text, sealed with the stash key
+function sendVaultNote(server, slug, key, text) {
+    return globalThis.StashlyVault.encryptRequest(key, 'POST', '/notes', { text })
+        .then(json => api(server, `${stashPath(slug)}/notes`, { method: 'POST', json }));
+}
+
+// A file sealed in blocks, with its name and type sealed too
+async function vaultUpload(server, slug, key, file, options = {}) {
+    const prepared = await globalThis.StashlyVault.prepareUpload(key, file, file.name, '');
+    return sendFile(server, slug, prepared.file, { ...options, name: prepared.name, title: prepared.title });
 }

@@ -70,8 +70,9 @@ pre {
     border: 1px solid var(--border);
     border-radius: 6px;
 }
-/* The status sits on the Add row, after the buttons */
-#status { flex: 1; min-width: 0; margin: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The status line sits under the add form (or under the stash box while the form is hidden) */
+#status { margin: 0 0 8px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#status:empty { display: none; }
 /* Square buttons that hold only an icon */
 .icon { display: inline-grid; place-items: center; padding: 6px; line-height: 0; }
 .icon svg { display: block; }
@@ -102,6 +103,44 @@ input[type="search"] { width: 100%; }
 .note button.done { color: var(--ok); border-color: var(--ok); }
 .note-text { max-height: 120px; }
 #notes-info { margin: 0; }
+/* The list of your stashes, under the stash box */
+#pick-stash.active, #toggle-add.active { border-color: var(--accent); color: var(--accent); }
+#picker {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px;
+}
+#picker-filter { width: 100%; }
+#picker-list { max-height: 300px; overflow-y: auto; margin-top: 4px; }
+#picker-list:empty { display: none; }
+#picker-info { margin: 4px 0 0; }
+#picker-info:empty { display: none; }
+#picker-info button { padding: 2px 8px; font-size: 12px; }
+.pick-title {
+    margin: 8px 4px 2px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+.pick-section:first-child .pick-title { margin-top: 2px; }
+.pick {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    width: 100%;
+    padding: 4px 6px;
+    border: 0;
+    background: transparent;
+    font-weight: 400;
+    text-align: left;
+}
+.pick:hover, .pick:focus-visible { background: var(--field); outline: 1px solid var(--border); }
+.pick.current { color: var(--accent); font-weight: 600; }
+.pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pick-slug, .pick-facts { color: var(--muted); font-size: 12px; }
+.pick-slug { max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 .ok { color: var(--ok); }
 .error { color: var(--error); }
 [hidden] { display: none !important; }
@@ -116,3 +155,7 @@ input[type="search"] { width: 100%; }
     font-weight: 600;
     pointer-events: none;
 }
+/* "Keep it open" under the Vault passphrase */
+label.check { display: flex; gap: 6px; align-items: center; margin: 6px 0 0; font-weight: 400; font-size: 12px; color: var(--muted); }
+/* A button that reads as a link, in a line of text */
+button.link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }

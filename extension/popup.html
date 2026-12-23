@@ -15,28 +15,37 @@
         <form id="stash-form" class="row">
             <input id="stash" list="recent" placeholder="Stash name or link" aria-label="Stash" autocomplete="off" spellcheck="false" required>
             <datalist id="recent"></datalist>
+            <button id="pick-stash" type="button" class="icon" title="Choose from your stashes" aria-label="Choose from your stashes" aria-expanded="false" aria-controls="picker"></button>
+            <button id="toggle-add" type="button" class="icon" title="Add a clip" aria-label="Add a clip" aria-expanded="false" aria-controls="note-form"></button>
             <button id="open-stash" type="submit" title="Show this stash's clips here">Open</button>
             <button id="open-tab" type="button" class="icon" title="Open the stash in a browser tab" aria-label="Open the stash in a browser tab"></button>
         </form>
 
+        <section id="picker" hidden>
+            <input id="picker-filter" type="search" placeholder="Find a stash" aria-label="Find a stash" autocomplete="off" spellcheck="false">
+            <div id="picker-list" aria-label="Your stashes"></div>
+            <p id="picker-info" class="hint" aria-live="polite"></p>
+        </section>
+
         <form id="unlock-form" hidden>
-            <p class="hint">This stash has a password.</p>
+            <p id="unlock-hint" class="hint">This stash has a password.</p>
             <div class="row">
                 <input id="password" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
                 <select id="session" aria-label="Stay signed in for"></select>
                 <button type="submit">Unlock</button>
             </div>
+            <label id="vault-keep" class="check" title="Keeps the Vault's key in this browser for as long as you stay signed in, so the next popup and Send to Stashly can use it. Anyone using this browser can then open the Vault. Untick it on a shared computer." hidden><input id="vault-keep-box" type="checkbox" checked> Keep it open on this device while signed in</label>
         </form>
 
-        <form id="note-form">
+        <form id="note-form" hidden>
             <textarea id="text" rows="3" placeholder="Type or paste text to add, or drop a file here" aria-label="Text to add"></textarea>
             <div class="row">
                 <button id="add" type="submit">Add</button>
                 <button id="send-clipboard" type="button" class="icon" title="Add what is on the clipboard" aria-label="Add what is on the clipboard"></button>
                 <label id="file-button" class="button icon" title="Add a file (or drop one onto this window)" aria-label="Add a file"><input id="file" type="file" hidden></label>
-                <p id="status" role="status"></p>
             </div>
         </form>
+        <p id="status" role="status"></p>
 
         <section class="clips">
             <input id="search" type="search" placeholder="Search clips" aria-label="Search the stash" autocomplete="off" spellcheck="false">
@@ -45,6 +54,7 @@
         </section>
     </main>
     <div id="drop-hint" hidden>Drop to upload</div>
+    <script src="vault.js"></script>
     <script src="common.js"></script>
     <script src="emoji.js"></script>
     <script src="popup.js"></script>
