@@ -15,9 +15,16 @@
         <form id="stash-form" class="row">
             <input id="stash" list="recent" placeholder="Stash name or link" aria-label="Stash" autocomplete="off" spellcheck="false" required>
             <datalist id="recent"></datalist>
+            <button id="pick-stash" type="button" class="icon" title="Choose from your stashes" aria-label="Choose from your stashes" aria-expanded="false" aria-controls="picker"></button>
             <button id="open-stash" type="submit" title="Show this stash's clips here">Open</button>
             <button id="open-tab" type="button" class="icon" title="Open the stash in a browser tab" aria-label="Open the stash in a browser tab"></button>
         </form>
+
+        <section id="picker" hidden>
+            <input id="picker-filter" type="search" placeholder="Find a stash" aria-label="Find a stash" autocomplete="off" spellcheck="false">
+            <div id="picker-list" aria-label="Your stashes"></div>
+            <p id="picker-info" class="hint" aria-live="polite"></p>
+        </section>
 
         <form id="unlock-form" hidden>
             <p class="hint">This stash has a password.</p>

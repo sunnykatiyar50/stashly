@@ -102,6 +102,44 @@ input[type="search"] { width: 100%; }
 .note button.done { color: var(--ok); border-color: var(--ok); }
 .note-text { max-height: 120px; }
 #notes-info { margin: 0; }
+/* The list of your stashes, under the stash box */
+#pick-stash.active { border-color: var(--accent); color: var(--accent); }
+#picker {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px;
+}
+#picker-filter { width: 100%; }
+#picker-list { max-height: 300px; overflow-y: auto; margin-top: 4px; }
+#picker-list:empty { display: none; }
+#picker-info { margin: 4px 0 0; }
+#picker-info:empty { display: none; }
+#picker-info button { padding: 2px 8px; font-size: 12px; }
+.pick-title {
+    margin: 8px 4px 2px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+.pick-section:first-child .pick-title { margin-top: 2px; }
+.pick {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    width: 100%;
+    padding: 4px 6px;
+    border: 0;
+    background: transparent;
+    font-weight: 400;
+    text-align: left;
+}
+.pick:hover, .pick:focus-visible { background: var(--field); outline: 1px solid var(--border); }
+.pick.current { color: var(--accent); font-weight: 600; }
+.pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pick-slug, .pick-facts { color: var(--muted); font-size: 12px; }
+.pick-slug { max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 .ok { color: var(--ok); }
 .error { color: var(--error); }
 [hidden] { display: none !important; }

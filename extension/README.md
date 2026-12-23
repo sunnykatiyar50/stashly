@@ -8,6 +8,11 @@ Stashly page. It has no build step: load this folder as it is.
   text and choose **Add** (or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). The clipboard icon adds what is on the clipboard, and
   the paperclip icon, or dropping a file onto the popup, adds a file. Each clip has a copy icon. The search box finds
   older clips. The ↗ icon next to **Open** opens the stash in a browser tab.
+  The list icon next to the stash box shows your stashes, as on the Stashly home page: pinned first, then your groups,
+  then Created by You, Shared: Can Edit, Shared: View Only and Password Required. Type to filter by name or group,
+  use the arrow keys or Enter to pick one, and Escape to close it. It opens by itself when no stash is chosen yet. It
+  needs you to be signed in to Stashly in the same browser; the order you dragged groups and sections into on the
+  home page stays on that page. The stash box also suggests all your stashes, not only the recent ones.
   Closing the popup loses nothing. It reopens on the same stash, with the same search, any half-typed text, and the
   list scrolled to the same place.
 - **Right-click → Send to Stashly**: sends the selected text, the link or the page address. With more than one recent

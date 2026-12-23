@@ -15,6 +15,7 @@ const ICONS = {
     external: ['<path d="M15 3h6v6"/>', '<path d="M10 14 21 3"/>', '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'],
     clipboard: ['<rect x="8" y="2" width="8" height="4" rx="1"/>', '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>', '<path d="M12 11v6"/>', '<path d="M9 14h6"/>'],
     paperclip: ['<path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 0 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8l8.5-8.5"/>'],
+    list: ['<path d="M8 6h13"/>', '<path d="M8 12h13"/>', '<path d="M8 18h13"/>', '<path d="M3 6h.01"/>', '<path d="M3 12h.01"/>', '<path d="M3 18h.01"/>'],
 };
 const SVG = 'http://www.w3.org/2000/svg';
 function icon(name) {
@@ -42,8 +43,144 @@ function currentStash() {
     return slug;
 }
 
-function fillRecent(recent) {
-    $('recent').replaceChildren(...recent.map(slug => Object.assign(document.createElement('option'), { value: slug })));
+// The suggestions under the stash box: the recent ones first, then the rest of your stashes (with their names)
+let lastRecent = [];
+function fillRecent(recent = lastRecent) {
+    lastRecent = recent;
+    const options = recent.map(slug => Object.assign(document.createElement('option'), { value: slug }));
+    for (const stash of myStashes || []) {
+        if (recent.includes(stash.slug)) continue;
+        const option = Object.assign(document.createElement('option'), { value: stash.slug });
+        if (stash.label && stash.label !== stash.slug) option.label = shortcodes(stash.label);
+        options.push(option);
+    }
+    $('recent').replaceChildren(...options);
+}
+
+// ---- Your stashes (the list on the Stashly home page) ----
+// Fetched once per popup with the same sign-in cookie as the page. null: not asked yet or could not be read.
+let myStashes = null;
+let myStashesState = 'idle'; // idle | loading | ready | signed-out | off | error
+let myStashesError = '';
+
+async function loadMyStashes() {
+    myStashesState = 'loading';
+    renderPicker();
+    const result = await api(server, '/api/me/stashes');
+    if (result.ok && result.data && Array.isArray(result.data.stashes)) {
+        myStashes = result.data.stashes;
+        myStashesState = 'ready';
+        fillRecent();
+    } else if (result.status === 401) {
+        myStashesState = 'signed-out';
+    } else if (result.status === 404) {
+        // The server has no user accounts: there is no list to pick from
+        myStashesState = 'off';
+        $('pick-stash').hidden = true;
+        closePicker();
+    } else {
+        myStashesState = 'error';
+        myStashesError = errorText(result);
+    }
+    renderPicker();
+}
+
+// The same sections as the home page: pinned first, then your groups (A to Z), then by what you can do.
+// A stash is listed once, in the first section it belongs to. The order you dragged things into on the page is kept
+// in that page's own storage, which the extension cannot read.
+function pickerSections(stashes) {
+    const sections = [];
+    const used = new Set();
+    const add = (title, list) => {
+        const fresh = list.filter(stash => !used.has(stash.slug));
+        fresh.forEach(stash => used.add(stash.slug));
+        if (fresh.length) sections.push({ title, stashes: fresh });
+    };
+    add('Pinned', stashes.filter(stash => stash.pinned));
+    const groups = [...new Set(stashes.map(stash => stash.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+    for (const group of groups) add(group, stashes.filter(stash => stash.group === group));
+    add('Created by You', stashes.filter(stash => stash.owned));
+    add('Shared: Can Edit', stashes.filter(stash => !stash.needsPassword && stash.role === 'full'));
+    add('Shared: View Only', stashes.filter(stash => !stash.needsPassword));
+    add('Password Required', stashes);
+    return sections;
+}
+
+function stashMatches(stash, words) {
+    const haystack = `${stash.slug} ${stash.label || ''} ${stash.group || ''}`.toLowerCase();
+    return words.every(word => haystack.includes(word));
+}
+
+function pickerRow(stash) {
+    const row = button('', stash.needsPassword ? 'Needs the password again' : `Open ${stash.slug}`);
+    row.className = 'pick';
+    row.dataset.slug = stash.slug;
+    const name = el('span', 'pick-name', shortcodes(stash.label || stash.slug));
+    row.append(name);
+    if (stash.label && stash.label !== stash.slug) row.append(el('span', 'pick-slug', stash.slug));
+    const facts = [];
+    if (stash.needsPassword) facts.push('🔒');
+    if (stash.newItems) facts.push(`${stash.newItems} new`);
+    if (facts.length) row.append(el('span', 'pick-facts', facts.join(' ')));
+    if (stash.slug === parseStash(stashInput.value)) row.classList.add('current');
+    row.addEventListener('click', () => pickStash(stash.slug));
+    return row;
+}
+
+function renderPicker() {
+    if ($('picker').hidden) return;
+    const info = $('picker-info');
+    const list = $('picker-list');
+    if (myStashesState === 'loading' || myStashesState === 'idle') {
+        list.replaceChildren();
+        info.textContent = 'Loading your stashes…';
+        return;
+    }
+    if (myStashesState === 'signed-out') {
+        list.replaceChildren();
+        const link = button('Sign in to Stashly');
+        link.addEventListener('click', () => ext.tabs.create({ url: `${server}/` }));
+        info.replaceChildren('Sign in to see your stashes here. ', link);
+        return;
+    }
+    if (myStashesState === 'error') {
+        list.replaceChildren();
+        info.textContent = myStashesError;
+        return;
+    }
+    const words = $('picker-filter').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const matching = (myStashes || []).filter(stash => stashMatches(stash, words));
+    list.replaceChildren(...pickerSections(matching).map(({ title, stashes }) => {
+        const section = el('div', 'pick-section');
+        section.append(el('div', 'pick-title', shortcodes(title)), ...stashes.map(pickerRow));
+        return section;
+    }));
+    if (!myStashes.length) info.textContent = 'No stashes yet. Type a name above to open or make one.';
+    else if (!matching.length) info.textContent = 'No stash matches.';
+    else info.textContent = '';
+}
+
+function openPicker() {
+    $('picker').hidden = false;
+    $('pick-stash').setAttribute('aria-expanded', 'true');
+    $('pick-stash').classList.add('active');
+    $('picker-filter').value = '';
+    if (myStashesState === 'idle' || myStashesState === 'error' || myStashesState === 'signed-out') loadMyStashes();
+    else renderPicker();
+    $('picker-filter').focus();
+}
+
+function closePicker() {
+    $('picker').hidden = true;
+    $('pick-stash').setAttribute('aria-expanded', 'false');
+    $('pick-stash').classList.remove('active');
+}
+
+function pickStash(slug) {
+    closePicker();
+    stashInput.value = slug;
+    openStash();
+    $('text').focus();
 }
 
 // ---- Where the popup was left ----
@@ -92,6 +229,9 @@ async function init() {
     // The cursor goes to the end of what was there
     if (focus.value) focus.setSelectionRange(focus.value.length, focus.value.length);
     loadNotes();
+    // Your stashes, for the picker and the suggestions. With nothing chosen yet, the picker opens by itself.
+    if (!stashInput.value) openPicker();
+    else loadMyStashes();
 }
 
 // Every request ends here: a locked stash asks for its password, other errors are shown
@@ -176,6 +316,30 @@ $('open-tab').append(icon('external'));
 $('open-tab').addEventListener('click', () => {
     const slug = currentStash();
     if (slug) ext.tabs.create({ url: `${server}/s/${encodeURIComponent(slug)}` });
+});
+$('pick-stash').append(icon('list'));
+$('pick-stash').addEventListener('click', () => ($('picker').hidden ? openPicker() : closePicker()));
+$('picker-filter').addEventListener('input', renderPicker);
+
+// In the picker: Enter opens the first match, the arrow keys move along the list, Escape closes it (not the popup)
+const pickRows = () => [...$('picker-list').querySelectorAll('.pick')];
+$('picker').addEventListener('keydown', event => {
+    const rows = pickRows();
+    const at = rows.indexOf(document.activeElement);
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        closePicker();
+        stashInput.focus();
+    } else if (event.key === 'Enter' && event.target === $('picker-filter')) {
+        event.preventDefault();
+        if (rows[0]) rows[0].click();
+    } else if (event.key === 'ArrowDown' && rows.length) {
+        event.preventDefault();
+        rows[Math.min(at + 1, rows.length - 1)].focus();
+    } else if (event.key === 'ArrowUp' && at >= 0) {
+        event.preventDefault();
+        (at === 0 ? $('picker-filter') : rows[at - 1]).focus();
+    }
 });
 $('send-clipboard').append(icon('clipboard'));
 $('file-button').prepend(icon('paperclip'));
