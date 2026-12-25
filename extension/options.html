@@ -2,18 +2,126 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Stashly options</title>
+    <title>Stashly settings</title>
     <link rel="stylesheet" href="ui.css">
 </head>
-<body class="page">
-    <h1>Stashly</h1>
-    <form id="form">
-        <label for="server">Your Stashly server</label>
-        <input id="server" type="url" placeholder="https://stash.example.com" required autocomplete="url">
-        <p class="hint">The extension asks for access to this one host only (on any port, because Firefox cannot limit it to one). Changing it gives up access to the old one.</p>
-        <button type="submit">Save</button>
-    </form>
-    <p id="status" role="status"></p>
+<body class="page settings">
+    <h1>Stashly settings</h1>
+    <p id="status" role="status" aria-live="polite"></p>
+
+    <section class="card" aria-labelledby="server-title">
+        <h2 id="server-title">Server</h2>
+        <form id="server-form">
+            <label for="server">Your Stashly server</label>
+            <input id="server" type="url" placeholder="https://stash.example.com" required autocomplete="url">
+            <p class="hint">The extension asks for access to this one host only (on any port, because Firefox cannot limit it to one). Changing it gives up access to the old one.</p>
+            <div class="row">
+                <button type="submit">Save</button>
+                <button id="test-server" type="button">Test connection</button>
+                <button id="sign-in" type="button" hidden>Sign in to Stashly</button>
+            </div>
+            <p id="server-state" class="hint state"></p>
+        </form>
+    </section>
+
+    <section class="card" aria-labelledby="look-title">
+        <h2 id="look-title">Appearance</h2>
+        <fieldset class="choice" id="theme">
+            <legend>Theme</legend>
+            <label><input type="radio" name="theme" value="auto"> Auto</label>
+            <label><input type="radio" name="theme" value="light"> Light</label>
+            <label><input type="radio" name="theme" value="dark"> Dark</label>
+        </fieldset>
+        <p class="hint">Auto follows your system's light or dark setting.</p>
+        <fieldset class="choice" id="popup-size">
+            <legend>Popup size</legend>
+            <label><input type="radio" name="popupSize" value="compact"> Compact</label>
+            <label><input type="radio" name="popupSize" value="normal"> Normal</label>
+            <label><input type="radio" name="popupSize" value="large"> Large</label>
+        </fieldset>
+        <p class="hint">Compact is narrower with smaller text, Large is wider with taller lists. Takes effect the next time the popup opens.</p>
+    </section>
+
+    <section class="card" aria-labelledby="popup-title">
+        <h2 id="popup-title">Popup</h2>
+        <div class="field">
+            <label for="startWith">When the popup opens</label>
+            <select id="startWith" data-pref="startWith">
+                <option value="clips">Show the last stash's clips</option>
+                <option value="add">Show the add form, ready to type</option>
+                <option value="picker">Show the list of your stashes</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="listLimit">Clips shown</label>
+            <select id="listLimit" data-pref="listLimit" data-number>
+                <option value="10">10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+            </select>
+            <p class="hint">Search finds older ones.</p>
+        </div>
+        <div class="field">
+            <label for="recentLimit">Recent stashes remembered</label>
+            <div class="row">
+                <select id="recentLimit" data-pref="recentLimit" data-number>
+                    <option value="3">3</option>
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                </select>
+                <button id="clear-recent" type="button">Clear recent stashes</button>
+            </div>
+            <p class="hint">They open by themselves and fill the right-click menu.</p>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="menu-title">
+        <h2 id="menu-title">Send to Stashly (right-click menu)</h2>
+        <label class="check"><input type="checkbox" id="contextMenu" data-pref="contextMenu"> Show "Send to Stashly" when you right-click text, a link or a page</label>
+        <div class="field">
+            <label for="menuTarget">Send to</label>
+            <select id="menuTarget" data-pref="menuTarget">
+                <option value="ask">Choose from the recent stashes each time</option>
+                <option value="last">Always the stash used last</option>
+            </select>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="vault-title">
+        <h2 id="vault-title">Vault stashes</h2>
+        <label class="check"><input type="checkbox" id="keepVault" data-pref="keepVault"> Tick "Keep it open on this device" when unlocking a Vault</label>
+        <p class="hint">A kept key lasts as long as you chose to stay signed in, so the popup and Send to Stashly can use it without the passphrase. Anyone using this browser profile can use it until then. Untick this on a shared computer.</p>
+        <div class="row">
+            <button id="forget-vaults" type="button">Forget all Vault keys now</button>
+            <span id="vault-count" class="hint"></span>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="keys-title">
+        <h2 id="keys-title">Keyboard shortcut</h2>
+        <p>Open the popup with <kbd id="shortcut-now">…</kbd></p>
+        <div id="shortcut-edit" class="row" hidden>
+            <input id="shortcut" placeholder="Press keys, e.g. Alt+Shift+S" aria-label="New shortcut" autocomplete="off" spellcheck="false">
+            <button id="shortcut-save" type="button">Set</button>
+            <button id="shortcut-reset" type="button">Default</button>
+        </div>
+        <button id="shortcut-page" type="button" hidden>Change it in the browser's shortcut settings</button>
+        <p id="shortcut-hint" class="hint"></p>
+    </section>
+
+    <section class="card" aria-labelledby="data-title">
+        <h2 id="data-title">Import and export settings</h2>
+        <p class="hint">A file with the server, the recent stashes and these settings, for another browser or computer. It never holds passwords, passphrases or Vault keys.</p>
+        <div class="row wrap">
+            <button id="export" type="button">Export settings</button>
+            <label class="button" for="import-file">Import settings…</label>
+            <input id="import-file" type="file" accept="application/json,.json" hidden>
+            <button id="reset" type="button" class="danger">Reset to defaults</button>
+        </div>
+    </section>
+
+    <p class="hint footer">Stashly extension <span id="version"></span></p>
     <script src="common.js"></script>
     <script src="options.js"></script>
 </body>
