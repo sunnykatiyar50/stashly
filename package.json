@@ -13,7 +13,8 @@
     "build:extension": "node scripts/build-extension.js",
     "start": "node --disable-warning=ExperimentalWarning src/app.js",
     "dev": "node --disable-warning=ExperimentalWarning --watch src/app.js",
-    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\""
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\"",
+    "test:e2e": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"test/e2e/*.e2e.js\""
   },
   "dependencies": {
     "express": "^5.2.1",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "mailparser": "3.15.2",
+    "puppeteer-core": "^26.3.0",
     "smtp-server": "3.21.9",
     "supertest": "^7.3.1"
   },
