@@ -390,6 +390,7 @@
             var id = make('div', 'stash-id');
             var link = make('a', 'mono follow-name row-link', name);
             link.href = '/s/' + encodeURIComponent(name);
+            link.title = name;
             id.appendChild(link);
             li.appendChild(id);
             list.appendChild(li);

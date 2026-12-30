@@ -490,6 +490,32 @@
         paintSortButton();
     })();
 
+    // View: how much each row shows (note lines, tags). The same choices as Stash Settings > This device, kept on this device;
+    // picking one here sets that control, so both stay in step.
+    var VIEW_ICON = ['M3 6h18', 'M3 12h18', 'M3 18h12'];
+
+    function setDeviceOption(id, apply) {
+        var input = $(id);
+        apply(input);
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    (function startView() {
+        if (!P.menuButton) return;
+        var LINE_CHOICES = [['2', '2 note lines'], ['1', '1 note line'], ['0', 'Titles only']];
+        var viewButton = P.menuButton(function () {
+            var lines = $('contentLinesSelect').value;
+            var items = LINE_CHOICES.map(function (entry) {
+                return { label: entry[1], checked: lines === entry[0], onClick: function () { setDeviceOption('contentLinesSelect', function (el) { el.value = entry[0]; }); } };
+            });
+            var tagsShown = $('clipTagsInput').checked;
+            items.push(null);
+            items.push({ label: 'Show tags', checked: tagsShown, onClick: function () { setDeviceOption('clipTagsInput', function (el) { el.checked = !tagsShown; }); } });
+            return items;
+        }, 'View: note lines and tags', { icon: VIEW_ICON, className: 'view-button' });
+        $('searchInput').parentNode.insertBefore(viewButton, $('filterToggle'));
+    })();
+
     // What the other parts use
     P.applyContent = applyContent;
     P.applyRole = applyRole;

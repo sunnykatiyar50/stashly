@@ -548,7 +548,40 @@
         return fragment;
     }
 
-    var api = { parse: parse, parseInline: parseInline, looks: looks, looksStrong: looksStrong, looksSlack: looksSlack, hasFence: hasFence, render: render, shortcodes: shortcodes, EMOJI: EMOJI };
+    // A note as plain lines of text, for a preview: Markdown marks (# heading, **bold**, `code`, [label](url), list bullets,
+    // table pipes, rules) are taken off. Each line is { v: text, heading: true|false }; empty lines are left out.
+    function inlineText(nodes) {
+        return (nodes || []).map(function (n) {
+            if (n.t === 'text' || n.t === 'code') return n.v;
+            if (n.t === 'br') return ' ';
+            return n.children ? inlineText(n.children) : '';
+        }).join('');
+    }
+    function plainBlocks(blocks, out) {
+        (blocks || []).forEach(function (b) {
+            if (b.t === 'heading') out.push({ v: inlineText(b.children), heading: true });
+            else if (b.t === 'p') out.push({ v: inlineText(b.children), heading: false });
+            else if (b.t === 'code') out.push({ v: b.text, heading: false });
+            else if (b.t === 'quote') plainBlocks(b.children, out);
+            else if (b.t === 'list') b.items.forEach(function (item) {
+                var inner = [];
+                plainBlocks(item.blocks, inner);
+                if (item.task !== null && inner.length) inner[0].v = (item.task ? '\u2611 ' : '\u2610 ') + inner[0].v;
+                inner.forEach(function (line) { out.push(line); });
+            });
+            else if (b.t === 'table') [b.header].concat(b.rows).forEach(function (row) {
+                out.push({ v: row.map(inlineText).filter(Boolean).join(' \u00b7 '), heading: false });
+            });
+        });
+        return out;
+    }
+    function plainLines(text, style) {
+        return plainBlocks(parse(String(text || '').slice(0, 4000), style), [])
+            .map(function (line) { return { v: line.v.replace(/\s+/g, ' ').trim(), heading: line.heading }; })
+            .filter(function (line) { return line.v; });
+    }
+
+    var api = { plainLines: plainLines, parse: parse, parseInline: parseInline, looks: looks, looksStrong: looksStrong, looksSlack: looksSlack, hasFence: hasFence, render: render, shortcodes: shortcodes, EMOJI: EMOJI };
     if (typeof window !== 'undefined') window.StashlyMarkdown = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

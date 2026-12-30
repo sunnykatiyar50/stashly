@@ -50,10 +50,37 @@
         return markdown && markdown.shortcodes ? markdown.shortcodes(value) : value;
     }
 
-    // A note shows its title (the first 40 characters when it was not given one); a file shows its name
+    // A note shows its title (its first line when it was not given one); a file shows its name
     function itemTitle(item) {
         if (item.kind !== 'note') return titleText(item.title || item.fileName);
+        // A note with no title of its own is titled with its first line (Markdown marks taken off), cut at 40 characters
+        var lines = noteLines(item);
+        if (lines && lines.length && !item.hasTitle) return titleText(cut(lines[0].v, TITLE_CHARS));
         return titleText(item.title || '(empty note)');
+    }
+
+    var TITLE_CHARS = 40;
+
+    // A note's lines as plain text: a note that looks like Markdown (as the open clip renders it) loses its marks (# ** `
+    // [label](url), bullets, table pipes). Null for a note whose content must not show here.
+    function noteLines(item) {
+        if (item.kind !== 'note' || item.burn || item.secret || !item.text) return null;
+        var markdown = window.StashlyMarkdown;
+        if (markdown && markdown.plainLines && markdown.looks(item.text)) return markdown.plainLines(item.text);
+        return item.text.split('\n')
+            .map(function (line) { return { v: line.replace(/\s+/g, ' ').trim(), heading: false }; })
+            .filter(function (line) { return line.v; });
+    }
+
+    // At most n characters (an emoji is never cut in half), with "…" when there is more
+    function cut(text, n) {
+        var chars = Array.from(text);
+        return chars.length <= n ? text : chars.slice(0, n).join('').trimEnd() + '\u2026';
+    }
+
+    function sameText(a, b) {
+        var bare = function (t) { return String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''); };
+        return bare(a) === bare(b);
     }
 
     // The properties of a clip, shown as small chips on the right of its row so they read as labels, not as content:
@@ -78,8 +105,11 @@
         if (item.kind !== 'note') return (item.hasTitle ? item.fileName + ' · ' : '') + window.StashlyUpload.formatSize(item.fileSize);
         if (item.burn) return '';
         if (item.secret) return MASK;
-        var text = item.text || '';
-        return text.replace(/\s+/g, ' ').trim().slice(0, 240);
+        var lines = noteLines(item) || [];
+        // Leave out a first line that only repeats the title: the line an untitled note is titled with (when it fits), or
+        // a heading or the same words under a title of its own
+        if (lines.length && (item.hasTitle ? lines[0].heading || sameText(lines[0].v, item.title) : Array.from(lines[0].v).length <= TITLE_CHARS)) lines = lines.slice(1);
+        return lines.map(function (line) { return line.v; }).join(' \u00b7 ').slice(0, 240);
     }
 
     var LONG_PRESS_MS = 500;
