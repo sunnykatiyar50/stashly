@@ -16,6 +16,7 @@ const ICONS = {
     clipboard: ['<rect x="8" y="2" width="8" height="4" rx="1"/>', '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>', '<path d="M12 11v6"/>', '<path d="M9 14h6"/>'],
     paperclip: ['<path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 0 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8l8.5-8.5"/>'],
     plus: ['<path d="M12 5v14"/>', '<path d="M5 12h14"/>'],
+    gear: ['<circle cx="12" cy="12" r="3"/>', '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'],
     list: ['<path d="M8 6h13"/>', '<path d="M8 12h13"/>', '<path d="M8 18h13"/>', '<path d="M3 6h.01"/>', '<path d="M3 12h.01"/>', '<path d="M3 18h.01"/>'],
 };
 const SVG = 'http://www.w3.org/2000/svg';
@@ -221,8 +222,16 @@ function saveView() {
     viewStore.set({ [VIEW_KEY]: view }).catch(() => {});
 }
 
+// The settings page's choices (common.js has the defaults)
+let prefs = { ...PREF_DEFAULTS };
+
 async function init() {
     const settings = await loadSettings();
+    prefs = await loadPrefs();
+    applyTheme(prefs.theme);
+    applySize(prefs.popupSize);
+    LIST_LIMIT = prefs.listLimit;
+    $('vault-keep-box').checked = prefs.keepVault;
     server = settings.server;
     if (!server) {
         $('setup').hidden = false;
@@ -240,14 +249,16 @@ async function init() {
     } else {
         stashInput.value = settings.recent[0] || '';
     }
+    // What the settings say the popup opens on (a half-typed draft still opens the add form)
+    if (stashInput.value && prefs.startWith === 'add') setAddForm(true, { focus: false, save: false });
     const adding = !$('note-form').hidden;
-    const focus = !stashInput.value ? stashInput : adding && !(view && view.search && !view.draft) ? $('text') : $('search');
+    const focus = !stashInput.value ? stashInput : adding && (prefs.startWith === 'add' || !(view && view.search && !view.draft)) ? $('text') : $('search');
     focus.focus();
     // The cursor goes to the end of what was there
     if (focus.value) focus.setSelectionRange(focus.value.length, focus.value.length);
     loadNotes();
     // Your stashes, for the picker and the suggestions. With nothing chosen yet, the picker opens by itself.
-    if (!stashInput.value) openPicker();
+    if (!stashInput.value || prefs.startWith === 'picker') openPicker();
     else loadMyStashes();
 }
 
@@ -351,6 +362,8 @@ $('open-tab').addEventListener('click', () => {
     if (slug) ext.tabs.create({ url: `${server}/s/${encodeURIComponent(slug)}` });
 });
 $('pick-stash').append(icon('list'));
+$('open-settings').append(icon('gear'));
+$('open-settings').addEventListener('click', () => ext.runtime.openOptionsPage());
 $('pick-stash').addEventListener('click', () => ($('picker').hidden ? openPicker() : closePicker()));
 $('picker-filter').addEventListener('input', renderPicker);
 
@@ -545,7 +558,7 @@ function noteRow(slug, item, role) {
     return row;
 }
 
-const LIST_LIMIT = 20;
+let LIST_LIMIT = PREF_DEFAULTS.listLimit; // set from the settings in init()
 let listSeq = 0;
 let searchTimer = null;
 

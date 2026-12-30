@@ -52,11 +52,23 @@ the real version.
 
 Firefox needs version 128 or later.
 
-Then open the extension's options, enter your server (for example `https://stash.example.com` or
-`http://localhost:3000`) and save. The browser asks for access to that host only.
+Then open the extension's settings (the ⚙ in the popup, or *Options* in the browser's extension menu), enter your
+server (for example `https://stash.example.com` or `http://localhost:3000`) and save. The browser asks for access to
+that host only. No server address is built in.
 
-To change the shortcut: `chrome://extensions/shortcuts` in Chrome or Edge; in Firefox, *Manage Extension Shortcuts*
-in the cog menu of `about:addons`.
+## Settings
+
+| Section | What it does |
+| --- | --- |
+| **Server** | Your Stashly address. **Test connection** shows the server's version and who is signed in, with a **Sign in to Stashly** button when nobody is. |
+| **Appearance** | Theme: Auto (follows the system), Light or Dark, for the popup and the settings page. Popup size: Compact (320 px wide, smaller text), Normal (380 px) or Large (520 px, taller lists). |
+| **Popup** | What it opens on (the last stash's clips, the add form ready to type, or the stash list), how many clips it shows (10 to 100), how many recent stashes it remembers (3, 5 or 10), and **Clear recent stashes**. |
+| **Send to Stashly** | Show or hide the right-click menu, and send to the stash used last or choose from the recent ones. |
+| **Vault stashes** | Whether "Keep it open on this device" starts ticked, how many Vault keys are kept, and **Forget all Vault keys now**. |
+| **Keyboard shortcut** | The current shortcut. Firefox and Zen can set a new one right there (press the keys, then **Set**). Chrome and Edge only allow it on their own shortcuts page, which the button opens. |
+| **Import and export** | A `.json` file with the server, the recent stashes and these settings, to move them to another browser, plus **Reset to defaults**. It never holds passwords, passphrases or Vault keys. An imported server is filled in, and you choose **Save** so the browser can ask for access to it. |
+
+Everything but the server is saved as soon as you change it.
 
 ## Build and release
 

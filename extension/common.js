@@ -2,7 +2,51 @@
 // Firefox has `browser`; Chrome's `chrome` returns promises in Manifest V3, so either works the same way here.
 const ext = globalThis.browser || globalThis.chrome;
 
-const RECENT_LIMIT = 5;
+// ---- Settings (the options page writes them, everything else reads them) ----
+// Kept in storage.local as `prefs`, next to `server` and `recent`. A setting that is missing or not one of its choices
+// falls back to its default, so an old or hand-edited copy never breaks the popup.
+const PREF_CHOICES = {
+    theme: ['auto', 'light', 'dark'],
+    popupSize: ['compact', 'normal', 'large'],
+    listLimit: [10, 20, 50, 100],
+    recentLimit: [3, 5, 10],
+    startWith: ['clips', 'add', 'picker'],
+    contextMenu: [true, false],
+    menuTarget: ['ask', 'last'],
+    keepVault: [true, false],
+};
+const PREF_DEFAULTS = { theme: 'auto', popupSize: 'normal', listLimit: 20, recentLimit: 5, startWith: 'clips', contextMenu: true, menuTarget: 'ask', keepVault: true };
+
+function cleanPrefs(raw) {
+    const prefs = { ...PREF_DEFAULTS };
+    if (raw && typeof raw === 'object') {
+        for (const [name, choices] of Object.entries(PREF_CHOICES)) if (choices.includes(raw[name])) prefs[name] = raw[name];
+    }
+    return prefs;
+}
+
+async function loadPrefs() {
+    const { prefs } = await ext.storage.local.get('prefs');
+    return cleanPrefs(prefs);
+}
+
+async function savePrefs(changes) {
+    const next = cleanPrefs({ ...(await loadPrefs()), ...changes });
+    await ext.storage.local.set({ prefs: next });
+    return next;
+}
+
+// Compact, normal or large (ui.css reads data-size on <html>)
+function applySize(size) {
+    if (size === 'compact' || size === 'large') document.documentElement.dataset.size = size;
+    else delete document.documentElement.dataset.size;
+}
+
+// Light, dark, or whatever the system uses (ui.css reads data-theme on <html>)
+function applyTheme(theme) {
+    if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+    else delete document.documentElement.dataset.theme;
+}
 
 // Clears the mark on the toolbar button once its time is up (the background script sets it; see flash() there)
 async function clearBadgeIfDue() {
@@ -49,7 +93,8 @@ function parseStash(input) {
 // Puts the stash first in the recent list
 async function rememberStash(slug) {
     const { recent } = await loadSettings();
-    const next = [slug, ...recent.filter(s => s !== slug)].slice(0, RECENT_LIMIT);
+    const { recentLimit } = await loadPrefs();
+    const next = [slug, ...recent.filter(s => s !== slug)].slice(0, recentLimit);
     await ext.storage.local.set({ recent: next });
     return next;
 }
@@ -236,4 +281,18 @@ function sendVaultNote(server, slug, key, text) {
 async function vaultUpload(server, slug, key, file, options = {}) {
     const prepared = await globalThis.StashlyVault.prepareUpload(key, file, file.name, '');
     return sendFile(server, slug, prepared.file, { ...options, name: prepared.name, title: prepared.title });
+}
+
+// How many Vault keys this browser keeps (still in date), and forgetting them all (the settings page)
+async function countVaultKeys() {
+    try {
+        const rows = await vaultStore('readonly', store => store.getAll());
+        return (rows || []).filter(row => row.until > Date.now()).length;
+    } catch {
+        return 0;
+    }
+}
+
+function forgetAllVaultKeys() {
+    return vaultStore('readwrite', store => store.clear()).catch(() => { /* nothing kept */ });
 }

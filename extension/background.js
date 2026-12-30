@@ -5,11 +5,14 @@ if (typeof importScripts === 'function' && typeof ext === 'undefined') importScr
 const ROOT = 'stashly-send';
 const CONTEXTS = ['selection', 'link', 'page'];
 
-// One item when there is a single recent stash, otherwise a submenu with one entry per stash
+// One item when there is a single recent stash (or the settings say to always use the last one), otherwise a submenu
+// with one entry per stash. Nothing when the settings turn the menu off.
 async function buildMenu() {
     await ext.contextMenus.removeAll();
     const { recent } = await loadSettings();
-    if (recent.length <= 1) {
+    const { contextMenu, menuTarget } = await loadPrefs();
+    if (!contextMenu) return;
+    if (recent.length <= 1 || menuTarget === 'last') {
         ext.contextMenus.create({ id: ROOT, title: recent.length ? `Send to Stashly (${recent[0]})` : 'Send to Stashly', contexts: CONTEXTS });
         return;
     }
@@ -42,7 +45,7 @@ async function flash(ok, message) {
 ext.runtime.onInstalled.addListener(rebuildMenu);
 ext.runtime.onStartup.addListener(rebuildMenu);
 ext.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.recent) rebuildMenu();
+    if (area === 'local' && (changes.recent || changes.prefs)) rebuildMenu();
 });
 // Started again after being stopped: a mark that outlived its time goes now
 clearBadgeIfDue().catch(() => { /* tried again next time */ });
