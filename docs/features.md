@@ -43,7 +43,7 @@ _What goes in a stash and how it looks._
 - A note can have an optional title (up to 150 characters).
 - Without one, the first 40 characters of the note are used.
 - The list shows the title and two lines of the note; search matches titles too. A note with no title of its own is titled with its first line. Markdown marks (`#`, `**`, bullets, links) are left out of the list, and a first line that repeats the title is skipped.
-- The **View** button above the list picks two note lines, one line or titles only, and whether tags show under each clip. The same choices are in **Stash Settings > Device**, and they are kept per device.
+- **View** in the list's **⋮** menu (beside the search box) picks two note lines, one line or titles only, and whether tags show under each clip. The same choices are in **Stash Settings > Device**, and they are kept per device.
 
 ### 🔥 Note options
 
@@ -61,7 +61,7 @@ _Expand the new-note box._
 - A note pasted from a chat app (**Slack, Teams, Discord**) is recognised separately and rendered as that app writes it, where one asterisk is bold and a dot is a bullet.
 - Emoji written as names — `:rocket:`, `:one:`, `:+1:` — become the emoji themselves in the note and in a clip's title, from a built-in table of the common names; an unknown name stays as it was typed, and names inside code are never touched.
 - Code and data are coloured when recognised: JSON, JavaScript/TypeScript, Python, shell, SQL, CSS, HTML/XML, YAML, Go, Rust, Java, C#, C/C++, PHP, Ruby, PowerShell, INI/TOML, Dockerfile and diffs.
-- The detection is cautious, and **Plain text** in the open clip switches it off (the stored text is never changed; **Copy** always copies the original, and a search uses what was typed).
+- The detection is cautious, and **Plain text** in the open clip's **⋮** menu switches it off (the stored text is never changed; **Copy** always copies the original, and a search uses what was typed).
 - Both are small built-in tools, not full parsers, and they only ever build text and a fixed set of elements, so a note can never inject markup: raw HTML is shown as text, only http and https links work, and images are shown as links (nothing is loaded from a note).
 
 ### 🖼️ Image thumbnails
@@ -90,7 +90,7 @@ _Keep the clips you care about easy to find._
 ### ↕️ Clip order
 
 - Drag a clip by the handle on its left to move it (mouse or finger), or press Alt+Up / Alt+Down on a selected clip.
-- **Sort** (the small up-and-down arrows icon in the list's toolbar, beside Filter and Refresh; the current choice is ticked, and the icon is lit when it is not My order): **My order** (the saved order that dragging changes), or by **name**, **date added**, **date modified** (the last edit, else when it was added) or **tag** (the first tag in the alphabet, clips without a tag last), in either direction. Pinned clips always stay on top. It works with search, tags and dates, and a clip that arrives or changes while you watch goes where the order puts it. The choice is kept on this device only, and dragging is off while a sort other than My order is chosen.
+- **Sort** (in the list's **⋮** menu beside the search box, with Select, the tag and date filters, View and Refresh; the current choice is ticked, and a dot on ⋮ shows when a sort, filter or selection is on): **My order** (the saved order that dragging changes), or by **name**, **date added**, **date modified** (the last edit, else when it was added) or **tag** (the first tag in the alphabet, clips without a tag last), in either direction. Pinned clips always stay on top. It works with search, tags and dates, and a clip that arrives or changes while you watch goes where the order puts it. The choice is kept on this device only, and dragging is off while a sort other than My order is chosen.
 - **My stashes** has the same icon, in the heading row of the first list (usually "Created by You"), for the stash lists: pinned first, then by name, date added (to your list) or last activity (a new item). Kept on this device.
 - **Add a clip** form: it is kept out of the way, so the list gets the whole height (most of all on a phone). The **Add clip** button, first in the stash's header row (the first entry of the three-dot menu on a phone), opens and closes it, and the choice is kept on this device. It opens as one small row; **Expand** adds the title, a bigger note box, the note options and a slim line for dropping or choosing files. Pasting or dropping a file opens it so the upload progress shows. A drop-box link always shows it, and a read-only link has none.
 - **Start page**: **Stash Settings > This device > Open this stash when I start Stashly on this device** makes this stash the one the installed app opens when launched, and a new tab on the home page. Home in the menu (and Back) still shows the home page, and `/account` (My stashes) is never redirected. It is kept in this browser only, so each device has its own (or none); it follows a rename and is forgotten when the stash is deleted or expires. It replaces "reopen the last stash" for the installed app while it is set.
@@ -140,7 +140,7 @@ _Full access._
 
 _Full access, signed in._
 
-- **Stash Settings > Organize > Select clips** (or the select button above the list), tick clips, then **Move to...**; for just one clip, open it and press its **Move** button (next to Share and Pin).
+- **Stash Settings > Organize > Select clips** (or **Select** in the list's **⋮** menu), tick clips, then **Move to...**; for just one clip, open it and choose **Move** in its **⋮** menu.
 - Pick one of your **other stashes** (a stash you own; a guest has none, so this needs an account) and **Move** or **Copy**.
 - A moved clip keeps its id, title, tags, pin and expiry, takes the top places in the target in the same order, a file keeps its bytes, and a link made to the clip ends; a copy is a new item (a file's bytes and thumbnail are copied; the pin, edit time and links stay with the original).
 - Clips that cannot go are left out and named: no longer there, a burn-after-reading note being copied, or a kind the target does not take (notes only / files only).
@@ -213,7 +213,7 @@ _Stash settings > This device, both off by default and kept for this tab only._
 
 _Full access to make it; works on any stash, with or without a password._
 
-- Open a note or file and press **Share** (next to Pin).
+- Open a note or file and choose **Share** in its **⋮** menu.
 - Pick how long the link lasts (1 hour, 1 day, **7 days** by default, 30 days or never) and press **Create link**.
 - The link (`/c/<token>`) opens a plain page with just that note (rendered like the stash page: Markdown, code, links, **Copy**) or file (image preview, audio and video player, **Download**), for anyone, with no sign-in and no access to anything else: it does not name the stash and cannot list, search or reach other clips.
 - It is shown once when made (only its hash is stored); the panel afterwards says whether a link is active, until when and how many times it was opened, and offers **Make a new link** (which cancels the old one: a clip has at most one) and **Stop sharing**.
