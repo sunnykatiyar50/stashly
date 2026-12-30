@@ -593,7 +593,10 @@
         setContentLines(savedLines === '0' ? 0 : savedLines === '1' ? 1 : 2, false);
     } catch (e) { setContentLines(2, false); }
 
-    var LIST_MIN = 200;
+    // The list keeps at least a fifth of the two panes, and the open clip at least two fifths
+    var LIST_MIN_SHARE = 0.2;
+
+    var DETAIL_MIN_SHARE = 0.4;
 
     var LIST_KEY = 'stashly.listWidth';
 
@@ -601,10 +604,12 @@
 
     var splitter = $('splitter');
 
-    // The clip pane keeps at least 320px, and the list at least LIST_MIN
+    // The same limits as the grid in styles.css: the list at least 20% of the split, the open clip at least 40%
     function listLimits() {
-        var total = split.clientWidth - 12;
-        return { min: LIST_MIN, max: total > 0 ? Math.max(LIST_MIN, total - 320) : Infinity };
+        var total = split.clientWidth;
+        if (!(total > 0)) return { min: 0, max: Infinity };
+        var min = Math.round(total * LIST_MIN_SHARE);
+        return { min: min, max: Math.max(min, Math.round(total * (1 - DETAIL_MIN_SHARE)) - 12) };
     }
 
     function setListWidth(px, save) {

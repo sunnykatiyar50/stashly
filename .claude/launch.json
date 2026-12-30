@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "stashly",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--disable-warning=ExperimentalWarning", "--watch", "src/app.js"],
+      "env": { "PORT": "3100" },
+      "port": 3100
+    }
+  ]
+}
