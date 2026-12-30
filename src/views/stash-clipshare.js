@@ -12,6 +12,10 @@
     var button = P.button;
     var role = P.role;
     var copyText = P.copyText;
+    var setLabel = P.setLabel;
+
+    // The device's own share menu (Windows, Android, iOS, macOS). Firefox on a computer has none, so the button is left out there.
+    var canNativeShare = typeof navigator.share === 'function';
 
     function locked() { return P.locked.apply(null, arguments); }
 
@@ -82,7 +86,7 @@
             content.appendChild(make('strong', 'share-title', 'Share this clip by link'));
             content.appendChild(make('span', 'muted', 'The link opens only this ' + (item.kind === 'file' ? 'file' : 'note') + '. Nothing else in the stash can be reached with it.'));
 
-            // The link just made: shown now, never again
+            // The link just made: shown now, never again. Copy, QR code and the device's share menu, as icons beside it.
             if (mine.link) {
                 var row = make('div', 'share-link-row');
                 var input = make('input', 'mono');
@@ -92,16 +96,13 @@
                 input.setAttribute('aria-label', 'Link to this clip');
                 input.addEventListener('focus', function () { input.select(); });
                 row.appendChild(input);
-                row.appendChild(button('Copy link', 'primary', function (event) {
-                    var target = event.currentTarget;
-                    Promise.resolve(copyText(mine.link)).then(function (ok) {
-                        toast(ok ? 'Link copied' : 'Could not copy. Select the link and copy it by hand.', !ok);
-                        if (ok) { target.textContent = 'Copied'; setTimeout(function () { target.textContent = 'Copy link'; }, 1500); }
-                    });
-                }));
-                row.appendChild(button('QR code', 'ghost', function () { if (P.showQr) P.showQr(mine.link); }));
+                var actions = make('div', 'share-link-actions');
+                actions.appendChild(iconButton('Copy link', function (event) { copyLink(event.currentTarget, mine.link); }));
+                actions.appendChild(iconButton('QR code', function () { if (P.showQr) P.showQr(mine.link); }));
+                if (canNativeShare) actions.appendChild(iconButton('Share', function () { nativeShare(mine.link); }));
+                row.appendChild(actions);
                 content.appendChild(row);
-                content.appendChild(make('span', 'muted', 'Anyone with this link can see this clip. Copy it now: it is not shown again.'));
+                content.appendChild(make('span', 'muted', 'Anyone with this link can see this clip. It is not shown again once you leave.'));
             }
 
             if (info === undefined) {
@@ -134,6 +135,24 @@
             if (active) content.appendChild(make('span', 'muted', 'A new link cancels the old one. A clip\'s link also ends when the clip is deleted, or when the stash\'s password changes.'));
         }
 
+        function iconButton(label, onClick) {
+            return button(label, 'ghost icon-only', onClick);
+        }
+
+        function copyLink(target, link) {
+            Promise.resolve(copyText(link)).then(function (ok) {
+                toast(ok ? 'Link copied' : 'Could not copy. Select the link and copy it by hand.', !ok);
+                if (ok && target) { setLabel(target, 'Copied'); setTimeout(function () { setLabel(target, 'Copy link'); }, 1500); }
+            });
+        }
+
+        function nativeShare(link) {
+            navigator.share({ title: (item.hasTitle && item.title) || item.fileName || 'Shared clip', url: link }).catch(function (err) {
+                // Closing the menu is not an error
+                if (!err || err.name !== 'AbortError') toast('Could not open the share menu. Copy the link instead.', true);
+            });
+        }
+
         function failure(res, fallback) {
             if (res.status === 401) locked();
             else toast((res.body && res.body.error) || fallback, true);
@@ -145,8 +164,11 @@
             trigger.disabled = true;
             api(base + '/items/' + item.id + '/share', { method: 'POST', body: { expires: expires } }).then(function (res) {
                 if (!res.ok) { trigger.disabled = false; failure(res, 'Could not make the link.'); return; }
-                ui[item.id] = Object.assign(ui[item.id] || {}, { open: true, expires: expires, link: location.origin + res.body.path });
+                var link = location.origin + res.body.path;
+                ui[item.id] = Object.assign(ui[item.id] || {}, { open: true, expires: expires, link: link });
                 draw(res.body);
+                // Copied straight away, so most of the time nothing more needs doing (a browser may refuse: the Copy icon is there)
+                Promise.resolve(copyText(link)).then(function (ok) { toast(ok ? 'Link created and copied' : 'Link created'); }, function () { toast('Link created'); });
             }).catch(function () { trigger.disabled = false; toast('Could not reach the server.', true); });
         }
 

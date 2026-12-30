@@ -14,7 +14,7 @@
         "service_worker": "background.js",
         "scripts": ["vault.js", "common.js", "background.js"]
     },
-    "permissions": ["storage", "contextMenus"],
+    "permissions": ["storage", "contextMenus", "activeTab", "scripting"],
     "optional_permissions": ["clipboardRead"],
     "optional_host_permissions": ["http://*/*", "https://*/*"],
     "commands": {

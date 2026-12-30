@@ -90,7 +90,7 @@ test('the page has the Sign in link in the footer above Theme, and Sign out keep
     assert.ok(footer.indexOf('id="signInLink"') > 0, 'the link is in the footer');
     assert.ok(footer.indexOf('id="signInLink"') < footer.indexOf('id="themeSwitch"'), 'above the theme switch, as on the home page');
     assert.match(footer, /id="signInLink" class="nav-link hidden"/);
-    assert.match(footer, /href="\/account" id="signInLink"/);
+    assert.match(footer, /href="\/account#signin" id="signInLink"/);
     // Same order in the main menu as ever: Home, My stashes, then this stash
     const nav = html.slice(html.indexOf('<nav class="sidebar-nav"'), html.indexOf('</nav>'));
     assert.ok(nav.indexOf('title="Home"') < nav.indexOf('id="accountLink"') && nav.indexOf('id="accountLink"') < nav.indexOf('id="thisStashLink"'));

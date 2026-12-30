@@ -718,9 +718,13 @@
     var FILE_TYPES_WORDS = { safe: 'This stash takes the safe list of files', 'no-programs': 'This stash takes any file except programs', any: 'This stash takes any file' };
 
     function restoreFileTypesChoice(value) {
+        // A guest stash the admin holds to the safe list: the other choices are shown but cannot be picked
+        var locked = Boolean(state.stash && state.stash.fileTypesLocked);
         Array.prototype.forEach.call(document.querySelectorAll('input[name="stashFileTypes"]'), function (input) {
             input.checked = input.value === value;
+            input.disabled = locked && input.value !== 'safe';
         });
+        $('fileTypesLockNote').classList.toggle('hidden', !locked);
     }
 
     Array.prototype.forEach.call(document.querySelectorAll('input[name="stashFileTypes"]'), function (input) {

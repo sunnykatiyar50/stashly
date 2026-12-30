@@ -3,6 +3,14 @@ const { checkPublicKey } = require('./backupCrypto');
 const MB = 1024 * 1024;
 const round = value => Math.round(value * 100) / 100;
 
+// The expiry choices a guest gets: every length up to the guest maximum (never "Never"). A maximum of "never" (not offered
+// on the admin page; the tests use it) leaves guests unlimited.
+function guestTtlOptions(c) {
+    if (c.guestMaxTtl === 'never') return c.ttlOptions;
+    const max = (c.ttlOptions.find(option => option.key === c.guestMaxTtl) || {}).ms || 7 * 24 * 60 * 60 * 1000;
+    return c.ttlOptions.filter(option => option.ms && option.ms <= max);
+}
+
 // The limits the admin can change at runtime. The environment gives the defaults; changes made in the admin
 // page are saved in the database and win over them (until "Reset to defaults"). `group` is the tab the admin
 // page shows the setting under; tabs appear in the order their first setting appears here.
@@ -84,7 +92,7 @@ const FIELDS = {
     },
     allowNoExpiry: {
         group: 'Stash rules', label: 'Allow stashes that never expire', type: 'bool',
-        help: 'Adds a "Never" choice to the expiry list.',
+        help: 'Adds a "Never" choice to the expiry list for signed-in users. Guests never get it: see Guests.',
         read: c => c.allowNoExpiry,
         write: (c, v) => {
             c.allowNoExpiry = v;
@@ -92,28 +100,16 @@ const FIELDS = {
             if (v) c.ttlOptions.push({ key: 'never', label: 'Never', ms: null });
         },
     },
-    defaultTtl: {
-        group: 'Stash rules', label: 'Default expiry', type: 'choice',
-        // The choices follow the expiry list, which grows a "Never" once that is allowed
-        options: c => c.ttlOptions.map(option => ({ value: option.key, label: option.label })),
-        help: 'What the expiry box on the home page starts on. People can still pick another.',
-        read: c => c.defaultTtl, write: (c, v) => { c.defaultTtl = v; },
-    },
     defaultTtlUser: {
         group: 'Stash rules', label: 'Default expiry when signed in', type: 'choice',
         options: c => c.ttlOptions.map(option => ({ value: option.key, label: option.label })),
-        help: 'What the expiry box starts on for people who are signed in. Visitors who are not signed in get the default above. People can still pick another.',
+        help: 'What the expiry box starts on for people who are signed in. Guests have their own, under Guests. People can still pick another.',
         read: c => c.defaultTtlUser, write: (c, v) => { c.defaultTtlUser = v; },
     },
     undoSeconds: {
         group: 'Stash rules', label: 'Undo a delete for', unit: 'seconds', type: 'int', min: 0, max: 3600,
         help: 'After someone deletes a note or file, it can be brought back for this long (a deleted item stays in the database until then). Burn-after-reading and secret notes, and anything removed automatically, are never kept. 0 turns undo off: deletes are immediate.',
         read: c => c.undoSeconds, write: (c, v) => { c.undoSeconds = v; },
-    },
-    requireLoginToCreate: {
-        group: 'Stash rules', label: 'Only signed-in users can create stashes', type: 'bool',
-        help: 'Users the admin made, and admins, can create stashes; anyone else can still open and use stashes they have the link to. "Only the admin" below wins when both are on.',
-        read: c => c.requireLoginToCreate, write: (c, v) => { c.requireLoginToCreate = v; },
     },
     requireAdminToCreate: {
         group: 'Stash rules', label: 'Only the admin can create stashes', type: 'bool',
@@ -129,6 +125,33 @@ const FIELDS = {
         group: 'Stash rules', label: 'Let users save their clipboard to a stash', type: 'bool',
         help: 'Shows "Copy from clipboard to stash" in each stash and on My stashes, which reads the text a signed-in user copied when they come back to Stashly and saves it to the stash they chose. Turn it off if clipboards on your devices often hold passwords.',
         read: c => c.allowClipboardCapture, write: (c, v) => { c.allowClipboardCapture = v; },
+    },
+    requireLoginToCreate: {
+        group: 'Guests', label: 'Only signed-in users can create stashes', type: 'bool',
+        help: 'Guests can then only open and use stashes they have the link to. "Only the admin can create stashes" (Stash rules) wins when both are on.',
+        read: c => c.requireLoginToCreate, write: (c, v) => { c.requireLoginToCreate = v; },
+    },
+    guestMaxTtl: {
+        group: 'Guests', label: 'Longest a guest stash lasts', type: 'choice',
+        options: c => c.ttlOptions.filter(option => option.ms).map(option => ({ value: option.key, label: option.label })),
+        help: 'A stash made by someone who is not signed in is deleted after at most this long, and cannot be extended past it. Signed-in users are not limited. Stashes that already exist keep their expiry.',
+        read: c => c.guestMaxTtl, write: (c, v) => { c.guestMaxTtl = v; },
+    },
+    defaultTtl: {
+        group: 'Guests', label: 'Default expiry for guests', type: 'choice',
+        options: c => guestTtlOptions(c).map(option => ({ value: option.key, label: option.label })),
+        help: 'What the expiry box starts on for guests. It is never longer than the longest above.',
+        read: c => c.defaultTtl, write: (c, v) => { c.defaultTtl = v; },
+    },
+    maxGuestStashes: {
+        group: 'Guests', label: 'Guest stashes on the server', unit: 'stashes', type: 'int', min: 0, max: 1000000,
+        help: 'New guest stashes are refused once this many exist, so guests cannot fill the server and lock out people with accounts. 0 means no separate limit (the server limit still applies).',
+        read: c => c.maxGuestStashes, write: (c, v) => { c.maxGuestStashes = v; },
+    },
+    guestSafeFilesOnly: {
+        group: 'Guests', label: 'Guest stashes take only safe file types', type: 'bool',
+        help: 'The safe list: images, audio, video, PDF, zip, Office files, certificates and text, checked by their content. Whoever uses a guest stash cannot allow more. Files already in a stash stay.',
+        read: c => c.guestSafeFilesOnly, write: (c, v) => { c.guestSafeFilesOnly = v; },
     },
     rateCreate: {
         group: 'Rate limits', label: 'Stashes created', unit: 'per minute per address', type: 'int', min: 1, max: 100000,
@@ -268,6 +291,10 @@ class SettingsStore {
     normalise() {
         if (!this.config.ttlOptions.some(option => option.key === this.config.defaultTtl)) this.config.defaultTtl = '1d';
         if (!this.config.ttlOptions.some(option => option.key === this.config.defaultTtlUser)) this.config.defaultTtlUser = '30d';
+        if (this.config.guestMaxTtl !== 'never' && !this.config.ttlOptions.some(option => option.ms && option.key === this.config.guestMaxTtl)) this.config.guestMaxTtl = '7d';
+        // A guest's default is never longer than the guest maximum
+        const guest = guestTtlOptions(this.config);
+        if (!guest.some(option => option.key === this.config.defaultTtl)) this.config.defaultTtl = guest.length ? guest[guest.length - 1].key : '1d';
         if (!this.config.adminPassword) {
             this.config.requireAdminToCreate = false;
             this.config.requireLoginToCreate = false;
@@ -319,7 +346,8 @@ class SettingsStore {
             }
             return null;
         }
-        if (key === 'defaultTtl' || key === 'defaultTtlUser') {
+        if (key === 'defaultTtl') return this.config.ttlOptions.some(option => option.ms && option.key === value) ? null : 'Pick one of the expiry choices.';
+        if (key === 'defaultTtlUser') {
             const keys = this.config.ttlOptions.filter(option => option.key !== 'never').map(option => option.key);
             if (merged && merged.allowNoExpiry) keys.push('never');
             return keys.includes(value) ? null : 'Pick one of the expiry choices.';
@@ -392,4 +420,4 @@ class SettingsStore {
     }
 }
 
-module.exports = { SettingsStore, FIELDS };
+module.exports = { SettingsStore, FIELDS, guestTtlOptions };

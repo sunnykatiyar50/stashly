@@ -10,6 +10,8 @@
     var minOpen = 0; // from the server: the shortest name allowed without a password
     var minPassword = 10; // from the server: the shortest password accepted
     var canCreate = true; // from the server: whether this visitor may create stashes
+    var guestRules = { maxTtlLabel: '7 days', safeFilesOnly: true }; // from the server: what a guest stash is held to
+    var loginToCreate = false; // creating needs a sign-in, and this visitor is not signed in: Add stash offers the sign-in
     var suggestion = ''; // a random name, shown as the placeholder and used when Create is pressed with the box empty
     var $ = function (id) { return document.getElementById(id); };
     var U = window.StashlyUtil;
@@ -28,7 +30,9 @@
     var createStatus = $('createStatus');
     var vaultInput = $('vaultInput');
     var slugHint = $('slugHint');
+    var accessSelect = $('accessSelect');
     var DEFAULT_HINT = slugHint.textContent;
+    var PRIVATE_HINT = 'Only you can open it, signed in. Letters, numbers, - and _.';
     var errors = { open: $('openError'), slug: $('slugError'), password: $('passwordError'), ttl: $('ttlError'), vaultRepeat: $('vaultRepeatError') };
 
     function say(status, message, isError) {
@@ -44,14 +48,76 @@
         return '';
     }
 
+    // ---- who can open it ----
+
+    function signedIn() { return Boolean(window.StashlyAccount && window.StashlyAccount.signedIn()); }
+
+    // 'guest' (no account: the password is optional), or for someone signed in 'private' (the default), 'password' or 'public'.
+    // A Vault cannot be private: the passphrase is its lock.
+    function accessMode() {
+        if (vaultInput.checked) return 'vault';
+        return signedIn() ? accessSelect.value : 'guest';
+    }
+
+    // The password box shows when it does something: always for a guest, for a Vault, and for "Anyone with the password"
+    function paintAccess() {
+        var mode = accessMode();
+        $('accessField').classList.toggle('hidden', !signedIn() || mode === 'vault');
+        var field = passwordInput.closest('.field');
+        field.classList.toggle('hidden', mode === 'private' || mode === 'public');
+        var optional = field.querySelector('.optional');
+        if (optional) optional.classList.toggle('hidden', mode !== 'guest');
+    }
+
+    // The notice above Create: how long the stash lasts and who can open it, for the choices made in the form
+    function paintNotice() {
+        var box = $('createNotice');
+        var mode = accessMode();
+        var option = ttlSelect.options[ttlSelect.selectedIndex];
+        var never = ttlSelect.value === 'never';
+        var lasts = !option ? '' : never ? 'It never expires.' : 'It is deleted after ' + option.textContent.toLowerCase() + ', with everything in it.';
+        var hasPassword = Boolean(passwordInput.value);
+        var lines = [];
+        if (mode === 'guest') {
+            lines.push(['strong', 'Guest stash. ']);
+            lines.push(['span', lasts + ' Guest stashes last at most ' + guestRules.maxTtlLabel + '.']);
+            lines.push(['br']);
+            lines.push(['span', 'Anyone with its name' + (hasPassword ? ' and password' : '') + ' can open it, change it and delete it.' + (guestRules.safeFilesOnly ? ' Files: common safe types only (images, audio, video, PDF, Office, text and zip).' : '')]);
+            lines.push(['br']);
+            lines.push(['span', 'Sign in to keep stashes longer, make them private, and own them.']);
+        } else if (mode === 'private') {
+            lines.push(['strong', 'Private. ']);
+            lines.push(['span', 'Only you can open it, signed in. ' + lasts]);
+        } else if (mode === 'password') {
+            lines.push(['strong', 'Password. ']);
+            lines.push(['span', 'Anyone with the name and the password can open and change it. ' + lasts]);
+        } else if (mode === 'public') {
+            lines.push(['strong', 'Anyone with the link. ']);
+            lines.push(['span', 'Whoever has the name or link can open and change it. ' + lasts]);
+        } else {
+            lines.push(['strong', 'Vault. ']);
+            lines.push(['span', 'Anyone with the name and the passphrase can open it. ' + lasts]);
+        }
+        box.textContent = '';
+        lines.forEach(function (line) { box.appendChild(line[0] === 'br' ? document.createElement('br') : make(line[0], null, line[1])); });
+        box.classList.toggle('guest', mode === 'guest');
+    }
+
     // ---- the server's rules: who may create, and the choices in the form ----
 
     // Without a password the name is the only lock. The server refuses a name shorter than minOpen; shorter than a
     // generated name is still easy to guess, so nudge towards a password.
     function updateHint() {
         var length = slugInput.value.trim().length;
-        var noPassword = !passwordInput.value;
-        if (length && noPassword && minOpen && length < minOpen) {
+        var mode = accessMode();
+        var noPassword = mode === 'public' || !passwordInput.value;
+        if (mode === 'private') {
+            slugHint.textContent = PRIVATE_HINT;
+            slugHint.classList.remove('warn');
+        } else if (mode === 'password') {
+            slugHint.textContent = 'Anyone with the name and the password can open it. Letters, numbers, - and _.';
+            slugHint.classList.remove('warn');
+        } else if (length && noPassword && minOpen && length < minOpen) {
             slugHint.textContent = 'To create it without a password, the name must be at least ' + minOpen + ' characters. Add a password, or use a longer name.';
             slugHint.classList.add('warn');
         } else if (length && noPassword && length < GENERATED) {
@@ -71,8 +137,10 @@
         minPassword = Number(body.minPasswordLength) || minPassword;
         $('adminNotice').classList.toggle('hidden', canCreate || body.createRule !== 'admin');
         $('loginNotice').classList.toggle('hidden', canCreate || body.createRule !== 'login');
-        addButton.disabled = !canCreate;
-        addButton.title = canCreate ? '' : 'You cannot create stashes on this server';
+        if (body.guest) guestRules = body.guest;
+        loginToCreate = !canCreate && body.createRule === 'login';
+        addButton.disabled = !canCreate && !loginToCreate;
+        addButton.title = canCreate ? '' : loginToCreate ? 'Sign in to create a stash' : 'You cannot create stashes on this server';
         // The expiry choices, and the one to start on (it can differ for someone who is signed in)
         var keep = ttlSelect.value;
         ttlSelect.textContent = '';
@@ -84,6 +152,7 @@
         });
         ttlSelect.value = keep && Array.prototype.some.call(ttlSelect.options, function (o) { return o.value === keep; }) ? keep : body.defaultTtl;
         updateHint();
+        paintNotice();
     }
 
     // The first call reuses the answer the page asked for as it started (shell.js)
@@ -162,6 +231,7 @@
         slugInput.value = name || '';
         passwordInput.value = '';
         vaultInput.checked = false;
+        accessSelect.value = 'private';
         $('vaultRepeatInput').value = '';
         $('createFields').classList.remove('hidden');
         $('vaultCodeBox').classList.add('hidden');
@@ -169,7 +239,9 @@
         createButton.textContent = 'Create';
         createButton.onclick = null;
         paintVaultOption();
+        paintAccess();
         updateHint();
+        paintNotice();
         if (message) say(createStatus, message, false);
         // A fresh answer: someone who just signed in may start on another expiry, and the limits may have changed
         loadConfig();
@@ -187,8 +259,6 @@
         $('vaultRepeatField').classList.toggle('hidden', !on);
         var field = passwordInput.closest('.field');
         field.querySelector('label').firstChild.textContent = on ? 'Passphrase ' : 'Password ';
-        var optional = field.querySelector('.optional');
-        if (optional) optional.classList.toggle('hidden', on);
         passwordInput.maxLength = on ? 1000 : 200;
     }
 
@@ -258,12 +328,20 @@
             return;
         }
         if (vaultInput.checked) { createVaultStash(name); return; }
-        if (!passwordInput.value && minOpen && name.length < minOpen) {
+        var mode = accessMode();
+        // Private: the owner's sign-in is the lock, so no password and no minimum name length
+        var password = mode === 'guest' || mode === 'password' ? passwordInput.value : '';
+        if (mode === 'password' && !password) {
+            errors.password.textContent = 'Type a password, or choose who can open it above.';
+            passwordInput.focus();
+            return;
+        }
+        if (mode !== 'private' && !password && minOpen && name.length < minOpen) {
             errors.slug.textContent = 'Without a password the name must be at least ' + minOpen + ' characters. Add a password, or use a longer name.';
             slugInput.focus();
             return;
         }
-        if (passwordInput.value && passwordInput.value.length < minPassword) {
+        if (password && password.length < minPassword) {
             errors.password.textContent = 'The password must be at least ' + minPassword + ' characters.';
             passwordInput.focus();
             return;
@@ -272,7 +350,7 @@
         createStatus.textContent = 'Creating...';
         api('/api/stashes', {
             method: 'POST',
-            body: { slug: name, password: passwordInput.value || undefined, ttl: ttlSelect.value },
+            body: { slug: name, password: password || undefined, ttl: ttlSelect.value, private: mode === 'private' || undefined },
         }).then(function (res) {
             if (res.ok) {
                 window.location.href = res.body.url;
@@ -324,7 +402,10 @@
 
     $('openForm').addEventListener('submit', function (event) { event.preventDefault(); openStash(); });
     openInput.addEventListener('input', function () { errors.open.textContent = ''; });
-    addButton.addEventListener('click', function () { openCreate('', ''); });
+    addButton.addEventListener('click', function () {
+        if (!canCreate && loginToCreate && window.StashlyAccount) { window.StashlyAccount.openLogin(); return; }
+        openCreate('', '');
+    });
     $('createForm').addEventListener('submit', function (event) { event.preventDefault(); createStash(); });
     $('createCancel').addEventListener('click', function () { dialog.close(); });
     U.closeOnBackdrop(dialog);
@@ -333,12 +414,15 @@
         slugInput.focus();
     });
     slugInput.addEventListener('input', function () { errors.slug.textContent = ''; updateHint(); });
-    passwordInput.addEventListener('input', function () { errors.password.textContent = ''; updateHint(); });
-    vaultInput.addEventListener('change', function () { paintVaultOption(); updateHint(); });
+    passwordInput.addEventListener('input', function () { errors.password.textContent = ''; updateHint(); paintNotice(); });
+    vaultInput.addEventListener('change', function () { paintVaultOption(); paintAccess(); updateHint(); paintNotice(); });
+    accessSelect.addEventListener('change', function () { errors.password.textContent = ''; paintAccess(); updateHint(); paintNotice(); });
+    ttlSelect.addEventListener('change', paintNotice);
 
     window.StashlyHome = { paintRecent: paintRecent, refresh: loadConfig };
 
     U.showFlash();
-    // shell.js has already asked for the config; reuse that answer instead of asking again
-    (window.StashlyConfig ? window.StashlyConfig() : api('/api/config')).then(function (res) { if (res.ok && res.body) applyConfig(res.body); }).catch(function () { /* the button stays on */ });
+    // shell.js has already asked for the config; reuse that answer once (loadConfig marks it used, so a later refresh, such as
+    // the one after signing in, asks the server again instead of reusing the signed-out answer)
+    loadConfig();
 })();

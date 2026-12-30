@@ -426,6 +426,22 @@ $('note-form').addEventListener('submit', event => {
     event.preventDefault();
     sendText($('text').value);
 });
+// Pasting a picture (a screenshot, or an image copied from a page) into the add box uploads it. Text pastes as usual:
+// only a paste that carries files and no text is taken over.
+$('text').addEventListener('paste', event => {
+    const data = event.clipboardData;
+    if (!data || !server) return;
+    const files = [...data.files];
+    if (!files.length || data.getData('text/plain')) return;
+    event.preventDefault();
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    // A pasted screenshot is called "image.png" by the browser: give it a name that tells one from another
+    const named = files.map((file, i) => (/^image\.\w+$/i.test(file.name) || !file.name
+        ? new File([file], `pasted-${stamp}${files.length > 1 ? `-${i + 1}` : ''}.${(file.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: file.type })
+        : file));
+    named.reduce((chain, file) => chain.then(() => upload(file)), Promise.resolve());
+});
+
 // Ctrl+Enter (or Cmd+Enter) adds
 $('text').addEventListener('keydown', event => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) $('note-form').requestSubmit();
@@ -538,6 +554,98 @@ function revealButton(slug, item, row) {
     return node;
 }
 
+// ---- Reading a note, opening a file ----
+// A click on a note's title shows its whole text under it (and hides it again); a file shows a preview when it is an image,
+// with Open and Download. The clips shown open stay open when the list is drawn again (after an add, or a search).
+const expanded = new Set();
+const PREVIEW_IMAGE_BYTES = 10 * 1024 * 1024;
+const previews = new Map(); // item key -> object URL of an image preview, freed when the popup closes
+
+const itemKey = (slug, item) => `${slug}#${item.id}`;
+const vaultFileOf = (slug, item) => Boolean(item.vaultFile && vaultReady(slug));
+
+// A file's bytes as a Blob: fetched with the sign-in cookie, and opened with the Vault key in a Vault
+async function fileBlob(slug, item) {
+    let res;
+    try {
+        res = await fetch(server + item.url, { credentials: 'include' });
+    } catch {
+        throw new Error(`Cannot reach ${server}.`);
+    }
+    if (!res.ok) throw new Error(res.status === 401 ? 'The stash is locked again. Open it once more.' : `The server answered ${res.status}.`);
+    if (!vaultFileOf(slug, item)) return res.blob();
+    return globalThis.StashlyVault.openFile(vaultReady(slug).key, await res.arrayBuffer(), item.fileType);
+}
+
+// Saves a Blob under its name, from the popup (the browser's own download, with its usual prompt or folder)
+function saveBlob(blob, name) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = name || 'file';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+async function downloadFile(slug, item) {
+    // A normal file: the server sends it as a download, straight to the browser (nothing big passes through the popup)
+    if (!vaultFileOf(slug, item)) return ext.tabs.create({ url: `${server}${item.url}?download=1`, active: false });
+    show(`Decrypting ${item.fileName}…`);
+    try {
+        saveBlob(await fileBlob(slug, item), item.fileName);
+        show(`Saved ${item.fileName}.`);
+    } catch (err) {
+        show(err.message || 'The file could not be opened.', true);
+    }
+}
+
+function openFile(slug, item) {
+    // Images, PDFs, audio, video and text open in the browser; anything else the server sends as a download
+    ext.tabs.create({ url: server + item.url });
+}
+
+async function showImagePreview(slug, item, holder) {
+    const key = itemKey(slug, item);
+    holder.replaceChildren(el('p', 'hint', 'Loading the picture…'));
+    try {
+        if (!previews.has(key)) previews.set(key, URL.createObjectURL(await fileBlob(slug, item)));
+        const img = el('img', 'file-preview');
+        img.alt = item.fileName || '';
+        img.src = previews.get(key);
+        holder.replaceChildren(img);
+    } catch (err) {
+        holder.replaceChildren(el('p', 'hint error', err.message || 'The picture could not be shown.'));
+    }
+}
+window.addEventListener('pagehide', () => previews.forEach(url => URL.revokeObjectURL(url)));
+
+// What shows under a clip once it is opened: the text of a note, or a file's preview and buttons
+function clipDetail(slug, item) {
+    const detail = el('div', 'note-detail');
+    if (item.kind !== 'file') {
+        detail.append(el('pre', 'note-text', item.text));
+        return detail;
+    }
+    const actions = el('div', 'row');
+    const vaultFile = vaultFileOf(slug, item);
+    if (!vaultFile) {
+        const open = button('Open', 'Open the file in a new tab');
+        open.addEventListener('click', () => openFile(slug, item));
+        actions.append(open);
+    }
+    const save = button('Download', vaultFile ? 'Decrypt and save the file' : 'Save the file');
+    save.addEventListener('click', () => downloadFile(slug, item));
+    actions.append(save);
+    if (item.isImage && item.fileSize <= PREVIEW_IMAGE_BYTES) {
+        const holder = el('div', 'preview-holder');
+        detail.append(holder);
+        showImagePreview(slug, item, holder);
+    }
+    detail.append(actions);
+    return detail;
+}
+
 function noteRow(slug, item, role) {
     const row = el('li', 'note');
     const main = el('div', 'note-main');
@@ -550,9 +658,35 @@ function noteRow(slug, item, role) {
         relativeTime(item.createdAt),
     ].filter(Boolean);
     if (item.burn && role !== 'full') meta.push('only full access can reveal it');
-    main.append(el('div', 'note-title', shortcodes(isFile ? item.title || item.fileName : item.title)), el('div', 'note-meta', meta.join(' · ')));
+    const title = el('div', 'note-title', shortcodes(isFile ? item.title || item.fileName : item.title));
+    main.append(title, el('div', 'note-meta', meta.join(' · ')));
     row.append(main);
-    // A file is listed by name only; a secret note is copied without being shown, as on the stash page
+    // A note opens to its text, a file to its preview and buttons. A secret note is copied without being shown, as on
+    // the stash page; a burn-after-reading note is revealed only on purpose; a Vault note that did not open has nothing.
+    const opens = isFile ? !item.unreadable : !item.burn && !item.secret && !item.unreadable && typeof item.text === 'string';
+    if (opens) {
+        const key = itemKey(slug, item);
+        const toggle = el('button', 'note-toggle');
+        toggle.type = 'button';
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.title = isFile ? 'Show the file' : 'Show the whole note';
+        toggle.append(...main.childNodes);
+        main.append(toggle);
+        const setOpen = open => {
+            toggle.setAttribute('aria-expanded', String(open));
+            row.classList.toggle('open', open);
+            const old = main.querySelector('.note-detail');
+            if (old) old.remove();
+            if (open) {
+                expanded.add(key);
+                main.append(clipDetail(slug, item));
+            } else {
+                expanded.delete(key);
+            }
+        };
+        toggle.addEventListener('click', () => setOpen(!row.classList.contains('open')));
+        if (expanded.has(key)) setOpen(true);
+    }
     if (!isFile && !item.burn && !item.unreadable) row.append(copyButton(item.text));
     if (item.burn && role === 'full') row.append(revealButton(slug, item, row));
     return row;

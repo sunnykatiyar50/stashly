@@ -33,9 +33,9 @@ test('the personal page has My account and MCP tabs, and the server page has the
     assert.ok(html.includes('id="stateNotAdmin"'));
 });
 
-test('the two "who can create stashes" settings sit together, and each setting shows a short line with the full text as a tooltip', () => {
-    const keys = [...read('src/utils/settings.js').matchAll(/^    (\w+): \{\r?\n        group: 'Stash rules'/gm)].map(m => m[1]);
-    assert.equal(keys.indexOf('requireAdminToCreate') - keys.indexOf('requireLoginToCreate'), 1, 'signed-in first, then admin, side by side');
+test('the Guests tab starts with "only signed-in users can create", and each setting shows a short line with the full text as a tooltip', () => {
+    const keys = [...read('src/utils/settings.js').matchAll(/^    (\w+): \{\r?\n        group: 'Guests'/gm)].map(m => m[1]);
+    assert.deepEqual(keys, ['requireLoginToCreate', 'guestMaxTtl', 'defaultTtl', 'maxGuestStashes', 'guestSafeFilesOnly']);
     const script = read('src/views/settings.js');
     assert.ok(script.includes('function shortHelp('));
     assert.ok(script.includes('label.title = field.help'), 'the full help is the tooltip');

@@ -229,3 +229,23 @@ kbd {
     font: 12px/1.6 ui-monospace, monospace;
 }
 .footer { text-align: center; margin-top: 16px; }
+/* A clip's title is a button that opens it: the whole note, or a file's preview and buttons */
+.note-toggle {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 400;
+    text-align: left;
+    white-space: normal;
+    cursor: pointer;
+}
+.note-toggle:hover .note-title, .note-toggle:focus-visible .note-title { color: var(--accent); }
+.note.open .note-title { white-space: normal; font-weight: 600; }
+.note-detail { margin-top: 6px; }
+.note-detail .note-text { max-height: calc(var(--list-height) - 80px); margin: 0 0 4px; }
+.note-detail .row { margin-top: 6px; }
+.file-preview { display: block; max-width: 100%; max-height: 220px; border: 1px solid var(--border); border-radius: 6px; }

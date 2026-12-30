@@ -64,7 +64,7 @@
         <div class="sidebar-footer">
             <!-- The same as on the home page: "Sign in" for a visitor (only when the server has accounts); once signed in it is
                  "My stashes" in the main menu above, and the account block (account-nav.js) is drawn at the very bottom. -->
-            <a href="/account" id="signInLink" class="nav-link hidden" title="Sign in to follow your stashes">
+            <a href="/account#signin" id="signInLink" class="nav-link hidden" title="Sign in to follow your stashes">
                 <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                 <span class="label">Sign In</span>
             </a>
@@ -493,6 +493,7 @@
                     <label class="opt"><input type="radio" name="stashFileTypes" value="no-programs" /> Any file except programs</label>
                     <label class="opt"><input type="radio" name="stashFileTypes" value="any" /> Any file</label>
                 </div>
+                <span class="muted hidden" id="fileTypesLockNote" data-more="The admin holds stashes made without an account to the safe list. A stash you make while signed in can allow more.">Guest stashes take only the safe list here.</span>
                 <span class="muted" data-more="Safe list: images, audio, video, PDF, zip, Office files, certificates and text. Except programs also allows archives, APKs and other binaries, but still refuses executables, SVG and macro-enabled Office files. Uploads are never run or shown by Stashly, whatever the type. Files already in the stash stay.">Applies to everyone who can add here.</span>
             </div>
             <div class="share-row" data-option="keep">

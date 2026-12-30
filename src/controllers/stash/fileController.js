@@ -81,7 +81,7 @@ class FileController extends StashPart {
         const fileName = cleanFileName(rawName);
         if (!fileName) return { status: 400, error: nameError };
 
-        const mode = fileTypesOf(stash);
+        const mode = fileTypesOf(stash, this.config);
         let mime = null;
         if (head) {
             // File types are recognised from the first bytes, which is all that was kept in memory

@@ -7,8 +7,10 @@ Stashly page. It has no build step: load this folder as it is.
   to see its clips right in the popup (the last five stashes are remembered and open by themselves). The **+** icon
   opens the add form (<kbd>Escape</kbd> in an empty box closes it again): type or paste text and choose **Add** (or
   <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). The clipboard icon adds what is on the clipboard, and the paperclip icon adds a
-  file. Dropping a file onto the popup adds it even while the form is closed. Each clip has a copy icon. The search box finds
-  older clips. The ↗ icon next to **Open** opens the stash in a browser tab.
+  file. Pasting a picture into the add box (a screenshot, or an image copied from a page) uploads it, and dropping a file
+  onto the popup adds it even while the form is closed. Each clip has a copy icon. Click a clip's title to open it: a
+  note shows its whole text, and a file shows a preview (for pictures) with **Open** and **Download** (a Vault file is
+  decrypted in the popup and saved). The search box finds older clips. The ↗ icon next to **Open** opens the stash in a browser tab.
   The list icon next to the stash box shows your stashes, as on the Stashly home page: pinned first, then your groups,
   then Created by You, Shared: Can Edit, Shared: View Only and Password Required. Type to filter by name or group,
   use the arrow keys or Enter to pick one, and Escape to close it. It opens by itself when no stash is chosen yet. It
@@ -16,7 +18,9 @@ Stashly page. It has no build step: load this folder as it is.
   home page stays on that page. The stash box also suggests all your stashes, not only the recent ones.
   Closing the popup loses nothing. It reopens on the same stash, with the same search, any half-typed text, and the
   list scrolled to the same place.
-- **Right-click → Send to Stashly**: sends the selected text, the link or the page address. With more than one recent
+- **Right-click → Send to Stashly**: sends the selected text, the link, the picture (as a file) or the page address.
+  A site that refuses its pictures to anything but its own pages has the picture read inside that page (the right-click
+  gives the extension that one tab, nothing more). When even that fails, the picture's address is sent instead. With more than one recent
   stash it becomes a submenu. The toolbar button shows **OK**, or **!** with the reason in its tooltip.
 - **Password-protected stashes**: the popup asks for the password the first time and then retries what you were doing.
   It uses the same sign-in cookie as the Stashly page, so unlocking in one unlocks the other.
@@ -69,6 +73,18 @@ that host only. No server address is built in.
 | **Import and export** | A `.json` file with the server, the recent stashes and these settings, to move them to another browser, plus **Reset to defaults**. It never holds passwords, passphrases or Vault keys. An imported server is filled in, and you choose **Save** so the browser can ask for access to it. |
 
 Everything but the server is saved as soon as you change it.
+
+## Tests in a real browser
+
+```powershell
+npm run test:e2e
+```
+
+`test/e2e/extension.e2e.js` loads the extension into Chrome for Testing (downloaded into `.cache/` on the first run,
+about 150 MB) and drives the real popup, settings page and service worker against a Stashly server started for the
+test. It covers notes, the + form, pasted and right-clicked pictures (including a site that refuses hotlinking), file
+previews, a Vault (unlock, the key kept in IndexedDB and used by the next popup and the service worker, ciphertext on
+the server) and the settings reaching the popup. It is not part of `npm test`.
 
 ## Build and release
 

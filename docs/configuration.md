@@ -12,7 +12,8 @@ Most of these are changed in the admin area, under **Admin > Server Settings**, 
 |---|---|
 | **Limits** | Largest note and file, files and items per stash, file space per stash and on the server, number of stashes |
 | **Security** | Shortest stash password and shortest open name, days a given-up name stays reserved, how long account sign-ins last, wrong account passwords allowed, wrong stash passwords before a lockout and how long it lasts, and the public key that makes **Download backup** encrypted (see [accounts and admin](accounts-and-admin.md)) |
-| **Stash rules** | Default expiry (and the one for signed-in users), stashes that never expire, how long a delete can be undone, who can create stashes, whether an admin can reset stash passwords |
+| **Stash rules** | Default expiry for signed-in users (Never, when allowed), stashes that never expire, how long a delete can be undone, only the admin can create stashes, whether an admin can reset stash passwords |
+| **Guests** | What people who are not signed in can do: whether they can create stashes, the longest a guest stash lasts (7 days) and its default expiry (1 day), how many guest stashes may exist (250), and whether guest stashes take only the safe file types (on). See [Guest stashes](#guest-stashes) |
 | **Rate limits** | Stashes created, notes added, files uploaded and reads, each per minute per address |
 | **Email** | The SMTP server, login, From address, the address of this server used in links, emails per hour, and a "Send test email" button |
 
@@ -27,7 +28,8 @@ Rate limits and lockouts count per address in memory, so a restart starts the co
 | `MAX_STASH_MB` | 100 | Total file size in one stash Also in **Admin > Server Settings > Limits** (the environment gives the starting value). |
 | `MAX_TOTAL_MB` | 2048 | Total file size on the whole server Also in **Admin > Server Settings > Limits** (the environment gives the starting value). |
 | `MAX_STASHES` | 1000 | Stashes on the whole server Also in **Admin > Server Settings > Limits** (the environment gives the starting value). |
-| `ALLOW_NO_EXPIRY` | false | Allow stashes that never expire. Also in **Admin > Server Settings > Stash rules** (the environment gives the starting value). |
+| `ALLOW_NO_EXPIRY` | true | Signed-in users may pick **Never** (and it is their default expiry). Guests never can. `false` removes it. Also in **Admin > Server Settings > Stash rules** (the environment gives the starting value). |
+| `MAX_GUEST_STASHES` | 250 | Guest stashes (made by someone not signed in) that may exist at once, so guests cannot use up `MAX_STASHES`. 0 = no separate limit. Also in **Admin > Server Settings > Guests** (the environment gives the starting value). |
 | `REQUIRE_ADMIN_TO_CREATE` | false | Only the admin can create stashes (needs `ADMIN_PASSWORD`). Also in **Admin > Server Settings > Stash rules** (the environment gives the starting value). |
 | `RATE_CREATE` | 10 | Stashes one address may create a minute. Also in **Admin > Server Settings > Rate limits** (the environment gives the starting value). |
 | `RATE_POST` | 60 | Notes and other changes one address may make a minute. Also in **Admin > Server Settings > Rate limits** (the environment gives the starting value). |
@@ -67,16 +69,32 @@ Rate limits and lockouts count per address in memory, so a restart starts the co
 | `RATE_UNLOCK` | 10 | Wrong stash passwords per address per 30 minutes |
 | `ADMIN_USERNAME` | `admin` | The admin account that `ADMIN_PASSWORD` belongs to: 3 to 40 letters, numbers, dots, dashes or underscores, stored lowercase (an invalid value stops the start). Created at startup with the `admin` role; everyone, the admin included, signs in on the account page. Only used while `ADMIN_PASSWORD` is set. Use a long `ADMIN_PASSWORD`: the name is easy to guess |
 | `USER_SESSION_DAYS` | 7 | How long a user stays signed in on one browser (1 to 90). Needs `ADMIN_PASSWORD` Also in **Admin > Server Settings > Security** (the environment gives the starting value). |
-| `REQUIRE_LOGIN_TO_CREATE` | false | Only signed-in users and admins can create stashes (needs `ADMIN_PASSWORD`; also in Admin > Server Settings) |
+| `REQUIRE_LOGIN_TO_CREATE` | false | Only signed-in users and admins can create stashes (needs `ADMIN_PASSWORD`). Also in **Admin > Server Settings > Guests** (the environment gives the starting value). |
 | `MCP_ENABLED` | false | Turns on the server's own MCP endpoint (`POST /mcp`) for AI assistants (needs `ADMIN_PASSWORD`, where its access token is made). Also in **Admin > Server Settings > MCP** (the environment gives the starting value). It starts only when the server starts, so a change needs a restart. See [mcp.md](mcp.md). |
 | `ADMIN_CAN_RESET_STASH_PASSWORDS` | true | Whether an admin may choose a new password for a stash that has no owner (a guest made it). Never possible for a stash a signed-in user owns. `false` removes the reset for every stash Also in **Admin > Server Settings > Stash rules** (the environment gives the starting value). |
 | `RATE_USER_LOGIN` | 10 | Wrong account passwords per address per 15 minutes Also in **Admin > Server Settings > Security** (the environment gives the starting value). |
 
 The per-stash lockout is on top of the per-address limit, so guessing from many addresses gets nowhere either. The cost: someone who knows a stash's name can deliberately lock new unlocks for a while by guessing wrong. A person who is already unlocked, or who has a share link, is not affected, and the count lives in memory, so a restart clears it. Cookies are always `HttpOnly` and `SameSite=Strict`, and responses carry a content security policy, `no-store`, and a permissions policy that turns off camera, microphone, location and similar features Stashly never uses.
 
+### Guest stashes
+
+Anyone can still make a stash without an account (unless **Only signed-in users can create stashes** is on). A guest stash is held to a few limits, so guests can use the server but not fill it or keep things on it for good. What they put in it is theirs to answer for. All of these are in **Admin > Server Settings > Guests**:
+
+| Setting | Default | What it does |
+|---|---|---|
+| Only signed-in users can create stashes | off | Guests can then only open stashes they have the link to (`REQUIRE_LOGIN_TO_CREATE`) |
+| Longest a guest stash lasts | 7 days | The expiry choices a guest gets go up to this, and Extend cannot go past it. No **Never** for guests |
+| Default expiry for guests | 1 day | Where a guest's expiry box starts |
+| Guest stashes on the server | 250 | New guest stashes are refused once this many exist, so people with accounts can always create (`MAX_GUEST_STASHES`, 0 = no separate limit) |
+| Guest stashes take only safe file types | on | A guest stash takes the `safe` list below, and nobody using it can allow more |
+
+A guest stash has no owner: anyone with its name (and its password, if it has one) can open it, change it and delete it, and it cannot be made private. The Add stash form says so, and how long the stash lasts, before a guest creates one. An admin can give a guest stash an owner (**Admin > Stashes > More actions > Set owner**). Stashes that already exist keep the expiry they have until they are extended.
+
+Signed-in users are not held to any of this. Their stashes start private and, when **Allow stashes that never expire** is on (the default), never expire unless they pick a time.
+
 ### File types
 
-Each stash chooses what it accepts, in **Stash Settings > Organize > Which files it accepts** (anyone who manages the stash can change it, and it takes effect at once). A stash starts on `safe`. What is already in a stash stays when its choice changes.
+Each stash chooses what it accepts, in **Stash Settings > Organize > Which files it accepts** (anyone who manages the stash can change it, and it takes effect at once; a guest stash stays on `safe` while **Guest stashes take only safe file types** is on). A stash starts on `safe`. What is already in a stash stays when its choice changes.
 
 | Mode | What can be uploaded |
 |---|---|

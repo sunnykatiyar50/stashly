@@ -286,7 +286,7 @@
         if (guestBlock) return;
         guestBlock = document.createElement('a');
         guestBlock.className = 'nav-account nav-guest';
-        guestBlock.href = '/account';
+        guestBlock.href = '/account#signin';
         guestBlock.title = 'You are using Stashly as a guest. Sign in to keep your stashes together.';
         var avatar = document.createElement('span');
         avatar.className = 'nav-avatar';
