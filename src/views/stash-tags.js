@@ -241,7 +241,8 @@
         if (editable) {
             input = make('input', 'tag-input');
             input.type = 'text';
-            input.placeholder = tags.length ? 'Add tags (comma separated)' : 'Add tags to organise this clip, separated by commas';
+            input.placeholder = '+ tag';
+            input.title = 'Add tags: type a name, then Enter or a comma';
             input.maxLength = 500;
             input.setAttribute('list', 'tagSuggestions');
             input.setAttribute('aria-label', 'Add a tag');

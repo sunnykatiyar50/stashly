@@ -132,6 +132,73 @@
         return picture;
     }
 
+    // Draws a menu's entries (again, when a submenu is opened or left) and places it under its button, or above it near the
+    // bottom of the window. Fixed, so a scrolling table never clips it. An entry with `items` opens those in the same box,
+    // with a Back entry first; `hint` is a short word shown at the right (the choice that is current in a submenu).
+    function fillMenu(menu, items, button, back) {
+        menu.textContent = '';
+        menu.style.top = '0px';
+        menu.style.left = '0px';
+        var list = typeof items === 'function' ? items() : items;
+        if (back) list = [{ label: 'Back', back: true, onClick: back }, null].concat(list);
+        list.forEach(function (item) {
+            if (!item) {
+                var rule = document.createElement('div');
+                rule.className = 'row-menu-rule';
+                rule.setAttribute('role', 'separator');
+                menu.appendChild(rule);
+                return;
+            }
+            if (item.heading) {
+                var heading = document.createElement('div');
+                heading.className = 'row-menu-heading';
+                heading.textContent = item.heading;
+                menu.appendChild(heading);
+                return;
+            }
+            var entry = document.createElement('button');
+            entry.type = 'button';
+            var choice = item.checked !== undefined;
+            entry.setAttribute('role', choice ? 'menuitemradio' : 'menuitem');
+            if (choice) entry.setAttribute('aria-checked', String(Boolean(item.checked)));
+            entry.className = 'row-menu-item' + (item.danger ? ' danger' : '') + (choice ? ' choice' : '') + (item.items ? ' submenu' : '') + (item.back ? ' back' : '') + (item.active ? ' active' : '');
+            var text = document.createElement('span');
+            text.className = 'row-menu-label';
+            text.textContent = item.label;
+            entry.appendChild(text);
+            if (item.icon) { entry.classList.add('with-icon'); entry.insertBefore(entryIcon(item), entry.firstChild); }
+            if (item.hint) {
+                var hint = document.createElement('span');
+                hint.className = 'row-menu-hint';
+                hint.textContent = item.hint;
+                entry.appendChild(hint);
+            }
+            if (item.items) entry.setAttribute('aria-haspopup', 'menu');
+            if (item.ariaLabel) entry.setAttribute('aria-label', item.ariaLabel);
+            entry.addEventListener('click', function (event) {
+                if (item.items || item.back) {
+                    // Stays open: the box shows the submenu (or the menu it came from) in its place
+                    event.stopPropagation();
+                    if (item.back) item.onClick();
+                    else fillMenu(menu, item.items, button, function () { fillMenu(menu, items, button, back); });
+                    return;
+                }
+                closeMenu(true);
+                item.onClick();
+            });
+            menu.appendChild(entry);
+        });
+        var at = button.getBoundingClientRect();
+        var height = menu.offsetHeight;
+        var width = menu.offsetWidth;
+        var top = at.bottom + 4;
+        if (top + height > window.innerHeight - 8) top = Math.max(8, at.top - height - 4);
+        menu.style.top = top + 'px';
+        menu.style.left = Math.max(8, Math.min(window.innerWidth - width - 8, at.right - width)) + 'px';
+        var first = menu.querySelector('.row-menu-item:not(.back)') || menu.querySelector('.row-menu-item');
+        if (first) first.focus();
+    }
+
     // items: [{ label, onClick, danger, ariaLabel, icon }], or a function returning that list. A null entry draws a divider. Choosing an item closes the menu and gives
     // the focus back to the button (a dialog the item opens takes it from there).
     // An item with `checked` set is a choice among several (the current one is ticked). options.icon
@@ -176,41 +243,11 @@
             var menu = document.createElement('div');
             menu.className = 'row-menu';
             menu.setAttribute('role', 'menu');
-            // A function gives the entries as they are right now (a menu whose choices depend on what is ticked)
-            (typeof items === 'function' ? items() : items).forEach(function (item) {
-                if (!item) {
-                    var rule = document.createElement('div');
-                    rule.className = 'row-menu-rule';
-                    rule.setAttribute('role', 'separator');
-                    menu.appendChild(rule);
-                    return;
-                }
-                var entry = document.createElement('button');
-                entry.type = 'button';
-                var choice = item.checked !== undefined;
-                entry.setAttribute('role', 'menuitem');
-                if (choice) entry.setAttribute('role', 'menuitemradio');
-                if (choice) entry.setAttribute('aria-checked', String(Boolean(item.checked)));
-                entry.className = 'row-menu-item' + (item.danger ? ' danger' : '') + (choice ? ' choice' : '');
-                entry.textContent = item.label;
-                if (item.icon) { entry.classList.add('with-icon'); entry.insertBefore(entryIcon(item), entry.firstChild); }
-                if (item.ariaLabel) entry.setAttribute('aria-label', item.ariaLabel);
-                entry.addEventListener('click', function () { closeMenu(true); item.onClick(); });
-                menu.appendChild(entry);
-            });
+            if (options.menuClass) menu.classList.add(options.menuClass);
             document.body.appendChild(menu);
-            // Under the button, or above it near the bottom of the window. Fixed, so a scrolling table never clips it.
-            var at = button.getBoundingClientRect();
-            var height = menu.offsetHeight;
-            var width = menu.offsetWidth;
-            var top = at.bottom + 4;
-            if (top + height > window.innerHeight - 8) top = Math.max(8, at.top - height - 4);
-            menu.style.top = top + 'px';
-            menu.style.left = Math.max(8, Math.min(window.innerWidth - width - 8, at.right - width)) + 'px';
+            fillMenu(menu, items, button, null);
             button.setAttribute('aria-expanded', 'true');
             openMenu = { button: button, menu: menu };
-            var first = menu.querySelector('.row-menu-item');
-            if (first) first.focus();
         });
         return button;
     }

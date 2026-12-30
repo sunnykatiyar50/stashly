@@ -457,13 +457,9 @@
         return state.sort.by === 'manual' ? 'manual' : state.sort.by + '-' + state.sort.dir;
     }
 
-    var sortButton = null;
-
-    function paintSortButton() {
-        if (!sortButton) return;
+    function sortLabel() {
         var current = SORT_CHOICES.filter(function (entry) { return entry && entry[0] === sortChoice(); })[0];
-        sortButton.classList.toggle('active', state.sort.by !== 'manual');
-        sortButton.title = 'Sort: ' + (current ? current[1] : 'My order');
+        return current ? current[1] : 'My order';
     }
 
     function chooseSort(choice) {
@@ -471,7 +467,7 @@
         try {
             if (state.sort.by === 'manual') localStorage.removeItem(SORT_KEY); else localStorage.setItem(SORT_KEY, sortChoice());
         } catch (e) { /* storage may be blocked */ }
-        paintSortButton();
+        paintListMenu();
         // The whole list is read again, from its first page, in the new order
         load();
     }
@@ -480,14 +476,6 @@
         var saved = null;
         try { saved = localStorage.getItem(SORT_KEY); } catch (e) { /* storage may be blocked */ }
         state.sort = sortFrom(saved);
-        if (!P.menuButton) return;
-        sortButton = P.menuButton(function () {
-            return SORT_CHOICES.map(function (entry) {
-                return entry && { label: entry[1], checked: entry[0] === sortChoice(), onClick: function () { chooseSort(entry[0]); } };
-            });
-        }, 'Sort the clips', { icon: SORT_ICON, className: 'sort-button' });
-        $('searchInput').parentNode.insertBefore(sortButton, $('filterToggle'));
-        paintSortButton();
     })();
 
     // View: how much each row shows (note lines, tags). The same choices as Stash Settings > This device, kept on this device;
@@ -500,20 +488,81 @@
         input.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
-    (function startView() {
-        if (!P.menuButton) return;
-        var LINE_CHOICES = [['2', '2 note lines'], ['1', '1 note line'], ['0', 'Titles only']];
-        var viewButton = P.menuButton(function () {
-            var lines = $('contentLinesSelect').value;
-            var items = LINE_CHOICES.map(function (entry) {
-                return { label: entry[1], checked: lines === entry[0], onClick: function () { setDeviceOption('contentLinesSelect', function (el) { el.value = entry[0]; }); } };
-            });
-            var tagsShown = $('clipTagsInput').checked;
+    // The list's one menu, after the search box: select, tags, dates, then Sort and View (each opens its choices in the same
+    // box), then Refresh. Select, Tags, Filter and Refresh press the hidden buttons beside the search box, so what decides
+    // when they show and what they do stays where it was; an entry is left out while its button is hidden.
+    var LINE_CHOICES = [['2', '2 note lines'], ['1', '1 note line'], ['0', 'Titles only']];
+    var MENU_ICONS = {
+        select: ['M9 11l3 3L22 4', 'M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11'],
+        tags: ['M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z', 'M7 7h.01'],
+        dates: ['M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M16 2v4', 'M8 2v4', 'M3 10h18'],
+        refresh: ['M23 4v6h-6', 'M20.49 15a9 9 0 1 1-2.12-9.36L23 10'],
+    };
+    var listMenu = null;
+
+    function shown(id) { var el = $(id); return el && !el.classList.contains('hidden'); }
+
+    function on(id) { return $(id).classList.contains('active'); }
+
+    function viewItems() {
+        var lines = $('contentLinesSelect').value;
+        var items = LINE_CHOICES.map(function (entry) {
+            return { label: entry[1], checked: lines === entry[0], onClick: function () { setDeviceOption('contentLinesSelect', function (el) { el.value = entry[0]; }); } };
+        });
+        var tagsShown = $('clipTagsInput').checked;
+        items.push(null);
+        items.push({ label: 'Show tags', checked: tagsShown, onClick: function () { setDeviceOption('clipTagsInput', function (el) { el.checked = !tagsShown; }); } });
+        return items;
+    }
+
+    function listMenuItems() {
+        var items = [];
+        if (shown('selectToggle')) items.push({ label: state.selecting ? 'Stop selecting' : 'Select clips', icon: MENU_ICONS.select, onClick: function () { $('selectToggle').click(); } });
+        if (shown('tagsToggle')) {
+            var tagsOpen = $('tagsToggle').getAttribute('aria-expanded') === 'true';
+            items.push({ label: tagsOpen ? 'Hide tags' : 'Filter by tag', icon: MENU_ICONS.tags, active: on('tagsToggle'), hint: on('tagsToggle') ? 'On' : '', onClick: function () { $('tagsToggle').click(); } });
+        }
+        var datesOpen = !$('filterPanel').classList.contains('hidden');
+        items.push({ label: datesOpen ? 'Hide date filter' : 'Filter by date', icon: MENU_ICONS.dates, active: on('filterToggle'), hint: on('filterToggle') ? 'On' : '', onClick: function () { $('filterToggle').click(); } });
+        items.push(null);
+        items.push({
+            label: 'Sort', icon: SORT_ICON, hint: sortLabel(), active: state.sort.by !== 'manual',
+            items: function () {
+                return SORT_CHOICES.map(function (entry) {
+                    return entry && { label: entry[1], checked: entry[0] === sortChoice(), onClick: function () { chooseSort(entry[0]); } };
+                });
+            },
+        });
+        var lines = LINE_CHOICES.filter(function (entry) { return entry[0] === $('contentLinesSelect').value; })[0];
+        items.push({ label: 'View', icon: VIEW_ICON, hint: lines ? lines[1] : '', items: viewItems });
+        if (getComputedStyle($('items')).display !== 'none' && !document.querySelector('.role-drop')) {
             items.push(null);
-            items.push({ label: 'Show tags', checked: tagsShown, onClick: function () { setDeviceOption('clipTagsInput', function (el) { el.checked = !tagsShown; }); } });
-            return items;
-        }, 'View: note lines and tags', { icon: VIEW_ICON, className: 'view-button' });
-        $('searchInput').parentNode.insertBefore(viewButton, $('filterToggle'));
+            items.push({ label: 'Refresh', icon: MENU_ICONS.refresh, onClick: function () { $('refreshButton').click(); } });
+        }
+        return items;
+    }
+
+    // The menu button is marked while something changes what the list shows (a sort, a date or tag filter, select mode)
+    function paintListMenu() {
+        if (!listMenu) return;
+        var changed = [];
+        if (state.sort.by !== 'manual') changed.push('sorted: ' + sortLabel());
+        if (on('filterToggle')) changed.push('filtered by date');
+        if (on('tagsToggle')) changed.push('filtered by tag');
+        if (state.selecting) changed.push('selecting');
+        listMenu.classList.toggle('active', changed.length > 0);
+        listMenu.title = 'List options' + (changed.length ? ' (' + changed.join(', ') + ')' : '');
+    }
+
+    (function startListMenu() {
+        if (!P.menuButton) return;
+        listMenu = P.menuButton(listMenuItems, 'List options', { className: 'list-menu-button icon-only', menuClass: 'list-menu' });
+        listMenu.id = 'listMenuButton';
+        $('searchInput').parentNode.appendChild(listMenu);
+        // The hidden buttons are switched on and off by the other parts: the mark follows them
+        var watch = new MutationObserver(paintListMenu);
+        ['selectToggle', 'tagsToggle', 'filterToggle'].forEach(function (id) { watch.observe($(id), { attributes: true, attributeFilter: ['class'] }); });
+        paintListMenu();
     })();
 
     // What the other parts use
@@ -527,4 +576,5 @@
     P.gone = gone;
     P.locked = locked;
     P.applyFilters = applyFilters;
+    P.paintListMenu = paintListMenu;
 })();

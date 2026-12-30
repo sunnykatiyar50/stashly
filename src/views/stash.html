@@ -259,6 +259,10 @@
                     <div class="clip-tools">
                         <div class="search-row">
                             <input type="search" id="searchInput" placeholder="Search notes and files, or #tag" aria-label="Search" />
+                            <!-- The list's tools sit in one three-dot menu after the search box (stash-load.js), so a narrow list keeps
+                                 its search box. These buttons stay in the page, never shown: the other parts still drive them
+                                 (shown or not, on or off), and each menu entry presses one. -->
+                            <span class="list-tool-buttons" hidden>
                             <!-- Only with full access (stash-load.js): pick several clips to pin, unpin or delete them together -->
                             <button type="button" id="selectToggle" class="ghost icon-only hidden" title="Select clips to pin, tag, move, copy or delete them" aria-label="Select several clips" aria-pressed="false">
                                 <svg viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
@@ -273,6 +277,7 @@
                             <button type="button" id="refreshButton" class="ghost icon-only" title="Refresh" aria-label="Refresh">
                                 <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                             </button>
+                            </span>
                         </div>
                         <div id="filterPanel" class="filter-panel hidden">
                             <label class="date-field"><span>From</span><input type="date" id="startDate" /></label>

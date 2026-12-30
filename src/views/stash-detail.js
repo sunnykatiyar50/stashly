@@ -244,6 +244,66 @@
         heading.appendChild(edit);
     }
 
+    // The date above an open clip: day, month and time, with the year only when it is not this year (the full date is on hover)
+    function shortDate(value) {
+        var date = new Date(value);
+        var options = { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' };
+        if (date.getFullYear() !== new Date().getFullYear()) options.year = 'numeric';
+        return date.toLocaleString(undefined, options);
+    }
+
+    // The open clip's buttons: the main one (Copy, Download), Edit and Pin stay in the row; the rest (Plain text, Share,
+    // Move, Delete) are marked with more() and go behind a three-dot menu at the end. They stay in the row, hidden, and the
+    // menu presses them, so their words (Plain text or Render Markdown) and what they do are still theirs.
+    function more(el) { if (el) el.dataset.more = '1'; return el; }
+
+    function tidyActions(actions) {
+        var hidden = Array.prototype.filter.call(actions.children, function (el) { return el.dataset.more === '1'; });
+        if (!hidden.length || !P.menuButton) return;
+        var tray = make('span', 'detail-more-tray');
+        tray.hidden = true;
+        hidden.forEach(function (el) { tray.appendChild(el); });
+        var menu = P.menuButton(function () {
+            var items = Array.prototype.map.call(tray.children, function (el) {
+                var label = (el.querySelector('.btn-text') || el).textContent.trim();
+                var danger = el.classList.contains('danger-ghost');
+                var icon = el.querySelector('svg');
+                return { label: label, danger: danger, icon: icon ? svgPaths(icon) : null, onClick: function () { el.click(); } };
+            });
+            // Delete, set apart at the end
+            var last = items[items.length - 1];
+            if (last && last.danger && items.length > 1) items.splice(items.length - 1, 0, null);
+            return items;
+        }, 'More actions for this clip', { className: 'detail-more' });
+        actions.appendChild(menu);
+        actions.appendChild(tray);
+    }
+
+    // The shapes of a button's icon, for the same icon in a menu entry (which draws them from path strings)
+    function svgPaths(icon) {
+        var paths = [];
+        Array.prototype.forEach.call(icon.children, function (shape) {
+            var tag = shape.tagName.toLowerCase();
+            var n = function (name) { return Number(shape.getAttribute(name)) || 0; };
+            if (tag === 'path') paths.push(shape.getAttribute('d'));
+            else if (tag === 'line') paths.push('M' + n('x1') + ' ' + n('y1') + 'L' + n('x2') + ' ' + n('y2'));
+            else if (tag === 'polyline' || tag === 'polygon') {
+                var nums = shape.getAttribute('points').trim().split(/[\s,]+/);
+                var d = '';
+                for (var i = 0; i + 1 < nums.length; i += 2) d += (i ? 'L' : 'M') + nums[i] + ' ' + nums[i + 1];
+                paths.push(d + (tag === 'polygon' ? 'Z' : ''));
+            }
+            else if (tag === 'rect') {
+                var x = n('x'), y = n('y'), w = n('width'), h = n('height');
+                paths.push('M' + x + ' ' + y + 'h' + w + 'v' + h + 'h' + (-w) + 'Z');
+            } else if (tag === 'circle') {
+                var cx = n('cx'), cy = n('cy'), r = n('r');
+                paths.push('M' + (cx - r) + ' ' + cy + 'a' + r + ' ' + r + ' 0 1 0 ' + (2 * r) + ' 0a' + r + ' ' + r + ' 0 1 0 ' + (-2 * r) + ' 0');
+            }
+        });
+        return paths;
+    }
+
     function renderDetail(item) {
         var actions = $('detailActions');
         var body = $('detailBody');
@@ -261,7 +321,8 @@
             });
             return;
         }
-        var when = new Date(item.createdAt).toLocaleString();
+        var when = shortDate(item.createdAt);
+        $('detailMeta').title = 'Added ' + new Date(item.createdAt).toLocaleString() + (item.editedAt ? ' · edited ' + new Date(item.editedAt).toLocaleString() : '');
 
         if (item.kind === 'note' && item.burn) {
             // The text is not here: it stays on the server until someone reveals it, and then it is deleted
@@ -275,7 +336,7 @@
             else warning.appendChild(make('strong', null, 'Only someone with full access can reveal it.'));
         } else if (item.kind === 'note' && item.truncated) {
             // Only the start of a long note is here: fetch the rest, then draw it again
-            $('detailMeta').textContent = ['Note', item.textLength + ' characters', when].join(' · ');
+            $('detailMeta').textContent = ['Note', Number(item.textLength).toLocaleString() + ' characters', when].join(' · ');
             body.appendChild(make('p', 'muted', 'Loading the whole note…'));
             loadFull(item).then(function () {
                 var current = findItem(item.id) || item;
@@ -286,7 +347,7 @@
             });
         } else if (item.kind === 'note') {
             var language = detectFormat(item.text);
-            $('detailMeta').textContent = ['Note', item.secret ? 'Secret' : '', item.expiresAt ? expiryText(item.expiresAt) : '', (item.text || '').length + ' characters', when, item.editedAt ? 'edited ' + relativeTime(item.editedAt) : ''].filter(Boolean).join(' · ');
+            $('detailMeta').textContent = ['Note', item.secret ? 'Secret' : '', item.expiresAt ? expiryText(item.expiresAt) : '', (item.text || '').length.toLocaleString() + ' characters', when, item.editedAt ? 'edited ' + relativeTime(item.editedAt) : ''].filter(Boolean).join(' · ');
             var pre = make('div', 'detail-text');
             body.appendChild(pre);
             // Web addresses are clickable; Markdown is rendered and code is coloured when it is recognised, and
@@ -317,12 +378,12 @@
                 var rich = language === 'markdown' || language === 'slack';
                 var label = language === 'markdown' ? 'Markdown' : language === 'slack' ? 'Slack text' : window.StashlyHighlight.label(language);
                 var verb = rich ? 'Render ' : 'Highlight ';
-                actions.appendChild(button(plain ? verb + label : 'Plain text', 'ghost', function (event) {
+                actions.appendChild(more(button(plain ? verb + label : 'Plain text', 'ghost', function (event) {
                     plain = !plain;
                     state.plainIds[item.id] = plain;
                     setLabel(event.currentTarget, plain ? verb + label : 'Plain text');
                     paint();
-                }));
+                })));
             }
             if (role() === 'full') actions.appendChild(button('Edit', 'ghost', function () { editNote(item); }));
         } else {
@@ -401,22 +462,42 @@
         if (role() === 'full') {
             if (item.kind === 'file') actions.appendChild(button('Edit', 'ghost', function () { editFileTitle(item); }));
             var shareBtn = P.clipShareButton ? P.clipShareButton(item) : null;
-            if (shareBtn) actions.appendChild(shareBtn);
+            if (shareBtn) actions.appendChild(more(shareBtn));
             // Move this one clip to another stash of yours (the same dialog as Select clips > Move to..., for one clip)
             if (P.canMove && P.canMove() && !(item.kind === 'note' && item.burn)) {
                 var moveBtn = button('Move', 'ghost', function () { P.moveClip(item); });
                 moveBtn.title = 'Move or copy this clip to another stash of yours';
-                actions.appendChild(moveBtn);
+                actions.appendChild(more(moveBtn));
             }
             actions.appendChild(button(item.pinned ? 'Unpin' : 'Pin', 'ghost', function () { setPinned(item, !item.pinned); }));
-            actions.appendChild(button('Delete', 'danger-ghost', function () { removeItem(item); }));
+            actions.appendChild(more(button('Delete', 'danger-ghost', function () { removeItem(item); })));
         }
+        tidyActions(actions);
         // Tags: shown above the clip, and the only place they are added or removed
         var tagBox = P.tagEditor ? P.tagEditor(item) : null;
         if (tagBox) body.insertBefore(tagBox, body.firstChild);
         // The share panel, when it was open for this clip before the pane was drawn again
         if (P.restoreClipShare) P.restoreClipShare(item);
         body.scrollTop = 0;
+    }
+
+    // The header stays at the top of the pane (CSS). Once the clip has scrolled well under it, it gets smaller (one line of
+    // title, a line under it), and back near the top it grows again. When it shrinks, the scroll position moves by what it
+    // lost, so the text under it stays where it was; the gap between the two points keeps that from flipping back and forth.
+    var detailPane = document.querySelector('.detail-pane');
+    if (detailPane) {
+        var SHRINK_AT = 160;
+        var GROW_AT = 40;
+        detailPane.addEventListener('scroll', function () {
+            var small = detailPane.classList.contains('scrolled');
+            var want = small ? detailPane.scrollTop > GROW_AT : detailPane.scrollTop > SHRINK_AT;
+            if (want === small) return;
+            var head = document.querySelector('#detail .pane-head');
+            var before = head ? head.offsetHeight : 0;
+            detailPane.classList.toggle('scrolled', want);
+            // Only when it shrinks: growing happens near the top, where the text may simply move down
+            if (head && want) detailPane.scrollTop -= before - head.offsetHeight;
+        }, { passive: true });
     }
 
     document.querySelectorAll('[data-back]').forEach(function (el) {
