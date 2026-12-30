@@ -363,8 +363,8 @@ body.sidebar-collapsed .theme-switch .label { display: none; }
 
 /* Two panes: the clip list on the left, the open clip on the right */
 .view-stash { overflow: hidden; }
-/* The saved list width is capped here too, so a narrow window never squeezes the clip pane out */
-.split { flex: 1; min-height: 0; display: grid; grid-template-columns: max(200px, min(var(--list-width, 440px), calc(100% - 332px))) 12px minmax(0, 1fr); gap: 0; }
+/* The list: at least 20% of the split, and never so wide that the open clip gets less than 40% (the same limits as stash-list.js) */
+.split { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(20%, var(--list-width, 440px), calc(60% - 12px)) 12px minmax(0, 1fr); gap: 0; }
 /* The grip between the panes: a wide hit area with a thin line that shows on hover, focus and drag */
 .splitter { position: relative; cursor: col-resize; touch-action: none; outline: none; }
 .splitter::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; border-radius: 2px; background: transparent; transition: background 0.1s; }
@@ -438,8 +438,9 @@ body.sidebar-collapsed .theme-switch .label { display: none; }
 .tag-chip.static:hover { border-color: var(--border); color: var(--text-soft); }
 .tag-chip.static:not(:has(.tag-remove)) { padding-right: 7px; }
 .clip-list.hide-tags .clip-tags { display: none; }
-.clip-tags { display: flex; align-items: center; gap: 4px; margin-top: 2px; overflow: hidden; }
-.clip-tags .tag-chip { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.clip-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 2px; overflow: hidden; max-height: 20px; }
+.clip-tags .tag-chip { display: block; flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.clip-tags .tag-more { flex: none; }
 .tag-more { color: var(--muted); font-size: 11.5px; cursor: help; }
 .tag-bar { display: flex; flex-wrap: nowrap; gap: 5px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: thin; }
 .tag-bar .tag-chip { flex: none; }
@@ -1417,21 +1418,7 @@ body.vault-stash .vault-only { display: block; }
 .clip-list.hide-content .clip-side .clip-time { align-self: center; padding-top: 0; }
 .clip-list.hide-content .clip { align-items: center; }
 
-/* ===== Open clip, denser =====
-   The buttons turn into icons (names on hover) whenever the pane is too narrow for them all on one row with their names,
-   not only on a phone; Copy keeps its name. Less space between the title, the tags and the content, and Markdown
-   headings a step smaller, so more of the clip shows. */
-.detail-pane { container-type: inline-size; }
-@container (max-width: 720px) {
-    #detail .detail-actions { gap: 6px; flex-wrap: nowrap; }
-    #detail .detail-actions .has-icon:not(.primary) { padding: 6px 8px; }
-    #detail .detail-actions .has-icon:not(.primary) .btn-text { display: none; }
-}
-@container (max-width: 380px) {
-    #detail .detail-actions .has-icon.primary { padding: 6px 8px; }
-    #detail .detail-actions .has-icon.primary .btn-text { display: none; }
-}
-#detail .pane-head { row-gap: 8px; }
+/* ===== Open clip, denser: less space between the title, the tags and the content, and Markdown headings a step smaller ===== */
 .detail-body { gap: 10px; }
 .detail-body .tag-editor { margin: 0; }
 .detail-text { padding: 12px 14px; }
@@ -1440,13 +1427,6 @@ body.vault-stash .vault-only { display: block; }
 .md .md-h1 { font-size: 1.35em; }
 .md .md-h2 { font-size: 1.2em; }
 .md .md-h3 { font-size: 1.08em; }
-/* A wide pane: the title (and its line of facts) on the left of the buttons, instead of a row of its own under them */
-@container (min-width: 900px) {
-    #detail .pane-head { align-items: flex-start; }
-    #detail .pane-title { order: 0; flex: 1 1 280px; }
-    #detail .detail-actions { order: 1; flex: none; }
-    #detail .share-panel { order: 2; }
-}
 /* A phone-narrow pane: the back button is just its arrow and the gaps are smaller, so it and the clip's buttons share a row */
 @container (max-width: 400px) {
     #detail .pane-head { column-gap: 8px; }
@@ -1454,3 +1434,73 @@ body.vault-stash .vault-only { display: block; }
     #detail .back-button { padding: 6px 7px; }
     #detail .back-button .btn-text { display: none; }
 }
+
+/* ===== The clip list's one menu (stash-load.js): the search box keeps the row, every tool is behind the three dots ===== */
+.search-row .list-menu-button { flex: none; }
+.search-row .list-menu-button svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }
+.search-row .list-menu-button.active { position: relative; }
+.search-row .list-menu-button.active::after { content: ""; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 2px var(--surface); }
+/* Menus with a word at the right (the current choice) or a submenu arrow, and the Back entry of a submenu */
+.row-menu-item:has(.row-menu-hint), .row-menu-item.submenu { display: flex; align-items: center; gap: 10px; }
+.row-menu-label { flex: 1 1 auto; min-width: 0; }
+.row-menu-hint { flex: none; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+.row-menu-item.active .row-menu-hint { color: var(--blue); }
+.row-menu-item.submenu::after { content: "\203A"; flex: none; color: var(--muted); font-size: 16px; line-height: 1; }
+.row-menu-item.back { color: var(--muted); font-size: 12.5px; }
+.row-menu-item.back::before { content: "\2039"; margin-right: 8px; font-size: 16px; line-height: 1; }
+.row-menu-heading { padding: 6px 10px 2px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.list-menu { min-width: 240px; }
+.list-menu .row-menu-item.with-icon svg { width: 15px; height: 15px; }
+
+/* ===== The open clip, less dense: the title and its buttons share the first row (the buttons at the right, the title
+   wrapping beside them), a short line of details under the title, then the tags as a light row. Only the main button,
+   Edit and Pin are in the row; the rest are behind the three dots (stash-detail.js). ===== */
+.detail-pane { container-type: inline-size; padding: 16px 18px; overflow-anchor: none; }
+#detail { gap: 14px; flex-shrink: 0; }  /* not squeezed to the pane, so its sticky header holds for the whole note */
+#detail .pane-head { align-items: flex-start; flex-wrap: wrap; gap: 10px 16px; }
+#detail .pane-title { order: 1; flex: 1 1 260px; gap: 4px; padding-top: 2px; }
+#detail .detail-actions { order: 2; flex: 0 0 auto; margin-left: auto; gap: 6px; flex-wrap: nowrap; align-items: center; }
+#detail .share-panel { order: 3; flex: 1 1 100%; }
+#detail .pane-title h2 { font-size: 19px; line-height: 1.3; font-weight: 650; }
+.title-edit { white-space: normal; align-items: flex-start; }
+.title-edit svg { margin-top: 5px; }
+#detail .pane-title .muted { font-size: 12.5px; }
+#detail .detail-actions .detail-more svg { width: 17px; height: 17px; fill: currentColor; stroke: none; }
+#detail .detail-actions .menu-button.detail-more { padding: 6px 8px; }
+/* A narrow pane: the row's buttons are icons only (their names are on hover), so the title keeps the room */
+@container (max-width: 720px) {
+    #detail .detail-actions .has-icon:not(.primary):not(.primary-link) { padding: 7px 9px; }
+    #detail .detail-actions .has-icon:not(.primary):not(.primary-link) .btn-text { display: none; }
+}
+@container (max-width: 380px) {
+    #detail .detail-actions .has-icon .btn-text { display: none; }
+    #detail .detail-actions .has-icon { padding: 7px 9px; }
+}
+/* The tags: a quiet row of chips, and an "Add tag" box with no border until it is used */
+#detail .tag-editor { gap: 3px 4px; }
+#detail .tag-editor-label { display: none; }
+/* Dense chips: flat (no border), small, with the remove cross only on hover or keyboard focus (always on touch screens) */
+#detail .tag-editor .tag-chip.static { gap: 1px; padding: 0 6px; border-color: transparent; background: var(--surface-alt); color: var(--muted); font-size: 11.5px; line-height: 19px; }
+#detail .tag-editor .tag-chip.static:hover, #detail .tag-editor .tag-chip.static:focus-within { color: var(--text-soft); background: var(--border); }
+#detail .tag-editor .tag-chip.static:has(.tag-remove) { padding-right: 2px; }
+#detail .tag-editor .tag-remove { width: 0; overflow: hidden; opacity: 0; font-size: 13px; transition: width .1s, opacity .1s; }
+#detail .tag-editor .tag-chip:hover .tag-remove, #detail .tag-editor .tag-remove:focus-visible { width: 14px; opacity: 1; }
+#detail .tag-editor .tag-chip.static:has(.tag-remove):not(:hover):not(:focus-within) { padding-right: 6px; }
+@media (hover: none) { #detail .tag-editor .tag-remove { width: 14px; opacity: .7; } #detail .tag-editor .tag-chip.static:has(.tag-remove):not(:hover):not(:focus-within) { padding-right: 2px; } }
+/* "+ tag": a small box that widens while it is being typed in */
+#detail .tag-input { flex: 0 0 auto; width: 64px; min-width: 0; max-width: none; padding: 0 7px; height: 19px; font-size: 11.5px; background: transparent; border: 1px dashed var(--border); border-radius: 999px; color: var(--text-soft); transition: width .15s; }
+#detail .tag-input::placeholder { color: var(--muted); }
+#detail .tag-input:hover { border-color: var(--border-strong); }
+#detail .tag-input:focus { width: 200px; border-style: solid; border-color: var(--blue); background: var(--surface-alt); outline: none; }
+
+/* ===== The open clip reads like a page: the header (title, details, buttons) stays at the top of the pane while a long
+   note scrolls under it, and a note's text has no box around it. A file's text preview keeps its box (it is a file). ===== */
+#detail .pane-head { position: sticky; top: -16px;  /* the pane's top padding: sticky counts from inside it */ z-index: 5; margin: -16px -18px 0; padding: 16px 18px 12px; background: var(--surface); border-bottom: 1px solid transparent; transition: border-color .12s, box-shadow .12s; }
+.detail-pane.scrolled #detail .pane-head { border-bottom-color: var(--border); box-shadow: 0 6px 12px -10px var(--shadow); }
+#detail div.detail-text { padding: 2px 0 24px; background: none; border: 0; border-radius: 0; }
+#detail div.detail-text.md { font-size: 15px; line-height: 1.7; }
+/* Scrolled down: the header gets smaller, the title one line (whole on hover), so the note keeps the room */
+.detail-pane.scrolled #detail .pane-head { padding-top: 10px; padding-bottom: 10px; align-items: center; }
+.detail-pane.scrolled #detail .pane-title h2 { font-size: 15px; }
+.detail-pane.scrolled #detail .title-edit-text, .detail-pane.scrolled #detail #detailTitle:not(:has(.title-edit)) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.detail-pane.scrolled #detail .pane-title .muted { display: none; }

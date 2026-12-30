@@ -199,7 +199,7 @@
     $('selectToggle').addEventListener('click', function () { setSelecting(!state.selecting); });
     $('bulkDone').addEventListener('click', function () {
         setSelecting(false);
-        $('selectToggle').focus();
+        ($('listMenuButton') || $('selectToggle')).focus();
     });
     $('bulkAll').addEventListener('click', function () {
         var all = state.items.length > 0 && pickedIds().length === state.items.length;
@@ -340,7 +340,7 @@
     $('items').closest('.clip-pane').addEventListener('keydown', function (event) {
         if (event.key === 'Escape' && state.selecting) {
             setSelecting(false);
-            $('selectToggle').focus();
+            ($('listMenuButton') || $('selectToggle')).focus();
         }
     });
 
