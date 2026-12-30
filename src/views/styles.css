@@ -1416,3 +1416,41 @@ body.vault-stash .vault-only { display: block; }
 .clip-list.hide-content .clip-side { flex-direction: row; align-items: center; gap: 8px; }
 .clip-list.hide-content .clip-side .clip-time { align-self: center; padding-top: 0; }
 .clip-list.hide-content .clip { align-items: center; }
+
+/* ===== Open clip, denser =====
+   The buttons turn into icons (names on hover) whenever the pane is too narrow for them all on one row with their names,
+   not only on a phone; Copy keeps its name. Less space between the title, the tags and the content, and Markdown
+   headings a step smaller, so more of the clip shows. */
+.detail-pane { container-type: inline-size; }
+@container (max-width: 720px) {
+    #detail .detail-actions { gap: 6px; flex-wrap: nowrap; }
+    #detail .detail-actions .has-icon:not(.primary) { padding: 6px 8px; }
+    #detail .detail-actions .has-icon:not(.primary) .btn-text { display: none; }
+}
+@container (max-width: 380px) {
+    #detail .detail-actions .has-icon.primary { padding: 6px 8px; }
+    #detail .detail-actions .has-icon.primary .btn-text { display: none; }
+}
+#detail .pane-head { row-gap: 8px; }
+.detail-body { gap: 10px; }
+.detail-body .tag-editor { margin: 0; }
+.detail-text { padding: 12px 14px; }
+.md > .md-h:first-child { margin-top: 0; }
+.md .md-h { margin: 14px 0 6px; }
+.md .md-h1 { font-size: 1.35em; }
+.md .md-h2 { font-size: 1.2em; }
+.md .md-h3 { font-size: 1.08em; }
+/* A wide pane: the title (and its line of facts) on the left of the buttons, instead of a row of its own under them */
+@container (min-width: 900px) {
+    #detail .pane-head { align-items: flex-start; }
+    #detail .pane-title { order: 0; flex: 1 1 280px; }
+    #detail .detail-actions { order: 1; flex: none; }
+    #detail .share-panel { order: 2; }
+}
+/* A phone-narrow pane: the back button is just its arrow and the gaps are smaller, so it and the clip's buttons share a row */
+@container (max-width: 400px) {
+    #detail .pane-head { column-gap: 8px; }
+    #detail .detail-actions { gap: 4px; }
+    #detail .back-button { padding: 6px 7px; }
+    #detail .back-button .btn-text { display: none; }
+}
