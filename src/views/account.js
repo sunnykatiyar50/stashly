@@ -42,10 +42,42 @@
         $('homeTitle').textContent = signedIn ? 'My Stashes' : 'Stashly';
         document.title = signedIn ? 'My stashes · Stashly' : 'Stashly';
         ['whoInfo', 'roleChip', 'logoutButton', 'exportButton', 'restoreButton'].forEach(function (id) { $(id).classList.toggle('hidden', !signedIn); });
+        $('signInButton').classList.toggle('hidden', name !== 'login');
+        if (name !== 'login' && loginDialog.open) loginDialog.close();
         var guest = name === 'disabled' || name === 'login';
         $('recentGroup').classList.toggle('hidden', !guest);
         if (guest && window.StashlyHome) window.StashlyHome.paintRecent();
     }
+
+    // ---- the sign-in dialog, opened from the header's Sign in button (and by /account#signin or ?next=/admin) ----
+
+    var loginDialog = $('loginDialog');
+    function openLogin(focusPassword) {
+        $('loginError').textContent = '';
+        if (!loginDialog.open) openDialog(loginDialog);
+        $(focusPassword ? 'loginPassword' : 'loginUsername').focus();
+    }
+    $('signInButton').addEventListener('click', function () { openLogin(); });
+    $('loginCancel').addEventListener('click', function () { loginDialog.close(); });
+    closeOnBackdrop(loginDialog);
+    Array.prototype.forEach.call(document.querySelectorAll('.signin-link'), function (link) {
+        link.addEventListener('click', function () { openLogin(); });
+    });
+
+    // Asked for by the address: #signin (the menu's Guest link from other pages), or ?next=/admin (the admin area's Sign in)
+    function wantsLogin() {
+        if (location.hash === '#signin') {
+            history.replaceState(null, '', location.pathname + location.search);
+            return true;
+        }
+        return Boolean(nextTarget(location.search));
+    }
+    // Already on this page: the Guest link only changes the address's #
+    window.addEventListener('hashchange', function () { if (!me && wantsLogin() && !states.login.classList.contains('hidden')) openLogin(); });
+
+    // For the create form (home-actions.js): a signed-in user's new stash starts private, and a guest who may not create is
+    // offered the sign-in instead
+    window.StashlyAccount = { signedIn: function () { return Boolean(me); }, openLogin: function () { openLogin(); } };
 
     // Static markup from this file (never from the server)
     var LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
@@ -90,7 +122,7 @@
             me = null;
             stopRefresh();
             show('login');
-            $('loginUsername').focus();
+            if (window.StashlyHome) window.StashlyHome.refresh();
         });
     });
 
@@ -98,6 +130,7 @@
         me = null;
         stopRefresh();
         show('login');
+        if (window.StashlyHome) window.StashlyHome.refresh();
         toast('Your session ended. Sign in again.', true);
     }
 
@@ -921,6 +954,7 @@
     var forgotDialog = $('forgotDialog');
     $('forgotLink').addEventListener('click', function () {
         $('forgotIdentifier').value = $('loginUsername').value;
+        loginDialog.close();
         $('forgotError').textContent = '';
         $('forgotDone').textContent = '';
         openDialog(forgotDialog);
@@ -946,7 +980,7 @@
         });
     });
 
-    $('resetBack').addEventListener('click', function () { resetToken = ''; show('login'); $('loginUsername').focus(); });
+    $('resetBack').addEventListener('click', function () { resetToken = ''; show('login'); openLogin(); });
     $('resetForm').addEventListener('submit', function (event) {
         event.preventDefault();
         $('resetError').textContent = '';
@@ -959,7 +993,7 @@
             if (res.ok) {
                 resetToken = '';
                 show('login');
-                $('loginPassword').focus();
+                openLogin(true);
                 toast('Password changed. Sign in with the new one.');
             } else {
                 $('resetError').textContent = (res.body && res.body.error) || 'Could not set the password.';
@@ -1078,7 +1112,7 @@
             if (!res.body.enabled) return show('disabled');
             $('forgotLink').classList.toggle('hidden', !res.body.resetByEmail);
             if (resetToken && !res.body.user) { show('reset'); $('resetPassword').focus(); return null; }
-            if (!res.body.user) { me = null; if (justSignedIn) refreshAdminNav(); show('login'); $('loginUsername').focus(); return null; }
+            if (!res.body.user) { me = null; if (justSignedIn) refreshAdminNav(); show('login'); if (wantsLogin()) openLogin(); return null; }
             me = res.body.user;
             if (justSignedIn && me.role === 'admin' && nextTarget(location.search)) { location.href = nextTarget(location.search); return null; }
             paintMe(me);

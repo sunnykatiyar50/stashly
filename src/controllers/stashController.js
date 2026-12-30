@@ -16,7 +16,8 @@ const { ImportController } = require('./stash/importController');
 const { MemberController } = require('./stash/memberController');
 const { FileController } = require('./stash/fileController');
 const { parseVault, parseRewrap, vaultOf, vaultView, vaultPublic, isAuthKey, isSealed, parseSealedTitle } = require('../utils/vault');
-const { MAX_BULK, CONTENT_KINDS, contentOf, FILE_MODES, fileTypesOf } = require('./stash/shared');
+const { MAX_BULK, CONTENT_KINDS, contentOf, FILE_MODES, fileTypesOf, fileTypesLocked } = require('./stash/shared');
+const { guestTtlOptions } = require('../utils/settings');
 
 // Three cookies per stash: full access (the password), or one of the two share links. The names cannot collide,
 // because the prefixes differ before the stash name starts.
@@ -315,9 +316,25 @@ class StashController {
         next();
     };
 
-    // What the expiry box starts on: the admin's choice for people who are signed in, the other one for everyone else
+    // ---- guests: someone who is not signed in. Their stashes have no owner, last at most guestMaxTtl and are counted ----
+
+    guestMaxOption() {
+        const options = guestTtlOptions(this.config);
+        return options[options.length - 1] || { key: '7d', label: '7 days', ms: 7 * DAY };
+    }
+
+    // The expiry choices this visitor gets: all of them when signed in, those up to the guest maximum otherwise
+    ttlOptionsFor(req) {
+        return req.user ? this.config.ttlOptions : guestTtlOptions(this.config);
+    }
+
+    // What the expiry box starts on: the admin's choice for people who are signed in, the guests' one for everyone else
+    // (the longest choice they have when that one is not among them)
     defaultTtlFor(req) {
-        return req.user ? this.config.defaultTtlUser : this.config.defaultTtl;
+        const options = this.ttlOptionsFor(req);
+        const wanted = req.user ? this.config.defaultTtlUser : this.config.defaultTtl;
+        if (options.some(option => option.key === wanted)) return wanted;
+        return options.length ? options[options.length - 1].key : wanted;
     }
 
     // ---- handlers ----
@@ -326,8 +343,10 @@ class StashController {
         res.json({
             // Shown at the bottom of the left menu
             version: this.config.version || null,
-            ttlOptions: this.config.ttlOptions.map(({ key, label }) => ({ key, label })),
+            ttlOptions: this.ttlOptionsFor(req).map(({ key, label }) => ({ key, label })),
             defaultTtl: this.defaultTtlFor(req),
+            // What a guest's stash is held to, for the notice in the create form
+            guest: { maxTtl: this.guestMaxOption().key, maxTtlLabel: this.guestMaxOption().label, safeFilesOnly: Boolean(this.config.guestSafeFilesOnly) },
             limits: this.limits(),
             allowNoExpiry: this.config.allowNoExpiry,
             minOpenNameLength: this.config.minOpenNameLength,
@@ -379,8 +398,14 @@ class StashController {
         if (parsed.error) return res.status(400).json({ error: parsed.error, field: 'slug' });
 
         const ttlKey = body.ttl || this.defaultTtlFor(req);
-        const ttl = this.config.ttlOptions.find(option => option.key === ttlKey);
-        if (!ttl) return res.status(400).json({ error: 'Pick one of the listed expiry times.', field: 'ttl' });
+        const ttl = this.ttlOptionsFor(req).find(option => option.key === ttlKey);
+        if (!ttl) {
+            const longer = !req.user && this.config.ttlOptions.some(option => option.key === ttlKey);
+            return res.status(400).json({
+                error: longer ? `A guest stash lasts at most ${this.guestMaxOption().label}. Sign in to keep one longer.` : 'Pick one of the listed expiry times.',
+                field: 'ttl',
+            });
+        }
 
         // A Vault stash: the page made the key material in the browser (utils/vault.js). Its "password" is a key derived from the
         // passphrase, so the password rules (which are about what a person types) do not apply to it.
@@ -421,6 +446,10 @@ class StashController {
 
         if (this.nameReserved(parsed.slug)) return res.status(409).json({ error: RESERVED_MESSAGE, field: 'slug' });
 
+        // Guests share a smaller limit, so they can never use up the server's and lock out the people with accounts
+        if (!req.user && this.config.maxGuestStashes && this.model.countGuestStashes() >= this.config.maxGuestStashes) {
+            return res.status(503).json({ error: 'This server has reached its limit of guest stashes. Sign in to create one, or try again later.' });
+        }
         if (this.model.countStashes() >= this.config.maxStashes) {
             return res.status(503).json({ error: 'This server has reached its limit of stashes. Try again later.' });
         }
@@ -882,7 +911,9 @@ class StashController {
             // copied text goes to ("Copy from clipboard to stash")
             label: stash.label || null,
             clipboardTarget: this.isClipboardTarget(req, stash),
-            fileTypes: fileTypesOf(stash),
+            fileTypes: fileTypesOf(stash, this.config),
+            // A guest's stash may be held to the safe list by the admin: the page then shows the setting without the other choices
+            fileTypesLocked: fileTypesLocked(stash, this.config),
             usage: dropOnly ? { items: 0, files: 0, bytes: 0 } : this.model.usage(stash.id),
             limits: this.limits(),
             // Every match, not just this page
@@ -1179,6 +1210,9 @@ class StashController {
     setFileTypes = (req, res) => {
         const value = req.body && req.body.fileTypes;
         if (!FILE_MODES.includes(value)) return res.status(400).json({ error: 'Pick the safe list, any file except programs, or any file.' });
+        if (value !== 'safe' && fileTypesLocked(req.stash, this.config)) {
+            return res.status(403).json({ error: 'A guest stash takes only the safe list of file types on this server.' });
+        }
         this.model.setFileTypes(req.stash.id, value);
         this.events.publish(req.stash.slug, 'file-types-changed', { fileTypes: value });
         res.json({ fileTypes: value });
@@ -1453,10 +1487,15 @@ class StashController {
         next();
     };
 
+    // The lengths a stash may be given: a guest's stash (no owner) only up to the guest maximum
+    lengthsFor(stash) {
+        return stash.owner_id ? this.config.ttlOptions : guestTtlOptions(this.config);
+    }
+
     extendChoices(stash, now = this.now()) {
         if (!stash.ttl_ms) return [];
         const current = stash.expires_at ? new Date(stash.expires_at).getTime() : Infinity;
-        return this.config.ttlOptions
+        return this.lengthsFor(stash)
             .filter(option => option.ms === null || now.getTime() + option.ms > current)
             .map(option => ({ key: option.key, label: option.label, ms: option.ms, restart: option.ms === stash.ttl_ms, never: option.ms === null }));
     }
@@ -1470,11 +1509,16 @@ class StashController {
         const key = req.body && req.body.ttl;
         let updated;
         if (key === undefined || key === null || key === '') {
-            updated = this.model.extend(stash.id, now);
+            // A guest's stash made before the guest maximum (or before it was lowered) restarts at the maximum
+            const max = this.guestMaxOption();
+            updated = !stash.owner_id && stash.ttl_ms && stash.ttl_ms > max.ms ? this.model.setExpiry(stash.id, max.ms, now) : this.model.extend(stash.id, now);
             if (!updated) return res.status(400).json({ error: 'This stash never expires, so there is nothing to extend.' });
         } else {
-            const option = this.config.ttlOptions.find(item => item.key === key);
-            if (!option) return res.status(400).json({ error: 'Pick one of the listed lengths.', field: 'ttl' });
+            const option = this.lengthsFor(stash).find(item => item.key === key);
+            if (!option) {
+                const longer = !stash.owner_id && this.config.ttlOptions.some(item => item.key === key);
+                return res.status(400).json({ error: longer ? `A guest stash can last at most ${this.guestMaxOption().label} from now.` : 'Pick one of the listed lengths.', field: 'ttl' });
+            }
             if (!stash.ttl_ms) return res.status(400).json({ error: 'This stash never expires, so there is nothing to extend.' });
             const until = option.ms === null ? Infinity : now.getTime() + option.ms;
             const current = stash.expires_at ? new Date(stash.expires_at).getTime() : Infinity;

@@ -9,6 +9,8 @@ const contentOf = stash => (CONTENT_KINDS.includes(stash.content) ? stash.conten
 
 // Which files a stash takes: its own choice, or the safe list when it has made none
 const FILE_MODES = ['safe', 'no-programs', 'any'];
-const fileTypesOf = stash => (FILE_MODES.includes(stash.file_types) ? stash.file_types : 'safe');
+// A guest's stash (no owner) takes only the safe list while the admin's "Guest stashes take only safe file types" is on
+const fileTypesLocked = (stash, config) => Boolean(config && config.guestSafeFilesOnly && !stash.owner_id);
+const fileTypesOf = (stash, config) => (fileTypesLocked(stash, config) ? 'safe' : FILE_MODES.includes(stash.file_types) ? stash.file_types : 'safe');
 
-module.exports = { MAX_BULK, CONTENT_KINDS, contentOf, FILE_MODES, fileTypesOf };
+module.exports = { MAX_BULK, CONTENT_KINDS, contentOf, FILE_MODES, fileTypesOf, fileTypesLocked };

@@ -97,26 +97,23 @@ test('the account sign-in length and the sign-in attempts follow the settings', 
     assert.match(cookie, /Max-Age=172800/);
 });
 
-test('the default expiry is a choice that follows the expiry list, and falls back when "Never" goes away', async () => {
-    const ctx = await adminApp();
+test('the guests\' default expiry is a choice up to the guest maximum, never "Never", and follows the maximum down', async () => {
+    const ctx = await adminApp({ guestMaxTtl: '7d' });
     assert.equal((await fieldOf(ctx, 'defaultTtl')).value, '1d');
-    const keys = (await fieldOf(ctx, 'defaultTtl')).options.map(o => o.value);
-    assert.deepEqual(keys, ['1h', '8h', '1d', '7d', '30d', '1y']);
+    assert.deepEqual((await fieldOf(ctx, 'defaultTtl')).options.map(o => o.value), ['1h', '8h', '1d', '7d']);
 
     await save(ctx, { defaultTtl: '7d' }).expect(200);
     assert.equal((await request(ctx.app).get('/api/config').expect(200)).body.defaultTtl, '7d');
     // a stash made with no expiry chosen gets the default
     const made = await request(ctx.app).post('/api/stashes').send({ slug: 'default-expiry-stash' }).expect(201);
-    const days = (new Date(made.body.expiresAt) - new Date(made.body.createdAt)) / 86400000;
-    assert.equal(days, 7);
+    assert.equal((new Date(made.body.expiresAt) - new Date(made.body.createdAt)) / 86400000, 7);
 
-    // "Never" can be the default once it is allowed, in the same save
-    await save(ctx, { allowNoExpiry: true, defaultTtl: 'never' }).expect(200);
-    assert.equal((await fieldOf(ctx, 'defaultTtl')).value, 'never');
-    assert.ok((await fieldOf(ctx, 'defaultTtl')).options.some(o => o.value === 'never'));
-    // and when "Never" stops being allowed, the default goes back to a day instead of pointing at nothing
-    await save(ctx, { allowNoExpiry: false }).expect(200);
+    // "Never" is never a guest default, even when it is allowed
+    await save(ctx, { allowNoExpiry: true, defaultTtl: 'never' }).expect(400);
+    // and lowering the guest maximum takes the default down with it instead of pointing past it
+    await save(ctx, { guestMaxTtl: '1d' }).expect(200);
     assert.equal((await fieldOf(ctx, 'defaultTtl')).value, '1d');
+    assert.deepEqual((await fieldOf(ctx, 'guestMaxTtl')).options.map(o => o.value), ['1h', '8h', '1d', '7d', '30d', '1y']);
 });
 
 test('the new settings are saved, come back after a restart, and "Reset to defaults" puts the environment values back', async () => {

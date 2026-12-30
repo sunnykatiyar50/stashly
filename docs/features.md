@@ -309,8 +309,9 @@ _How long a stash lives, and what it is set up to hold._
 
 ### ⏳ Auto-expiry
 
-- Pick 1 hour to 1 year (and "Never" when the admin allows it).
-- The box starts on 1 day, or on 30 days when you are signed in; the admin can change both in Admin > Server Settings > Stash rules.
+- **Signed in**: pick 1 hour to 1 year, or **Never** (the default, while the admin allows stashes that never expire). The admin sets the default in Admin > Server Settings > Stash rules.
+- **Guest** (not signed in): pick 1 hour to 7 days. The box starts on 1 day. The admin can change both in Admin > Server Settings > Guests (see [Guest stashes](configuration.md#guest-stashes)).
+- The Add stash form says how long the stash lasts and who can open it before you create it.
 - A stash is deleted with everything in it when its time is up.
 - "Extend" restarts the timer.
 
@@ -319,7 +320,7 @@ _How long a stash lives, and what it is set up to hold._
 - The clock chip in the header (the time left) is a button when you may extend the stash, and so are **Extend** (in the three-dot menu on a phone) and **Stash Settings > Stash > Expires**.
 - They open one dialog: pick how long the stash should live from now (1 hour, 1 day, 7 days, 30 days, and **Never** when the server allows stashes that never expire).
 - Only lengths that end later than the stash does now are offered, the stash's usual length is marked as the way to restart its timer, and a message says which stash was extended and when it now ends.
-- **Who may**: for a stash with an **owner**, only the owner (a person who merely knows its password cannot, and neither can an admin); for a guest's stash, anyone with full access, as before.
+- **Who may**: for a stash with an **owner**, only the owner (a person who merely knows its password cannot, and neither can an admin); for a guest's stash, anyone with full access, as before, but never past the longest a guest stash may last (7 days from now, by default).
 - A stash that never expires has nothing to extend.
 - Open pages follow the new time at once.
 

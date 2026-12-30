@@ -24,7 +24,9 @@ function checkConfig(config) {
 const { version } = require('../package.json');
 
 function loadConfig(env = process.env, overrides = {}) {
-    const allowNoExpiry = flag(env.ALLOW_NO_EXPIRY);
+    // "Never" is a choice for signed-in users unless turned off (ALLOW_NO_EXPIRY=false). Guests never get it: their stashes
+    // last at most guestMaxTtl.
+    const allowNoExpiry = env.ALLOW_NO_EXPIRY === undefined || env.ALLOW_NO_EXPIRY === '' ? true : flag(env.ALLOW_NO_EXPIRY);
     const adminPassword = env.ADMIN_PASSWORD || '';
     const ttlOptions = [
         { key: '1h', label: '1 hour', ms: HOUR },
@@ -58,6 +60,13 @@ function loadConfig(env = process.env, overrides = {}) {
         maxItemsPerStash: num(env.MAX_ITEMS_PER_STASH, 1000),
         maxFilesPerStash: num(env.MAX_FILES_PER_STASH, 500),
         maxStashes: num(env.MAX_STASHES, 1000),
+        // Guests (not signed in): how many of their stashes may exist at once, so they cannot use up MAX_STASHES and lock
+        // out the people with accounts (0 = no separate limit)
+        maxGuestStashes: num(env.MAX_GUEST_STASHES, 250),
+        // The longest a guest's stash can last, when made and when extended (a key of ttlOptions, never "never")
+        guestMaxTtl: '7d',
+        // A guest's stash takes only the safe list of file types, whatever its own setting says
+        guestSafeFilesOnly: true,
         // Resumable uploads: the biggest piece one request may carry (never more than this is buffered or written per
         // request), how many unfinished uploads one stash and the whole server may hold, and how long an upload that
         // gets no new piece is kept before the cleanup job removes it
@@ -109,8 +118,8 @@ function loadConfig(env = process.env, overrides = {}) {
         rateAdminLogin: num(env.RATE_ADMIN_LOGIN, 10),
         ttlOptions,
         defaultTtl: '1d',
-        // What the expiry box starts on for someone who is signed in (an admin setting)
-        defaultTtlUser: '30d',
+        // What the expiry box starts on for someone who is signed in (an admin setting). "Never" when the server allows it.
+        defaultTtlUser: allowNoExpiry ? 'never' : '30d',
         // How long a single note can live (shorter than its stash); a note with none lives as long as the stash
         itemTtlOptions: [
             { key: '5m', label: '5 minutes', ms: 5 * 60 * 1000 },

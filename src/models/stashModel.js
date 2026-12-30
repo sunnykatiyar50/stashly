@@ -315,6 +315,11 @@ class StashModel {
         return this.db.prepare('SELECT COUNT(*) AS n FROM stashes').get().n;
     }
 
+    // Stashes made by guests (no owner), held to their own limit
+    countGuestStashes() {
+        return this.db.prepare('SELECT COUNT(*) AS n FROM stashes WHERE owner_id IS NULL').get().n;
+    }
+
     extend(id, now = new Date()) {
         const stash = this.getStashById(id);
         if (!stash || !stash.ttl_ms) return null;

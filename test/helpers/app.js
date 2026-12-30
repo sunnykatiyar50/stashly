@@ -44,9 +44,13 @@ function oldDatabase({ itemTitle = false, setup } = {}) {
 function makeApp(overrides = {}, { db = connect(':memory:'), fileStore = newFileStore(), logOut, auditOut, secret = 'test-secret' } = {}) {
     // The name-length and per-stash lockout rules are off by default here so the older tests can use short names and
     // many wrong passwords; the tests for those rules switch them on.
-    const config = loadConfig({}, {
+    // "Never" is off here as it was before it became the default (ALLOW_NO_EXPIRY=false), and guest stashes are not held
+    // to the guest limits (any expiry, any file types, no count), so the older tests can use guest stashes freely; the
+    // tests for those rules (guest-limits.test.js) switch them on.
+    const config = loadConfig({ ALLOW_NO_EXPIRY: 'false' }, {
         rateCreate: 1000, ratePost: 1000, rateUpload: 1000, rateUnlock: 1000, rateUserLogin: 1000,
         minOpenNameLength: 0, stashUnlockFailures: 0,
+        guestMaxTtl: 'never', guestSafeFilesOnly: false, maxGuestStashes: 0,
         // Short passwords and reusing a deleted stash's name keep the older tests simple; the tests for those rules
         // switch them on
         minPasswordLength: 4, reserveOldNamesDays: 0,

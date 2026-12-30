@@ -71,15 +71,17 @@
                     <button type="button" id="exportButton" class="ghost small hidden" aria-haspopup="dialog" title="Download your stashes as one zip">Export</button>
                     <button type="button" id="restoreButton" class="ghost small hidden" aria-haspopup="dialog" title="Restore stashes from a zip made by Export">Restore</button>
                     <button type="button" id="addStashButton" class="primary add-stash" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Add stash</span></button>
+                    <!-- Not signed in: the way to sign in, at the far right (account.js) -->
+                    <button type="button" id="signInButton" class="ghost signin-button hidden" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg><span>Sign in</span></button>
                 </div>
             </header>
 
             <div id="adminNotice" class="card notice hidden">
-                Only admins can create stashes on this server. <a href="/account">Sign in</a> to create one.
+                Only admins can create stashes on this server. <button type="button" class="link-button signin-link">Sign in</button> to create one.
                 You can still open a stash you have the link to.
             </div>
             <div id="loginNotice" class="card notice hidden">
-                You need to sign in to create stashes on this server. Sign in below to create one.
+                You need to sign in to create stashes on this server. <button type="button" class="link-button signin-link">Sign in</button> to create one.
                 You can still open a stash you have the link to.
             </div>
 
@@ -104,24 +106,8 @@
         <!-- No accounts on this server (no ADMIN_PASSWORD): nothing to sign in to, so just the stashes opened on this device -->
         <section id="stateDisabled" class="view hidden"></section>
 
-        <section id="stateLogin" class="view hidden">
-            <form id="loginForm" class="state-card card" novalidate>
-                <h2>Sign In</h2>
-                <p>Sign in to follow stashes and see them all in one place. You do not need an account to use a stash.</p>
-                <div class="field">
-                    <label for="loginUsername">Username</label>
-                    <input type="text" id="loginUsername" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="40" />
-                </div>
-                <div class="field">
-                    <label for="loginPassword">Password</label>
-                    <input type="password" id="loginPassword" autocomplete="current-password" maxlength="200" />
-                    <small class="field-error" id="loginError" role="alert"></small>
-                </div>
-                <button type="submit" id="loginButton" class="primary">Sign in</button>
-                <button type="button" id="forgotLink" class="link-button hidden">Forgot your password?</button>
-                <small class="field-hint">Accounts are made by the server's admin. The admin signs in here too, with the admin username and password set on the server.</small>
-            </form>
-        </section>
+        <!-- Not signed in: nothing here. The sign-in is the Sign in button at the right of the header (the dialog below) -->
+        <section id="stateLogin" class="view hidden"></section>
 
         <!-- Opened from the link in a reset email: /account#reset=TOKEN -->
         <section id="stateReset" class="view hidden">
@@ -207,6 +193,29 @@
         </section>
     </main>
 
+    <!-- Sign in: the one sign-in for users and the admin, opened from the header's Sign in button (account.js) -->
+    <dialog id="loginDialog" class="qr-dialog share-dialog login-dialog" aria-labelledby="loginTitle">
+        <form id="loginForm" class="qr-body share-body" novalidate>
+            <h2 id="loginTitle">Sign In</h2>
+            <p class="muted">Sign in to create stashes, follow them and see them all in one place. You do not need an account to use a stash.</p>
+            <div class="field">
+                <label for="loginUsername">Username</label>
+                <input type="text" id="loginUsername" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="40" />
+            </div>
+            <div class="field">
+                <label for="loginPassword">Password</label>
+                <input type="password" id="loginPassword" autocomplete="current-password" maxlength="200" />
+                <small class="field-error" id="loginError" role="alert"></small>
+            </div>
+            <button type="button" id="forgotLink" class="link-button hidden">Forgot your password?</button>
+            <small class="field-hint">Accounts are made by the server's admin. The admin signs in here too, with the admin username and password set on the server.</small>
+            <div class="qr-actions">
+                <button type="button" id="loginCancel" class="ghost">Cancel</button>
+                <button type="submit" id="loginButton" class="primary">Sign in</button>
+            </div>
+        </form>
+    </dialog>
+
     <!-- Add stash: the create form, in a popup (home-actions.js) -->
     <dialog id="createDialog" class="qr-dialog share-dialog" aria-labelledby="createTitle">
         <form id="createForm" class="qr-body share-body" novalidate>
@@ -225,6 +234,16 @@
                     </div>
                     <small class="field-hint" id="slugHint">Anyone with the name can open it. Letters, numbers, - and _.</small>
                     <small class="field-error" id="slugError" role="alert"></small>
+                </div>
+                <!-- Signed in only: who can open it. New stashes start private; it can be changed later in Stash Settings > Access -->
+                <div class="field hidden" id="accessField">
+                    <label for="accessSelect">Who can open it</label>
+                    <select id="accessSelect">
+                        <option value="private" selected>Only me (private)</option>
+                        <option value="password">Anyone with the password</option>
+                        <option value="public">Anyone with the link</option>
+                    </select>
+                    <small class="field-hint" id="accessHint">Share it with people, or open it up, later in Stash Settings &gt; Access.</small>
                 </div>
                 <div class="field vault-field">
                     <label class="opt" title="Notes and files are locked in this browser with your passphrase. The server never sees the passphrase or the content, so even whoever runs it cannot read them."><input type="checkbox" id="vaultInput" /> Vault: end-to-end encrypted</label>
@@ -254,6 +273,8 @@
                 <button type="button" id="vaultCodeCopy" class="ghost small">Copy the code</button>
                 <label class="opt"><input type="checkbox" id="vaultCodeSaved" /> I have saved it</label>
             </div>
+            <!-- How long it lasts and who can open it, in plain words, kept up to date as the form changes (home-actions.js) -->
+            <div id="createNotice" class="create-notice" aria-live="polite"></div>
             <p id="createStatus" class="form-status" role="status"></p>
             <div class="qr-actions">
                 <button type="button" id="createCancel" class="ghost">Cancel</button>

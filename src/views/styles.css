@@ -1133,6 +1133,10 @@ body:not(.stash-open) .in-topbar { display: none; }
 .share-link-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .share-link-row input { flex: 1 1 220px; min-width: 0; }
 .share-link-row svg { width: 15px; height: 15px; }
+.share-link-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+.share-link-row .icon-only { padding: 7px 9px; }
+.share-link-row .icon-only .btn-text { display: none; }
+.share-link-row .icon-only svg { width: 17px; height: 17px; }
 @media (max-width: 760px) {
     /* Phones: the link and its buttons (icons only) share one row */
     .share-link-row { flex-wrap: nowrap; }
@@ -1379,3 +1383,20 @@ body.vault-stash [id="optNav-access"] { display: none !important; }
 .vault-field .opt { font-weight: 600; }
 .vault-only { display: none; }
 body.vault-stash .vault-only { display: block; }
+
+/* Home, not signed in: the Sign in button at the far right of the header, the sign-in dialog, and the stashes opened on
+   this device as a grid of tiles */
+.signin-button { display: inline-flex; align-items: center; gap: 6px; }
+.signin-button svg { width: 16px; height: 16px; }
+.login-dialog .share-body { width: min(420px, 100%); }
+.login-dialog .link-button { align-self: flex-start; }
+.notice .link-button { padding: 0; color: inherit; font-weight: 600; text-decoration: underline; }
+#recentList { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; max-width: none; }
+#recentList .stash-row { margin: 0; }
+
+/* Add stash: how long it lasts and who can open it */
+.create-notice { margin: 4px 0 0; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-alt); border: 1px solid var(--border); font-size: 13px; line-height: 1.5; color: var(--text-soft); }
+.create-notice strong { color: var(--text); }
+.create-notice.guest { background: var(--warning-bg); color: var(--warning-text); border-color: transparent; }
+.create-notice.guest strong { color: inherit; }
+.create-notice:empty { display: none; }
