@@ -458,6 +458,13 @@ body.sidebar-collapsed .theme-switch .label { display: none; }
 .clip-thumb, .clip-icon, .clip > .file-icon { margin-top: 2px; }
 .clip-time { white-space: nowrap; align-self: start; padding-top: 2px; }
 .clip-list + .empty-state { margin: 12px; }
+/* A faint line between rows, so each clip reads as its own item. It is left out next to a hovered, selected or ticked row,
+   which already stands out. */
+.clip-list { gap: 5px; }
+.clip { position: relative; padding-top: 7px; padding-bottom: 7px; }
+.clip-list > .clip + .clip::before { content: ""; position: absolute; left: 10px; right: 10px; top: -4px; border-top: 1px solid var(--border); pointer-events: none; }
+.clip-list > .clip:is(:hover, .selected, .picked, .dragging)::before,
+.clip-list > .clip:is(:hover, .selected, .picked, .dragging) + .clip::before { display: none; }
 /* "Show more" at the end of a long list: the next page loads when it scrolls into view, or when it is pressed */
 .clip-list .show-more { flex: none; align-self: center; margin: 8px 0 10px; }
 
@@ -1393,6 +1400,11 @@ body.vault-stash .vault-only { display: block; }
 .notice .link-button { padding: 0; color: inherit; font-weight: 600; text-decoration: underline; }
 #recentList { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; max-width: none; }
 #recentList .stash-row { margin: 0; }
+/* A recent card holds only the name: give it the whole card (the shared row grid keeps columns for facts and buttons) and keep it
+   on one line, cut with "..." when too long (the full name is in its tooltip) instead of breaking it mid-word */
+#recentList .stash-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "id"; }
+#recentList .stash-id { flex-wrap: nowrap; }
+#recentList .follow-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
 
 /* Add stash: how long it lasts and who can open it */
 .create-notice { margin: 4px 0 0; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-alt); border: 1px solid var(--border); font-size: 13px; line-height: 1.5; color: var(--text-soft); }
@@ -1400,3 +1412,7 @@ body.vault-stash .vault-only { display: block; }
 .create-notice.guest { background: var(--warning-bg); color: var(--warning-text); border-color: transparent; }
 .create-notice.guest strong { color: inherit; }
 .create-notice:empty { display: none; }
+/* Titles only (View or Stash Settings > This device): the date, pin and copy sit on one line, so each row is one line high */
+.clip-list.hide-content .clip-side { flex-direction: row; align-items: center; gap: 8px; }
+.clip-list.hide-content .clip-side .clip-time { align-self: center; padding-top: 0; }
+.clip-list.hide-content .clip { align-items: center; }

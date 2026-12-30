@@ -42,7 +42,8 @@ _What goes in a stash and how it looks._
 
 - A note can have an optional title (up to 150 characters).
 - Without one, the first 40 characters of the note are used.
-- The list shows the title and two lines of the note (**Stash Settings > Device > Note lines under each title** shows two lines, one line or none; the choice is kept per device); search matches titles too.
+- The list shows the title and two lines of the note; search matches titles too. A note with no title of its own is titled with its first line. Markdown marks (`#`, `**`, bullets, links) are left out of the list, and a first line that repeats the title is skipped.
+- The **View** button above the list picks two note lines, one line or titles only, and whether tags show under each clip. The same choices are in **Stash Settings > Device**, and they are kept per device.
 
 ### 🔥 Note options
 

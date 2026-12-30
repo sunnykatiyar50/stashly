@@ -328,3 +328,19 @@ test('the stash page and the clip page ask for clearly Markdown before the code 
     assert.match(detail, /\(markdown\.hasFence\(text\) \|\| markdown\.looksStrong\(text\)\)\) return 'markdown';\s*\r?\n\s*var code = highlight/);
     assert.match(clip, /\(md\.hasFence\(text\) \|\| md\.looksStrong\(text\)\) \? 'markdown'/);
 });
+
+test('plainLines: a note as plain lines for the list preview, without Markdown marks', () => {
+    const { plainLines } = require('../src/views/markdown.js');
+    const lines = plainLines('## How to **bulk** upload\n\n**Type:** how-to\n\n1. Run `npm i` and see [docs](https://x.y)\n- [x] done\n- [ ] todo\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n---\n\n> quoted');
+    assert.deepEqual(lines, [
+        { v: 'How to bulk upload', heading: true },
+        { v: 'Type: how-to', heading: false },
+        { v: 'Run npm i and see docs', heading: false },
+        { v: '\u2611 done', heading: false },
+        { v: '\u2610 todo', heading: false },
+        { v: 'a \u00b7 b', heading: false },
+        { v: '1 \u00b7 2', heading: false },
+        { v: 'quoted', heading: false },
+    ]);
+    assert.deepEqual(plainLines(''), []);
+});
