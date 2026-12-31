@@ -24,7 +24,7 @@
     "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
-    "mailparser": "3.15.14",
+    "mailparser": "3.15.16",
     "puppeteer-core": "^26.3.0",
     "smtp-server": "3.23.4",
     "supertest": "^7.3.1"
