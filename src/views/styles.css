@@ -1495,7 +1495,7 @@ body.vault-stash .vault-only { display: block; }
 
 /* ===== The open clip reads like a page: the header (title, details, buttons) stays at the top of the pane while a long
    note scrolls under it, and a note's text has no box around it. A file's text preview keeps its box (it is a file). ===== */
-#detail .pane-head { position: sticky; top: -16px;  /* the pane's top padding: sticky counts from inside it */ z-index: 5; margin: -16px -18px 0; padding: 16px 18px 12px; background: var(--surface); border-bottom: 1px solid transparent; transition: border-color .12s, box-shadow .12s; }
+#detail .pane-head { position: sticky; top: -16px;  /* the pane's top padding: sticky counts from inside it */ z-index: 5; margin: -16px -18px 0; padding: 16px 18px 4px; background: var(--surface); border-bottom: 1px solid transparent; transition: border-color .12s, box-shadow .12s; }
 .detail-pane.scrolled #detail .pane-head { border-bottom-color: var(--border); box-shadow: 0 6px 12px -10px var(--shadow); }
 #detail div.detail-text { padding: 2px 0 24px; background: none; border: 0; border-radius: 0; }
 #detail div.detail-text.md { font-size: 15px; line-height: 1.7; }
@@ -1504,3 +1504,9 @@ body.vault-stash .vault-only { display: block; }
 .detail-pane.scrolled #detail .pane-title h2 { font-size: 15px; }
 .detail-pane.scrolled #detail .title-edit-text, .detail-pane.scrolled #detail #detailTitle:not(:has(.title-edit)) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 .detail-pane.scrolled #detail .pane-title .muted { display: none; }
+/* ...and the title gives up its width to the buttons, so they stay on its row instead of dropping under it */
+.detail-pane.scrolled #detail .pane-title { flex-basis: 0; padding-top: 0; }
+.detail-pane.scrolled #detail .pane-head { column-gap: 8px; }
+.detail-pane.scrolled #detail .title-edit svg { display: none; }  /* the pencil's room goes to the name */
+.detail-pane.scrolled #detail .detail-actions { gap: 2px; }
+.detail-pane.scrolled #detail .title-edit-text, .detail-pane.scrolled #detail #detailTitle { word-break: break-all; }  /* cut mid-word, not down to the first word */
