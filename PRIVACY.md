@@ -67,7 +67,8 @@ what is stored there. As built, the server:
 - keeps an **activity log** in its database for 90 days: what signed-in people and the admin
   did, and what anyone, guests included, did on public stashes (no password, not private). Each line has the time, the
   action, the stash, the account (if any), the IP address and the browser; never note text, file names or passwords.
-  People see their own lines; admins also see the lines for public stashes
+  People see their own lines and the wrong passwords guests try on stashes they own; admins also see the lines for public
+  stashes
 - makes no connections of its own to outside services, and sends no data to the author of Stashly
 
 ### Accounts (optional)

@@ -19,10 +19,10 @@ Everything else is optional:
 - **Let it expire**: a stash and everything in it is deleted after 1 hour to 1 year (new stashes made while signed in start on 30 days). **Extend** restarts the timer.
 - **Keep it tidy**: pin items, drag to reorder, search, filter by date, or keep only the last N items so a stash works like a rolling clipboard.
 - **Import and export**: bring clips in from an Android Clipper backup (or a simple file format) under **Stash Settings > Import / Export**, turning each folder into a tag or into its own new stash, and export a stash as a Clipper backup or a zip.
-- **Handle sensitive notes**: **Burn after reading** shows a note once and deletes it; **Secret** hides it as dots; a note can delete itself after 5 minutes to a day.
+- **Handle sensitive notes**: **Burn after reading** shows a note once and deletes it; **Secret** hides it as dots; a note can delete itself after 10 minutes to 90 days.
 - **Undo a delete** for a couple of minutes, and **edit** notes in place.
 - **Install it on your phone** (HTTPS needed) and use your phone's share sheet to send text, links, photos or any files straight to one stash or several at once (reinstall the app once if you installed it before files were supported: the share sheet only lists an app for files when the installed copy knows it takes them; iPhones and iPads do not offer web apps in the share sheet at all).
-- **Optional accounts**: if the server has them on, sign in to follow your stashes in one place, pin the ones you use most, and manage your details under **User Settings**.
+- **Optional accounts**: if the server has them on, sign in to follow your stashes in one place, pin the ones you use most, and manage your details and pick a theme colour under **User Settings**. **Activity** in the sidebar lists what you did; admins also see what happened on public stashes.
 
 All of it, with the details, is in [docs/features.md](docs/features.md).
 

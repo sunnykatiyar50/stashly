@@ -59,3 +59,38 @@ test('the activity log is private: no guest reads it, no user reads the admin vi
     ctx.activity.prune();
     assert.equal(ctx.model.db.prepare('SELECT COUNT(*) AS n FROM activity').get().n, 0);
 });
+
+test('letter case in the path does not avoid the log', async () => {
+    const ctx = await setUp();
+    await ctx.sam.post('/API/Auth/Logout').expect(200);
+    const res = await ctx.root.get('/api/admin/activity').expect(200);
+    assert.deepEqual(actions(res.body), []);
+    assert.equal(ctx.model.db.prepare("SELECT COUNT(*) AS n FROM activity WHERE action = 'Signed out'").get().n, 1);
+});
+
+test('a guest gets only so many lines a minute, and the log has a size limit', async () => {
+    const ctx = await setUp();
+    const guest = request(ctx.app);
+    await guest.post('/api/stashes').send({ slug: 'open-to-all' }).expect(201);
+    for (let i = 0; i < 70; i++) await guest.post('/api/stashes/open-to-all/logout').expect(200);
+    const count = () => ctx.model.db.prepare("SELECT COUNT(*) AS n FROM activity WHERE actor = 'Guest'").get().n;
+    assert.equal(count(), 60);
+    ctx.clock.time = new Date(ctx.clock.time.getTime() + 61000);
+    await guest.post('/api/stashes/open-to-all/logout').expect(200);
+    assert.equal(count(), 61);
+
+    ctx.config.activityMaxLines = 10;
+    ctx.activity.prune();
+    assert.equal(ctx.model.db.prepare('SELECT COUNT(*) AS n FROM activity').get().n, 10);
+});
+
+test('an owner sees a guest guessing the password of their stash', async () => {
+    const ctx = await setUp();
+    await ctx.sam.post('/api/stashes').send({ slug: 'locked-away', password: 'hunter2hunter2' }).expect(201);
+    await request(ctx.app).post('/api/stashes/locked-away/unlock').send({ password: 'not the password' }).expect(401);
+    const [line] = (await ctx.sam.get('/api/me/activity').expect(200)).body.entries;
+    assert.equal(line.action, 'Failed: entered the stash password');
+    assert.equal(line.actor, 'Guest');
+    assert.equal(line.stash, 'locked-away');
+    assert.deepEqual(actions((await ctx.root.get('/api/admin/activity').expect(200)).body), []);
+});
