@@ -31,7 +31,7 @@
             return node;
         }
         var box = el('div', 'activity');
-        box.appendChild(el('p', 'muted', showWho ? 'What anyone did on public stashes (no password, not private).' : 'What you did while signed in.'));
+        box.appendChild(el('p', 'muted', showWho ? 'What anyone did on public stashes (no password, not private).' : 'What you did while signed in, and wrong passwords tried on stashes you own.'));
         var search = el('input', 'activity-search');
         search.type = 'search';
         search.placeholder = showWho ? 'Search person, action, stash or IP' : 'Search action, stash or IP';

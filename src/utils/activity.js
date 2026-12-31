@@ -74,7 +74,7 @@ const RULES = [
     ['POST', '/admin/logout', 'Signed out of the admin area'],
     ['PUT', '/admin/settings', 'Changed server settings'],
     ['GET', '/admin/backup', 'Downloaded a backup'],
-].map(([method, pattern, label]) => ({ method, label, regex: new RegExp(`^/api${pattern}/?$`), stash: pattern.startsWith(S) || pattern.startsWith('/me/stashes/') }));
+].map(([method, pattern, label]) => ({ method, label, regex: new RegExp(`^/api${pattern}/?$`, 'i'), stash: pattern.startsWith(S) || pattern.startsWith('/me/stashes/') }));
 
 // A wrong password is worth seeing too
 const RECORD_FAILURES = new Set(['Signed in', 'Entered the stash password']);
@@ -87,21 +87,42 @@ const decode = text => {
     }
 };
 
+// Guests need no account, and some of what is recorded has no rate limit of its own, so one address only gets this many
+// lines a minute. Signed-in people and the admin are never held back.
+const GUEST_LINES_PER_MINUTE = 60;
+
 // A stash anyone who knows its name can open
 const isPublic = stash => Boolean(stash) && !stash.password_hash && !stash.is_private;
 
 function createActivity({ store, model, adminAuth, config, now = () => new Date() }) {
-    // Writes one line. Nothing is kept for a guest unless it was on a public stash, and a log that cannot be written
-    // must not break what was done.
+    const guests = new Map(); // address -> { since, lines }
+    function guestMayAdd(ip) {
+        const time = now().getTime();
+        let seen = guests.get(ip);
+        if (!seen || time - seen.since >= 60000) {
+            // Forget old addresses before the list grows large
+            if (guests.size >= 10000) guests.clear();
+            seen = { since: time, lines: 0 };
+            guests.set(ip, seen);
+        }
+        seen.lines += 1;
+        return seen.lines <= GUEST_LINES_PER_MINUTE;
+    }
+
+    // Writes one line. Nothing is kept for a guest unless it was on a public stash, or was a wrong password on a stash that
+    // has an owner (who then sees it). A log that cannot be written must not break what was done.
     function add({ req, action, stash, slug, userId, detail, status }) {
         try {
             const user = userId ? store.userById(userId) : req.user;
             const rootAdmin = !user && adminAuth.isAdmin(req);
             const publicStash = isPublic(stash);
-            if (!user && !rootAdmin && !publicStash) return;
+            const guest = !user && !rootAdmin;
+            const ownerId = guest && action === 'Failed: entered the stash password' && stash ? stash.owner_id : null;
+            if (guest && !publicStash && !ownerId) return;
+            if (guest && !guestMayAdd(req.ip || '')) return;
             store.add({
                 at: now().toISOString(),
-                userId: user ? user.id : null,
+                userId: user ? user.id : ownerId || null,
                 actor: user ? user.username : rootAdmin ? 'Admin' : 'Guest',
                 action,
                 stash: (stash && stash.slug) || slug || null,
@@ -120,7 +141,7 @@ function createActivity({ store, model, adminAuth, config, now = () => new Date(
         const url = req.originalUrl.split('?')[0];
         const rule = RULES.find(r => r.method === req.method && r.regex.test(url));
         // Any other change an admin makes is recorded by its address
-        const otherAdmin = !rule && req.method !== 'GET' && url.startsWith('/api/admin/');
+        const otherAdmin = !rule && req.method !== 'GET' && url.toLowerCase().startsWith('/api/admin/');
         if (!rule && !otherAdmin) return next();
         const match = rule ? rule.regex.exec(url) : null;
         // A file is fetched to show it as well as to save it: only saving counts
@@ -146,7 +167,7 @@ function createActivity({ store, model, adminAuth, config, now = () => new Date(
                 slug = answer.slug;
                 stash = model.findBySlug(slug);
             }
-            const item = rule && /\/(?:items|files)\/(\d+)/.exec(url);
+            const item = rule && /\/(?:items|files)\/(\d+)/i.exec(url);
             req.user = req.user || user;
             add({
                 req,
@@ -161,7 +182,7 @@ function createActivity({ store, model, adminAuth, config, now = () => new Date(
         next();
     }
 
-    const prune = () => store.prune(new Date(now().getTime() - config.activityDays * 86400000).toISOString());
+    const prune = () => store.prune(new Date(now().getTime() - config.activityDays * 86400000).toISOString(), config.activityMaxLines);
 
     return { middleware, add, prune };
 }

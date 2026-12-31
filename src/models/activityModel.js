@@ -47,8 +47,11 @@ class ActivityModel {
         };
     }
 
-    prune(olderThan) {
-        return this.db.prepare('DELETE FROM activity WHERE at < ?').run(olderThan).changes;
+    // Drops lines past their age, then the oldest beyond `maxLines`, so the log cannot fill the disk
+    prune(olderThan, maxLines) {
+        const old = this.db.prepare('DELETE FROM activity WHERE at < ?').run(olderThan).changes;
+        const over = this.db.prepare('DELETE FROM activity WHERE id <= (SELECT id FROM activity ORDER BY id DESC LIMIT 1 OFFSET ?)').run(maxLines).changes;
+        return old + over;
     }
 }
 

@@ -267,7 +267,7 @@ Tick **Vault: end-to-end encrypted** in **Add stash**. You choose a passphrase (
 
 Signed in, **Activity** in the sidebar (just above Docs) lists what you did: sign-ins (and wrong passwords), changes to stashes and clips, downloads, exports and account changes, each with the time, stash, IP address and browser. Admins also get a **Public stashes** view there: what anyone, guests included, did on public stashes (no password, not private).
 
-No note text, file names or passwords are recorded. Lines are kept for 90 days.
+An owner also sees wrong passwords that guests try on their stash, with the address. No note text, file names or passwords are recorded. Lines are kept for 90 days, 200,000 at most, and one guest address gets 60 lines a minute.
 
 ### 🎨 Theme colour
 

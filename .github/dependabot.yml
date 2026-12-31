@@ -13,3 +13,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Node majors are moved by hand, to LTS releases only (odd ones stop getting security fixes within a year)
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]

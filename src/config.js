@@ -116,6 +116,8 @@ function loadConfig(env = process.env, overrides = {}) {
         auditLog: (env.AUDIT_LOG || 'off').trim().toLowerCase(),
         // How long the activity log in the app is kept, in days (fixed for now)
         activityDays: 90,
+        // and the most lines it holds, whatever their age
+        activityMaxLines: 200000,
         metricsToken: env.METRICS_TOKEN || '',
         rateAdminLogin: num(env.RATE_ADMIN_LOGIN, 10),
         ttlOptions,
