@@ -902,6 +902,8 @@ class StashController {
             neverAllowed: Boolean(this.config.allowNoExpiry),
             keepLast: stash.keep_last || null,
             content: contentOf(stash),
+            // Whether an untitled note's first line shows only as its title
+            firstLineTitle: Boolean(stash.first_line_title),
             // Whether only the owner can open it (the page shows the switch to the owner only)
             private: this.isPrivate(stash),
             // AI assistants (MCP): whether this server runs the endpoint, and (for whoever manages the stash) what this stash allows them
@@ -1216,6 +1218,15 @@ class StashController {
         this.model.setFileTypes(req.stash.id, value);
         this.events.publish(req.stash.slug, 'file-types-changed', { fileTypes: value });
         res.json({ fileTypes: value });
+    };
+
+    // Whether the page shows an untitled note's first line only as its title, not again in the text. The note is not changed.
+    setFirstLineTitle = (req, res) => {
+        const value = req.body && req.body.firstLineTitle;
+        if (typeof value !== 'boolean') return res.status(400).json({ error: 'Send "firstLineTitle": true or false.' });
+        this.model.setFirstLineTitle(req.stash.id, value);
+        this.events.publish(req.stash.slug, 'first-line-title-changed', { firstLineTitle: value });
+        res.json({ firstLineTitle: value });
     };
 
     // Run before the body is read, so a stash that takes no files refuses an upload without receiving it

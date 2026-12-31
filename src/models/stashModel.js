@@ -875,6 +875,11 @@ class StashModel {
         return this.getStashById(id);
     }
 
+    setFirstLineTitle(id, on) {
+        this.db.prepare('UPDATE stashes SET first_line_title = ? WHERE id = ?').run(on ? 1 : 0, id);
+        return this.getStashById(id);
+    }
+
     setFileTypes(id, fileTypes) {
         this.db.prepare('UPDATE stashes SET file_types = ? WHERE id = ?').run(fileTypes, id);
         return this.getStashById(id);

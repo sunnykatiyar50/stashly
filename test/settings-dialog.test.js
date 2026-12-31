@@ -32,7 +32,7 @@ test('Options has six groups as a side list of tabs, one panel each, and the row
     // Panels start hidden; the script shows the one that is open
     assert.equal((dialog.match(/class="opt-section[^"]* hidden"/g) || []).length, 6);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'general')), ['rename', 'displayname', 'expiry', 'owner']);
-    assert.deepEqual(rowsIn(sectionOf(dialog, 'organize')), ['tags', 'content', 'filetypes', 'keep']);
+    assert.deepEqual(rowsIn(sectionOf(dialog, 'organize')), ['tags', 'content', 'filetypes', 'firstline', 'keep']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'import')), ['import', 'export']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'access')), ['access', 'people', 'mcp', 'session']);
     assert.deepEqual(rowsIn(sectionOf(dialog, 'device')), ['list', 'startpage', 'tab', 'notify']);
@@ -84,7 +84,7 @@ test('select mode has Move to..., and its dialog offers move or copy to a chosen
 test('the settings are shown to whoever manages the stash, and the tag manager talks to the tags routes', () => {
     const js = src('stash-options.js');
     assert.match(js, /var manage = Boolean\(full && state\.stash && state\.stash\.canManage\);/);
-    assert.match(js, /\['keep', 'danger', 'rename', 'content', 'filetypes', 'tags'\]\.forEach/);
+    assert.match(js, /\['keep', 'danger', 'rename', 'content', 'filetypes', 'firstline', 'tags'\]\.forEach/);
     // The tag manager is its own part of the page
     const tags = src('stash-tags-manage.js');
     assert.match(js, /P\.renderTagManager\(\);/);

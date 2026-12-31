@@ -38,6 +38,8 @@
         });
         var max = res.body.limits.maxFileBytes;
         $('limitHint').textContent = 'Up to ' + window.StashlyUpload.formatSize(max) + ' per file. Images, PDF, Office files, zip, certificates and any text file.';
+        // The drop zone that says this is not on every form: the paperclip says it too
+        $('attachButton').title = 'Attach files. ' + $('limitHint').textContent;
         P.replaceUploader(max);
     });
 

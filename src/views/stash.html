@@ -213,35 +213,34 @@
             </div>
 
             <!-- New clip: one small row, kept out of the way until the Add clip button in the header opens it (stash-items.js), so the list
-                 gets the room. The expand button adds a title and a bigger box. -->
+                 gets the room. The first line of a note is its title, so the title box shows only when asked for. -->
             <form id="composer" class="card composer-bar collapsed" novalidate>
                 <div class="composer-row">
                     <div class="composer-fields">
                         <input type="text" id="titleInput" class="composer-title" maxlength="150" autocomplete="off"
                                placeholder="Title (Optional)" aria-label="Title (optional)" title="Title (optional)" />
-                        <textarea id="noteInput" rows="1" placeholder="Write or paste a note... (Ctrl+Enter to add)" aria-label="New note"></textarea>
+                        <textarea id="noteInput" rows="2" placeholder="Write or paste a note. The first line becomes the title (Ctrl+Enter to add)" aria-label="New note"></textarea>
                     </div>
                     <div class="composer-buttons">
+                        <!-- Options for the note being written; they reset after it is added -->
+                        <div class="note-options">
+                            <label class="opt" title="The text stays hidden until someone clicks Reveal. Then it is deleted for everyone."><input type="checkbox" id="burnInput" /> Burn after reading</label>
+                            <label class="opt" title="Shown as dots in the list and the open clip until you click Show. Copy still works."><input type="checkbox" id="secretInput" /> Secret (mask the text)</label>
+                            <label class="opt" title="Remove just this note after a while. Off: it stays until the stash itself is deleted.">Auto-delete
+                                <select id="itemTtlSelect" aria-label="Auto-delete this note after"><option value="">Off</option></select>
+                            </label>
+                        </div>
                         <button type="button" id="attachButton" class="ghost icon-only" title="Attach files" aria-label="Attach files">
                             <svg viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                         </button>
-                        <button type="button" id="expandButton" class="ghost icon-only" title="Expand" aria-label="Expand" aria-expanded="false" aria-controls="composerExtra">
-                            <svg class="icon-expand" viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-                            <svg class="icon-collapse" viewBox="0 0 24 24"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                        <button type="button" id="titleToggle" class="ghost icon-only" title="Add a separate title" aria-label="Add a separate title" aria-pressed="false">
+                            <svg viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
                         </button>
                         <button type="submit" id="addNoteButton" class="primary">Add</button>
                     </div>
                 </div>
                 <small class="field-error" id="noteError" role="alert"></small>
                 <div id="composerExtra" class="composer-extra">
-                    <!-- Options for the note being written; they reset after it is added -->
-                    <div class="note-options">
-                        <label class="opt" title="The text stays hidden until someone clicks Reveal. Then it is deleted for everyone."><input type="checkbox" id="burnInput" /> Burn after reading</label>
-                        <label class="opt" title="Shown as dots in the list and the open clip until you click Show. Copy still works."><input type="checkbox" id="secretInput" /> Secret (mask the text)</label>
-                        <label class="opt" title="Remove just this note after a while. Off: it stays until the stash itself is deleted.">Auto-delete
-                            <select id="itemTtlSelect" aria-label="Auto-delete this note after"><option value="">Off</option></select>
-                        </label>
-                    </div>
                     <div id="dropZone" class="dropzone" role="button" tabindex="0" aria-label="Add files">
                         <svg viewBox="0 0 24 24"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
                         <strong>Drop files here, or click to choose</strong>
@@ -500,6 +499,11 @@
                 </div>
                 <span class="muted hidden" id="fileTypesLockNote" data-more="The admin holds stashes made without an account to the safe list. A stash you make while signed in can allow more.">Guest stashes take only the safe list here.</span>
                 <span class="muted" data-more="Safe list: images, audio, video, PDF, zip, Office files, certificates and text. Except programs also allows archives, APKs and other binaries, but still refuses executables, SVG and macro-enabled Office files. Uploads are never run or shown by Stashly, whatever the type. Files already in the stash stay.">Applies to everyone who can add here.</span>
+            </div>
+            <div class="share-row" data-option="firstline">
+                <strong>Titles</strong>
+                <label class="opt"><input type="checkbox" id="firstLineTitleInput" /> Use the first line as the title only</label>
+                <span class="muted" data-more="For notes without a title of their own: the first line shows as the title and is left out of the text under it. The note itself is not changed, so Copy, Edit and export still have every line. Code, and a note of a single line, show in full.">Applies to everyone who opens this stash.</span>
             </div>
             <div class="share-row" data-option="keep">
                 <strong>Keep only the last</strong>

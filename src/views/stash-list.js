@@ -53,13 +53,16 @@
     // A note shows its title (its first line when it was not given one); a file shows its name
     function itemTitle(item) {
         if (item.kind !== 'note') return titleText(item.title || item.fileName);
-        // A note with no title of its own is titled with its first line (Markdown marks taken off), cut at 40 characters
+        // A note with no title of its own is titled with its first line (Markdown marks taken off). The row and the open
+        // clip cut or wrap it to the room they have, so it is only cut here at a generous length
         var lines = noteLines(item);
         if (lines && lines.length && !item.hasTitle) return titleText(cut(lines[0].v, TITLE_CHARS));
         return titleText(item.title || '(empty note)');
     }
 
-    var TITLE_CHARS = 40;
+    var TITLE_CHARS = 120;
+    // A first line this short is taken to show whole in its row, so the lines under the title do not repeat it
+    var ROW_CHARS = 40;
 
     // A note's lines as plain text: a note that looks like Markdown (as the open clip renders it) loses its marks (# ** `
     // [label](url), bullets, table pipes). Null for a note whose content must not show here.
@@ -70,6 +73,27 @@
         return item.text.split('\n')
             .map(function (line) { return { v: line.replace(/\s+/g, ' ').trim(), heading: false }; })
             .filter(function (line) { return line.v; });
+    }
+
+    // The text of a note without its first line, for a stash that shows that line only as the title: a note with no title of
+    // its own, or one saved with its first line as the title. Null when
+    // the whole text is to show: the stash has this off, the title says something else, its text must not show here, the first line
+    // is all there is or is too long to be a whole title, or taking it away would break the Markdown or code around it.
+    function textUnderTitle(item) {
+        if (!state.stash || !state.stash.firstLineTitle) return null;
+        var lines = noteLines(item);
+        if (!lines || !lines.length || Array.from(lines[0].v).length > TITLE_CHARS) return null;
+        if (item.hasTitle && !sameText(lines[0].v, item.title)) return null;
+        var raw = item.text.split('\n');
+        var at = 0;
+        while (at < raw.length && !raw[at].trim()) at++;
+        var first = raw[at] || '';
+        // A fence, table, quote or list item holds the lines after it together; an underline belongs to the line above
+        if (/^\s*(```|~~~|\||>|[-*+]\s|\d+[.)]\s)/.test(first) || !sameText(first, lines[0].v)) return null;
+        var rest = raw.slice(at + 1);
+        while (rest.length && !rest[0].trim()) rest.shift();
+        if (!rest.length || /^\s*(=+|-+)\s*$/.test(rest[0])) return null;
+        return rest.join('\n');
     }
 
     // At most n characters (an emoji is never cut in half), with "…" when there is more
@@ -106,9 +130,11 @@
         if (item.burn) return '';
         if (item.secret) return MASK;
         var lines = noteLines(item) || [];
-        // Leave out a first line that only repeats the title: the line an untitled note is titled with (when it fits), or
-        // a heading or the same words under a title of its own
-        if (lines.length && (item.hasTitle ? lines[0].heading || sameText(lines[0].v, item.title) : Array.from(lines[0].v).length <= TITLE_CHARS)) lines = lines.slice(1);
+        // Leave out a first line that only repeats the title: the line an untitled note is titled with (when it is all there
+        // is and fits the row, or the stash shows it only as the title), or a heading or the same words under its own title
+        var repeats = lines.length && (item.hasTitle ? lines[0].heading || sameText(lines[0].v, item.title)
+            : textUnderTitle(item) !== null || (Array.from(lines[0].v).length <= ROW_CHARS && (lines.length === 1 || state.stash.firstLineTitle)));
+        if (repeats) lines = lines.slice(1);
         return lines.map(function (line) { return line.v; }).join(' \u00b7 ').slice(0, 240);
     }
 
@@ -593,8 +619,8 @@
         setContentLines(savedLines === '0' ? 0 : savedLines === '1' ? 1 : 2, false);
     } catch (e) { setContentLines(2, false); }
 
-    // The list keeps at least a fifth of the two panes, and the open clip at least two fifths
-    var LIST_MIN_SHARE = 0.2;
+    // The list keeps at least 30% of the two panes, and the open clip at least two fifths
+    var LIST_MIN_SHARE = 0.3;
 
     var DETAIL_MIN_SHARE = 0.4;
 
@@ -604,7 +630,7 @@
 
     var splitter = $('splitter');
 
-    // The same limits as the grid in styles.css: the list at least 20% of the split, the open clip at least 40%
+    // The same limits as the grid in styles.css: the list at least 30% of the split, the open clip at least 40%
     function listLimits() {
         var total = split.clientWidth;
         if (!(total > 0)) return { min: 0, max: Infinity };
@@ -673,6 +699,7 @@
 
     // What the other parts use
     P.itemTitle = itemTitle;
+    P.textUnderTitle = textUnderTitle;
     P.clipFlags = clipFlags;
     P.itemSub = itemSub;
     P.buildClip = buildClip;

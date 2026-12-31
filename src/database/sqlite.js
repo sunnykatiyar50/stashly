@@ -365,6 +365,34 @@ const MIGRATIONS = [
     db => {
         addColumn(db, 'user_stashes', 'group_name', 'TEXT');
     },
+
+    // 24: whether the first line of a note with no title of its own shows only as its title, and is left out of the text below
+    // it on the stash page. On unless someone who manages the stash turns it off.
+    db => {
+        addColumn(db, 'stashes', 'first_line_title', 'INTEGER NOT NULL DEFAULT 1');
+    },
+    // 25: the theme colour a person picked for their own screens (empty: blue)
+    db => {
+        addColumn(db, 'users', 'accent', 'TEXT');
+    },
+    // 26: the activity log people read in the app (utils/activity.js). No foreign keys: a line outlives its stash and user
+    db => {
+        db.exec(`CREATE TABLE IF NOT EXISTS activity (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            at TEXT NOT NULL,
+            user_id INTEGER,
+            actor TEXT NOT NULL,
+            action TEXT NOT NULL,
+            stash TEXT,
+            public_stash INTEGER NOT NULL DEFAULT 0,
+            ip TEXT,
+            user_agent TEXT,
+            status INTEGER,
+            detail TEXT
+        )`);
+        db.exec('CREATE INDEX IF NOT EXISTS activity_user ON activity (user_id, id)');
+        db.exec('CREATE INDEX IF NOT EXISTS activity_public ON activity (public_stash, id)');
+    },
 ];
 
 const SCHEMA_VERSION = MIGRATIONS.length;

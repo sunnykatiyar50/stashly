@@ -3,7 +3,7 @@
 // name in the audit log (a user is named there by id, a stash by the usual keyed hash).
 const { hashPassword, verifyPassword, MAX_PASSWORD } = require('../utils/password');
 const { parseTag } = require('../utils/tags');
-const { linkTokenMatches, signToken, verifyToken, generateLinkToken, hashLinkToken } = require('../utils/token');
+const { linkTokenMatches, signToken, verifyToken, parseCookies, generateLinkToken, hashLinkToken } = require('../utils/token');
 const { validAddress } = require('../utils/mailer');
 const templates = require('../utils/emailTemplates');
 const { UnlockLockout } = require('../utils/lockout');
@@ -30,6 +30,8 @@ const idOf = req => {
     const id = Number(req.params.id);
     return Number.isSafeInteger(id) && id > 0 ? id : null;
 };
+
+const ACCENTS = ['blue', 'indigo', 'purple', 'pink', 'orange', 'green', 'teal', 'cyan', 'sky', 'fuchsia', 'rose', 'amber', 'slate'];
 
 // The optional display name: undefined stays undefined (no change), null or empty clears it
 function parseDisplayName(value) {
@@ -184,6 +186,7 @@ class UserController {
             return res.status(400).json({ error: `The password must be ${min} to ${MAX_PASSWORD} characters.`, field: 'password' });
         }
         const user = this.userForToken(token);
+        if (user) req.activityUserId = user.id;
         if (!user) return res.status(400).json({ error: BAD_LINK, field: 'token' });
         const hashed = await hashPassword(password);
         // Checked again after the slow hashing: a second use of the same link in parallel must lose
@@ -331,6 +334,8 @@ class UserController {
         if (this.refuseIfLocked(res, key, req.ip)) return;
 
         const user = this.users.findByUsername(username);
+        // Whose activity this attempt belongs to (nobody is signed in yet)
+        if (user) req.activityUserId = user.id;
         const target = user || (await this.dummyCredentials());
         const matches = await verifyPassword(body.password, target.password_hash || target.hash, target.password_salt || target.salt);
         if (!user || user.disabled || !matches) {
@@ -353,13 +358,28 @@ class UserController {
     logout = (req, res) => {
         if (req.user) this.audit('user.logout', { req, actor: 'user', detail: { user: req.user.id } });
         this.userAuth.endSession(res);
+        // Signing out of the account also signs this browser out of every stash it unlocked (by password or share link),
+        // so nothing stays open for the next person at this computer
+        for (const name of Object.keys(parseCookies(req.headers.cookie))) {
+            if (/^stashly[vd]?_/.test(name)) res.clearCookie(name, { path: '/' });
+        }
         res.json({ ok: true });
     };
 
     // 200 either way, so a page can ask who is signed in
     me = (req, res) => {
         if (!this.userAuth.enabled) return res.json({ enabled: false });
-        res.json({ enabled: true, user: req.user || null, resetByEmail: this.resetReady, mcp: { running: Boolean(this.config.mcpRunning), path: '/mcp' } });
+        const accent = req.user ? this.users.getAccent(req.user.id) : 'blue';
+        // (accent is left out for the usual blue)
+        res.json({ enabled: true, user: req.user || null, ...(accent !== 'blue' && { accent }), resetByEmail: this.resetReady, mcp: { running: Boolean(this.config.mcpRunning), path: '/mcp' } });
+    };
+
+    // The theme colour of this person's screens. The names are those of views/theme.js and styles.css.
+    setAccent = (req, res) => {
+        const accent = req.body && req.body.accent;
+        if (!ACCENTS.includes(accent)) return res.status(400).json({ error: `Send "accent": one of ${ACCENTS.join(', ')}.` });
+        this.users.setAccent(req.user.id, accent);
+        res.json({ accent });
     };
 
     // ---- your MCP access tokens ----

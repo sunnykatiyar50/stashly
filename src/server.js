@@ -20,6 +20,8 @@ const { Mailer } = require('./utils/mailer');
 const { gzipAssets, revalidate, pages, inlineJson, cacheControlFor } = require('./utils/staticAssets');
 const { accessLog } = require('./utils/accessLog');
 const { createAudit } = require('./utils/auditLog');
+const { createActivity } = require('./utils/activity');
+const ActivityModel = require('./models/activityModel');
 const { Metrics } = require('./utils/metrics');
 const { checkConfig } = require('./config');
 const rateLimit = require('express-rate-limit');
@@ -148,6 +150,21 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
 
     // Who is signed in (req.user), for every request from here on. A cookie that does not check out is ignored.
     app.use(userAuth.load);
+    // What people did, for the Activity tabs in the app
+    const activityStore = new ActivityModel(model.db);
+    const activity = createActivity({ store: activityStore, model, adminAuth, config, now });
+    app.use(activity.middleware);
+    const readActivity = (req, filter) =>
+        activityStore.list({ ...filter, before: Number(req.query.before) || null, q: String(req.query.q || '').trim().slice(0, 100) });
+    app.get('/api/me/activity', (req, res) => {
+        if (!userAuth.enabled) return res.status(404).json({ error: 'Accounts are not enabled on this server.' });
+        if (!req.user) return res.status(401).json({ error: 'Sign in first.', signedIn: false });
+        res.set('Cache-Control', 'no-store').json(readActivity(req, { userId: req.user.id }));
+    });
+    app.get('/api/admin/activity', (req, res) => {
+        if (!adminAuth.isAdmin(req)) return res.status(401).json({ error: 'Sign in as an admin first.', signedIn: false });
+        res.set('Cache-Control', 'no-store').json(readActivity(req, { publicOnly: true }));
+    });
 
     app.get('/metrics', metricsLimiter, (req, res) => {
         // Off unless a token is set: a server that was never asked to publish numbers does not
@@ -178,7 +195,7 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
     // off takes effect after a restart. Off, /mcp is simply not there.
     config.mcpRunning = Boolean(config.mcpEnabled);
     if (config.mcpRunning) {
-        app.use('/mcp', createMcpRoutes({ model, users, userAuth, config, audit, now }));
+        app.use('/mcp', createMcpRoutes({ model, users, userAuth, config, audit, activity, now }));
         // Signing an app in with OAuth, for the assistants that cannot be given a token to paste (ChatGPT, Claude on the web)
         app.use(createOAuthRoutes({ users, userAuth, config, audit, now }));
     }
@@ -239,6 +256,7 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
     app.get(['/', '/index.html', '/account'], page.send('account.html'));
     // Your own details and settings
     app.get('/settings', page.send('settings.html'));
+    app.get('/activity', page.send('activity.html'));
     // Where an app sends people to approve it (OAuth); only there while MCP runs
     if (config.mcpRunning) app.get('/oauth/authorize', page.send('oauth.html'));
     // The server's own settings: the same page, with the admin tabs (the script tells the two apart by the address)
@@ -260,7 +278,7 @@ function createApp({ config, model, events, secret, now, logOut, auditOut, mail 
         res.status(status).json({ error: message });
     });
 
-    return { app, controller, adminController, userController, userAuth, users, settings, metrics, audit, mailer };
+    return { app, activity, controller, adminController, userController, userAuth, users, settings, metrics, audit, mailer };
 }
 
 module.exports = { createApp };

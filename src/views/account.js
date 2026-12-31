@@ -119,6 +119,7 @@
 
     $('logoutButton').addEventListener('click', function () {
         api('/api/auth/logout', { method: 'POST' }).then(function () {
+            if (window.StashlyForgetUnlocked) window.StashlyForgetUnlocked();
             me = null;
             stopRefresh();
             show('login');

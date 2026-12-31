@@ -143,6 +143,12 @@
                         </form>
                     </section>
 
+                    <section class="card settings-section" id="appearanceSection" aria-labelledby="appearanceTitle">
+                        <h2 id="appearanceTitle">Theme Colour</h2>
+                        <p class="muted">Replaces the blue on every screen, on each device you sign in on.</p>
+                        <fieldset id="accentChoices" class="accent-choices" aria-labelledby="appearanceTitle"></fieldset>
+                    </section>
+
                     <section class="card settings-section" id="passwordSection" aria-labelledby="passwordTitle">
                         <h2 id="passwordTitle">Password</h2>
                         <form id="passwordForm" novalidate>
@@ -164,8 +170,8 @@
                     </section>
 
                     <section class="card settings-section hidden" id="mcpSection" aria-labelledby="mcpTitle">
-                        <h2 id="mcpTitle">AI Assistants</h2>
-                        <p class="muted">A token lets an AI assistant act as you, on the stashes you switch on for it. <span class="tip" tabindex="0" role="note" aria-label="More about tokens" data-tip="Works with Claude Code, Codex, opencode, VS Code, Cursor, Gemini CLI, Antigravity and others. A token only reaches stashes whose Stash Settings have &ldquo;Let AI assistants use this stash&rdquo; switched on. Name each token after where it is used; the last four characters help you match it to the one in a client.">i</span></p>
+                        <h2 id="mcpTitle">Access Tokens for AI Assistants</h2>
+                        <p class="muted">A token lets an AI assistant (MCP) act as you, on the stashes you switch on for it. It does not work with the REST API. <span class="tip" tabindex="0" role="note" aria-label="More about tokens" data-tip="Works with Claude Code, Codex, opencode, VS Code, Cursor, Gemini CLI, Antigravity and others. A token only reaches stashes whose Stash Settings have &ldquo;Let AI assistants use this stash&rdquo; switched on. Name each token after where it is used; the last four characters help you match it to the one in a client.">i</span></p>
                         <div class="mcp-default">
                             <label class="opt"><input type="checkbox" id="mcpDefaultToggle" /> Let AI assistants use the stashes I make from now on <span class="tip" tabindex="0" role="note" aria-label="More about this setting" data-tip="Secret and burn-after-reading notes stay hidden from them. Each stash has its own switch in its Stash Settings, and in the menu on My stashes.">i</span></label>
                         </div>
@@ -215,7 +221,7 @@
                         <div class="mcp-detail">
                             <strong>Your tokens</strong>
                             <small class="field-hint" id="mcpTokenCount"></small>
-                            <ul id="mcpTokenList" class="mcp-tokens" aria-label="Your tokens"></ul>
+                            <div id="mcpTokenList" aria-label="Your tokens"></div>
                         </div>
                     </section>
                 </div>

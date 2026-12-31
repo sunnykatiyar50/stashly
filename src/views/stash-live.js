@@ -256,6 +256,10 @@
             state.stash.label = JSON.parse(event.data).label;
             if (P.paintName) P.paintName();
         });
+        // Someone changed how untitled notes show their first line
+        es.addEventListener('first-line-title-changed', function (event) {
+            setFirstLineTitle(JSON.parse(event.data).firstLineTitle);
+        });
         // Someone changed which files the stash takes
         es.addEventListener('file-types-changed', function (event) {
             if (state.stash) state.stash.fileTypes = JSON.parse(event.data).fileTypes;
@@ -278,6 +282,16 @@
             load(true);
         });
     }
+
+    // Draws the list and the open clip again (not while the open clip is being edited or is showing a revealed note)
+    function setFirstLineTitle(on) {
+        if (!state.stash || state.stash.firstLineTitle === on) return;
+        state.stash.firstLineTitle = on;
+        renderItems();
+        var open = state.items.filter(function (item) { return item.id === state.selectedId; })[0];
+        if (open && state.editingId !== open.id && state.revealedId !== open.id) renderDetail(open);
+    }
+    P.setFirstLineTitle = setFirstLineTitle;
 
     // Auto-copy and notifications are per tab (kept for this tab only, and off until you turn them on).
     function tabFlag(name) {

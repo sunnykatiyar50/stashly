@@ -69,6 +69,7 @@
         var account = api('/api/auth/logout', { method: 'POST' }).catch(quiet);
         var legacy = api('/api/admin/logout', { method: 'POST' }).catch(quiet);
         Promise.all([account, legacy]).then(function () {
+            if (window.StashlyForgetUnlocked) window.StashlyForgetUnlocked();
             setSignedIn(false);
             show('signin');
         });

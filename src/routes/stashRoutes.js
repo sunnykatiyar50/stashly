@@ -130,6 +130,7 @@ function createStashRoutes({ controller, config }) {
     router.put('/:slug/keep-last', ...manage, c.setKeepLast);
     router.put('/:slug/content', ...manage, c.setContent);
     router.put('/:slug/file-types', ...manage, c.setFileTypes);
+    router.put('/:slug/first-line-title', ...manage, c.setFirstLineTitle);
     router.put('/:slug/private', ...manage, c.notVault, c.setPrivate);
     // Who can open the stash: private, named people, the password, or anyone (the owner only)
     router.put('/:slug/access', ...manage, c.notVault, c.setAccess);

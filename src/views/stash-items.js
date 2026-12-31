@@ -324,6 +324,28 @@
         });
     }
 
+    // The note box starts at two rows and keeps one empty row under what is typed or pasted, up to the max-height in
+    // styles.css, then scrolls. A size dragged by hand is kept: from there the box only grows.
+    var fitted = '';
+
+    function fitNote() {
+        var box = $('noteInput');
+        // Nothing to measure while the form is closed
+        if (!box.clientWidth) return;
+        var dragged = box.style.height && box.style.height !== fitted ? box.offsetHeight : 0;
+        // Squeezed flat for a moment, its scroll height is the height of the text alone
+        box.style.minHeight = '0';
+        box.style.height = '0';
+        var needed = box.scrollHeight + parseFloat(getComputedStyle(box).lineHeight) + box.offsetHeight - box.clientHeight;
+        box.style.minHeight = '';
+        box.style.height = Math.ceil(Math.max(needed, dragged)) + 'px';
+        // (a hand-dragged size stays "not ours", so it is remembered next time)
+        fitted = dragged > needed ? '' : box.style.height;
+    }
+
+    $('noteInput').addEventListener('input', fitNote);
+    window.addEventListener('resize', fitNote);
+
     $('composer').addEventListener('submit', function (event) {
         event.preventDefault();
         if (stashContent() === 'files') return;
@@ -335,6 +357,7 @@
         var submit = $('addNoteButton');
         submit.disabled = true;
         var note = {
+            // (files take their title from the same box, which a files-only stash always shows)
             title: $('titleInput').value,
             text: text,
             burn: $('burnInput').checked,
@@ -345,6 +368,7 @@
             submit.disabled = false;
             if (res.ok) {
                 input.value = '';
+                fitNote();
                 $('titleInput').value = '';
                 // The options are for one note: the next one starts plain
                 $('burnInput').checked = false;
@@ -364,13 +388,40 @@
         });
     });
 
+    // The title box, kept out of the way: a note's first line is its title. Whether it shows is remembered on this device.
+    var TITLE_BOX_KEY = 'stashly.composerTitle';
+    var paintNotePlaceholder = function () {};
+
+    function setTitleShown(shown) {
+        $('composer').classList.toggle('with-title', shown);
+        var button = $('titleToggle');
+        button.setAttribute('aria-pressed', String(shown));
+        button.title = shown ? 'Remove the separate title' : 'Add a separate title';
+        button.setAttribute('aria-label', button.title);
+        button.classList.toggle('active', shown);
+        // A title that cannot be seen is not sent
+        if (!shown) $('titleInput').value = '';
+        paintNotePlaceholder();
+    }
+
+    $('titleToggle').addEventListener('click', function () {
+        var shown = !$('composer').classList.contains('with-title');
+        setTitleShown(shown);
+        try { localStorage.setItem(TITLE_BOX_KEY, shown ? '1' : '0'); } catch (e) { /* storage may be blocked */ }
+        $(shown ? 'titleInput' : 'noteInput').focus();
+    });
+
     // The note box is one line tall, so on a phone a long hint would wrap and show half of its second line.
     // The short form has no Ctrl+Enter either, which a phone's keyboard does not have.
     (function shortPlaceholder() {
         var box = $('noteInput');
-        var full = box.getAttribute('placeholder');
         var phone = window.matchMedia('(max-width: 760px)');
-        function set() { box.setAttribute('placeholder', phone.matches ? 'Write or paste a note...' : full); }
+        function set() {
+            var titled = $('composer').classList.contains('with-title');
+            box.setAttribute('placeholder', phone.matches ? (titled ? 'Write or paste a note...' : 'First line is the title...')
+                : 'Write or paste a note.' + (titled ? '' : ' The first line becomes the title') + ' (Ctrl+Enter to add)');
+        }
+        paintNotePlaceholder = set;
         set();
         if (phone.addEventListener) phone.addEventListener('change', set); else phone.addListener(set);
     })();
@@ -386,21 +437,7 @@
         if (event.key === 'Enter') { event.preventDefault(); $('noteInput').focus(); }
     });
 
-    // The composer is always there but small. The expand button opens a bigger note box with the title and a drop zone.
-    function setExpanded(expanded) {
-        $('composer').classList.toggle('expanded', expanded);
-        var button = $('expandButton');
-        button.setAttribute('aria-expanded', String(expanded));
-        button.title = expanded ? 'Make smaller' : 'Expand';
-        button.setAttribute('aria-label', button.title);
-        // A size dragged by hand applies to the size it was dragged in; switching starts from the default again
-        $('noteInput').style.height = '';
-        if (expanded) $('titleInput').focus();
-    }
-
-    $('expandButton').addEventListener('click', function () {
-        setExpanded(!$('composer').classList.contains('expanded'));
-    });
+    try { setTitleShown(localStorage.getItem(TITLE_BOX_KEY) === '1'); } catch (e) { /* storage may be blocked */ }
 
     // The form is kept out of the way (the Add clip button in the header opens it, or the + in the phone's top bar), so the list has the room, most of all on a phone.
     // Open or closed is remembered on this device. Starting an upload (a paste, a drop) opens it, so its progress is seen.
@@ -408,6 +445,7 @@
 
     function setComposerOpen(open, save, focus) {
         $('composer').classList.toggle('collapsed', !open);
+        if (open) fitNote();
         var toggle = $('composeToggle');
         toggle.setAttribute('aria-expanded', String(open));
         // Blue while there is a form to open; plain once it is open
@@ -417,7 +455,7 @@
         toggle.setAttribute('aria-label', toggle.title);
         toggle.querySelector('.btn-label').textContent = open ? 'Hide form' : 'Add clip';
         if (save) { try { localStorage.setItem(COMPOSER_KEY, open ? '1' : '0'); } catch (e) { /* storage may be blocked */ } }
-        if (open && focus) (state.stash && stashContent() === 'files' ? $('dropZone') : $('composer').classList.contains('expanded') ? $('titleInput') : $('noteInput')).focus();
+        if (open && focus) (state.stash && stashContent() === 'files' ? $('dropZone') : $('composer').classList.contains('with-title') ? $('titleInput') : $('noteInput')).focus();
     }
 
     $('composeToggle').addEventListener('click', function () {
@@ -450,5 +488,4 @@
     P.editTitleInline = editTitleInline;
     P.onItemDeleted = onItemDeleted;
     P.removeItem = removeItem;
-    P.setExpanded = setExpanded;
 })();

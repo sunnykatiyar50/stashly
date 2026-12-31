@@ -12,14 +12,14 @@ const minutes = n => n * 60 * 1000;
 test('a note with its own expiry disappears when the time is up, before the cleanup job runs', async () => {
     const ctx = makeApp();
     const base = await stash(ctx);
-    const added = await request(ctx.app).post(`${base}/notes`).send({ text: 'short lived', expires: '5m' }).expect(201);
-    assert.equal(added.body.expiresAt, new Date(ctx.clock.time.getTime() + minutes(5)).toISOString());
+    const added = await request(ctx.app).post(`${base}/notes`).send({ text: 'short lived', expires: '10m' }).expect(201);
+    assert.equal(added.body.expiresAt, new Date(ctx.clock.time.getTime() + minutes(10)).toISOString());
     await request(ctx.app).post(`${base}/notes`).send({ text: 'stays' }).expect(201);
 
     let res = await request(ctx.app).get(base).expect(200);
     assert.equal(res.body.items.length, 2);
 
-    ctx.clock.time = new Date(ctx.clock.time.getTime() + minutes(6));
+    ctx.clock.time = new Date(ctx.clock.time.getTime() + minutes(11));
     res = await request(ctx.app).get(base).expect(200);
     assert.deepEqual(res.body.items.map(i => i.text), ['stays']);
 });
@@ -27,14 +27,14 @@ test('a note with its own expiry disappears when the time is up, before the clea
 test('the cleanup job deletes expired notes and tells open pages', async () => {
     const ctx = makeApp();
     const base = await stash(ctx);
-    const added = await request(ctx.app).post(`${base}/notes`).send({ text: 'x', expires: '5m' }).expect(201);
+    const added = await request(ctx.app).post(`${base}/notes`).send({ text: 'x', expires: '10m' }).expect(201);
     const published = [];
     ctx.events.publish = (slug, event, data) => published.push({ slug, event, data });
 
     ctx.controller.cleanup();
     assert.equal(published.length, 0);
 
-    ctx.clock.time = new Date(ctx.clock.time.getTime() + minutes(6));
+    ctx.clock.time = new Date(ctx.clock.time.getTime() + minutes(11));
     ctx.controller.cleanup();
     assert.deepEqual(published, [{ slug: 'opts', event: 'item-deleted', data: { id: added.body.id } }]);
     assert.equal(ctx.model.usage(1).items, 0);
@@ -60,8 +60,8 @@ test('the latest-note endpoint skips an expired note', async () => {
     const base = await stash(ctx);
     await request(ctx.app).post(`${base}/notes`).send({ text: 'old and kept' }).expect(201);
     ctx.clock.time = new Date(ctx.clock.time.getTime() + 1000);
-    await request(ctx.app).post(`${base}/notes`).send({ text: 'new but short', expires: '5m' }).expect(201);
-    ctx.clock.time = new Date(ctx.clock.time.getTime() + minutes(6));
+    await request(ctx.app).post(`${base}/notes`).send({ text: 'new but short', expires: '10m' }).expect(201);
+    ctx.clock.time = new Date(ctx.clock.time.getTime() + minutes(11));
     const res = await request(ctx.app).get(`${base}/latest`).expect(200);
     assert.equal(res.text, 'old and kept');
 });

@@ -2,10 +2,12 @@
 
 /* ===== Tokens ===== */
 :root {
-    --blue: #2563eb;
-    --blue-hover: #1d4ed8;
-    --blue-soft: #e8efff;
-    --blue-soft-hover: #d6e2ff;
+    /* The theme colour. Blue unless the person picked another (User Settings; theme.js sets data-accent): the names stay
+       --blue, and the --accent-* values below replace what they hold */
+    --blue: var(--accent-light, #2563eb);
+    --blue-hover: var(--accent-light-hover, #1d4ed8);
+    --blue-soft: var(--accent-soft, #e8efff);
+    --blue-soft-hover: var(--accent-soft-hover, #d6e2ff);
     --text: #1f2937;
     --text-soft: #4b5563;
     --muted: #6b7280;
@@ -25,7 +27,7 @@
     --sidebar-bg: #111827;
     --sidebar-text: #cbd2dc;
     --sidebar-hover: #1f2937;
-    --sidebar-active: #2563eb;
+    --sidebar-active: var(--accent-light, #2563eb);
     --shadow: rgba(17, 24, 39, 0.08);
     color-scheme: light;
     --sidebar-width: 200px;
@@ -35,14 +37,54 @@
     --sans: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
 }
 
+/* ===== Theme colours ===== */
+:root[data-accent="indigo"] { --accent-light: #4f46e5; --accent-light-hover: #4338ca; --accent-dark: #6366f1; --accent-dark-hover: #818cf8; }
+:root[data-accent="purple"] { --accent-light: #7c3aed; --accent-light-hover: #6d28d9; --accent-dark: #8b5cf6; --accent-dark-hover: #a78bfa; }
+:root[data-accent="pink"] { --accent-light: #db2777; --accent-light-hover: #be185d; --accent-dark: #ec4899; --accent-dark-hover: #f472b6; }
+:root[data-accent="orange"] { --accent-light: #c2410c; --accent-light-hover: #9a3412; --accent-dark: #ea580c; --accent-dark-hover: #f97316; }
+:root[data-accent="green"] { --accent-light: #15803d; --accent-light-hover: #166534; --accent-dark: #16a34a; --accent-dark-hover: #22c55e; }
+:root[data-accent="teal"] { --accent-light: #0f766e; --accent-light-hover: #115e59; --accent-dark: #0d9488; --accent-dark-hover: #14b8a6; }
+:root[data-accent="cyan"] { --accent-light: #0e7490; --accent-light-hover: #155e75; --accent-dark: #0891b2; --accent-dark-hover: #06b6d4; }
+:root[data-accent="sky"] { --accent-light: #0369a1; --accent-light-hover: #075985; --accent-dark: #0284c7; --accent-dark-hover: #0ea5e9; }
+:root[data-accent="fuchsia"] { --accent-light: #a21caf; --accent-light-hover: #86198f; --accent-dark: #c026d3; --accent-dark-hover: #d946ef; }
+:root[data-accent="rose"] { --accent-light: #be123c; --accent-light-hover: #9f1239; --accent-dark: #e11d48; --accent-dark-hover: #f43f5e; }
+:root[data-accent="amber"] { --accent-light: #b45309; --accent-light-hover: #92400e; --accent-dark: #d97706; --accent-dark-hover: #b45309; }
+:root[data-accent="slate"] { --accent-light: #475569; --accent-light-hover: #334155; --accent-dark: #64748b; --accent-dark-hover: #7c8ba1; }
+:root[data-accent] {
+    --accent-soft: color-mix(in srgb, var(--accent-light) 10%, #fff);
+    --accent-soft-hover: color-mix(in srgb, var(--accent-light) 18%, #fff);
+    --accent-soft-dark: color-mix(in srgb, var(--accent-dark) 18%, transparent);
+    --accent-soft-dark-hover: color-mix(in srgb, var(--accent-dark) 28%, transparent);
+    --accent-pill: color-mix(in srgb, var(--accent-dark) 22%, transparent);
+    --accent-pill-text: color-mix(in srgb, var(--accent-dark) 35%, #fff);
+}
+/* The choices in User Settings: a round swatch of each */
+.accent-choices { display: flex; flex-wrap: wrap; gap: 10px; border: 0; padding: 0; margin: 0; }
+.accent-choice { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 5px 7px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; cursor: pointer; }
+.accent-choice:has(input:checked) { border-color: var(--blue); background: var(--blue-soft); font-weight: 600; }
+.accent-choice:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+.accent-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.accent-dot { width: 18px; height: 18px; border-radius: 50%; }
+
+/* ===== Activity log (the Activity page) and token tables ===== */
+.activity { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.activity .activity-search { max-width: 360px; }
+.activity-scroll { overflow-x: auto; }
+.activity-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.activity-table th, .activity-table td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.activity-table th, .activity-table td:first-child { overflow-wrap: normal; }
+.activity-table th { color: var(--muted); font-weight: 600; }
+.activity button { align-self: flex-start; }
+#activityViews button.active { border-color: var(--blue); background: var(--blue-soft); color: var(--blue); }
+
 /* ===== Dark theme ===== */
 /* theme.js stores the choice: data-theme="light" | "dark" on <html>, or no attribute for System */
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-        --blue: #3b82f6;
-        --blue-hover: #60a5fa;
-        --blue-soft: rgba(59, 130, 246, 0.18);
-        --blue-soft-hover: rgba(59, 130, 246, 0.28);
+        --blue: var(--accent-dark, #3b82f6);
+        --blue-hover: var(--accent-dark-hover, #60a5fa);
+        --blue-soft: var(--accent-soft-dark, rgba(59, 130, 246, 0.18));
+        --blue-soft-hover: var(--accent-soft-dark-hover, rgba(59, 130, 246, 0.28));
         --text: #e5e7eb;
         --text-soft: #c3c9d3;
         --control-border: #5b6578;
@@ -67,10 +109,10 @@
 }
 
 :root[data-theme="dark"] {
-    --blue: #3b82f6;
-    --blue-hover: #60a5fa;
-    --blue-soft: rgba(59, 130, 246, 0.18);
-    --blue-soft-hover: rgba(59, 130, 246, 0.28);
+    --blue: var(--accent-dark, #3b82f6);
+    --blue-hover: var(--accent-dark-hover, #60a5fa);
+    --blue-soft: var(--accent-soft-dark, rgba(59, 130, 246, 0.18));
+    --blue-soft-hover: var(--accent-soft-dark-hover, rgba(59, 130, 246, 0.28));
     --text: #e5e7eb;
     --text-soft: #c3c9d3;
     --control-border: #5b6578;
@@ -225,10 +267,10 @@ body.sidebar-collapsed .nav-section { margin-top: 8px; padding-top: 8px; border-
 /* Who is signed in: a card with the name and role, and the sign-out icon at the right */
 .nav-account { order: 10; display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 8px 10px; margin-top: 10px; border-top: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.06); }
 .nav-user { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 0; }
-.nav-avatar { width: 30px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #06b6d4); color: #fff; font-size: 13px; font-weight: 700; text-transform: uppercase; }
+.nav-avatar { width: 30px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: linear-gradient(135deg, var(--sidebar-active), color-mix(in srgb, var(--sidebar-active) 60%, #fff)); color: #fff; font-size: 13px; font-weight: 700; text-transform: uppercase; }
 .nav-user-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; line-height: 1.2; }
 .nav-user-name { max-width: 100%; color: #fff; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nav-user-sub { max-width: 100%; padding: 1px 8px; border-radius: 999px; background: rgba(79, 140, 255, 0.22); color: #b9d2ff; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-user-sub { max-width: 100%; padding: 1px 8px; border-radius: 999px; background: var(--accent-pill, rgba(79, 140, 255, 0.22)); color: var(--accent-pill-text, #b9d2ff); font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body.sidebar-collapsed .nav-account { padding: 6px 0; background: none; }
 body.sidebar-collapsed .nav-user { flex-direction: column; justify-content: center; gap: 6px; }
 .nav-signout { flex: none; margin-left: auto; width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px; background: rgba(255, 255, 255, 0.05); color: #c8d0dc; cursor: pointer; }
@@ -252,11 +294,12 @@ body.sidebar-collapsed .theme-switch .label { display: none; }
 .version-btn { order: 20; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; border: 1px solid transparent; border-radius: 8px; color: #9aa6b6; font-size: 12.5px; text-decoration: none; }
 .version-btn:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
 .app-version { font-weight: 600; }
-.version-hint { padding: 1px 8px; border-radius: 999px; background: rgba(79, 140, 255, 0.22); color: #b9d2ff; font-size: 11px; }
+.version-hint { padding: 1px 8px; border-radius: 999px; background: var(--accent-pill, rgba(79, 140, 255, 0.22)); color: var(--accent-pill-text, #b9d2ff); font-size: 11px; }
 .sidebar-footer { margin-top: auto; display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid #1f2937; }
 .sidebar-footer #signInLink, .sidebar-footer #settingsLink { order: 0; }
-/* Docs, and on the Docs page its own pages, sit just above Settings */
-.sidebar-footer #docsNavLink, .sidebar-footer #docsTabs { order: -1; }
+/* Docs, and on the Docs page its own pages, sit low in the menu but above the footer's line */
+.sidebar-docs { margin-top: auto; display: flex; flex-direction: column; gap: 2px; padding: 8px 0; }
+.sidebar-docs + .sidebar-footer { margin-top: 0; }
 
 .content { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 .view { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 10px 14px 12px; gap: 8px; overflow: auto; }
@@ -363,8 +406,8 @@ body.sidebar-collapsed .theme-switch .label { display: none; }
 
 /* Two panes: the clip list on the left, the open clip on the right */
 .view-stash { overflow: hidden; }
-/* The list: at least 20% of the split, and never so wide that the open clip gets less than 40% (the same limits as stash-list.js) */
-.split { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(20%, var(--list-width, 440px), calc(60% - 12px)) 12px minmax(0, 1fr); gap: 0; }
+/* The list: at least 30% of the split, and never so wide that the open clip gets less than 40% (the same limits as stash-list.js) */
+.split { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(30%, var(--list-width, 440px), calc(60% - 12px)) 12px minmax(0, 1fr); gap: 0; }
 /* The grip between the panes: a wide hit area with a thin line that shows on hover, focus and drag */
 .splitter { position: relative; cursor: col-resize; touch-action: none; outline: none; }
 .splitter::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; border-radius: 2px; background: transparent; transition: background 0.1s; }
@@ -442,7 +485,13 @@ body.sidebar-collapsed .theme-switch .label { display: none; }
 .clip-tags .tag-chip { display: block; flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .clip-tags .tag-more { flex: none; }
 .tag-more { color: var(--muted); font-size: 11.5px; cursor: help; }
-.tag-bar { display: flex; flex-wrap: nowrap; gap: 5px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: thin; }
+.tag-bar { display: flex; flex-wrap: nowrap; gap: 5px; overflow-x: auto; padding: 2px 0 4px; }
+/* A hairline scroll bar, without arrows. (Chrome would ignore these if scrollbar-width were set too, so that one is for
+   Firefox alone.) */
+.tag-bar::-webkit-scrollbar { height: 3px; }
+.tag-bar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.tag-bar:hover::-webkit-scrollbar-thumb { background: var(--muted); }
+@supports not selector(::-webkit-scrollbar) { .tag-bar { scrollbar-width: thin; } }
 .tag-bar .tag-chip { flex: none; }
 .tag-count { color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .tag-chip.on .tag-count { color: inherit; opacity: .75; }
@@ -501,29 +550,33 @@ audio.detail-media { max-height: none; }
 .zip-name { font-family: var(--mono); overflow-wrap: anywhere; }
 .file-icon.large { width: 56px; height: 56px; font-size: 13px; border-radius: 10px; }
 
-/* The composer: one small row that is always on the page: a small title box, the note box, buttons.
-   Expanded, the title goes on top, the note box is bigger and a drop zone appears.
+/* The composer: one small row that is always on the page: the note box and buttons. The title box is off until asked for
+   (the first line is the title), and sits above the note box. The note's options sit in the button row.
    The note box can be dragged taller or shorter by its bottom-right corner. */
 .composer-bar { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; }
-.composer-row { display: flex; align-items: flex-start; gap: 8px; }
-.composer-fields { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px; }
-.composer-fields textarea { flex: 1; min-width: 0; height: 34px; min-height: 34px; max-height: 70vh; resize: vertical; padding: 8px 10px; line-height: 1.4; overflow: auto; }
-.composer-title { flex: 0 0 160px; width: 160px; height: 34px; }
-.composer-buttons { display: flex; gap: 6px; flex: none; }
+/* The boxes take the whole width; the buttons sit under them, so they stay put however tall the note grows */
+.composer-row { display: flex; flex-direction: column; gap: 8px; }
+.composer-fields { min-width: 0; display: flex; align-items: flex-start; gap: 8px; }
+.composer-fields textarea { flex: 1; min-width: 0; height: calc(2.8em + 18px); min-height: calc(2.8em + 18px); max-height: min(360px, 50vh); resize: vertical; padding: 8px 10px; line-height: 1.4; overflow: auto; }
+.composer-title { display: none; height: 34px; }
+/* A files-only stash has no note box, so the title (for the next file) always shows there */
+.composer-bar.with-title .composer-title, .content-files .composer-title { display: block; }
+.composer-bar.with-title .composer-fields { flex-direction: column; }
+.composer-bar.with-title .composer-title { flex: none; width: 100%; }
+.composer-bar.with-title .composer-fields textarea { flex: none; width: 100%; }
+.composer-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: none; }
+/* The options on the left; attach, title and Add on the right */
+.composer-buttons #attachButton { margin-left: auto; }
+.composer-buttons #addNoteButton { min-width: 72px; }
 /* The same height as the title and note boxes beside them, so the row lines up */
 .composer-buttons button { height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
-.composer-bar .icon-collapse { display: none; }
-.composer-bar.expanded .icon-expand { display: none; }
-.composer-bar.expanded .icon-collapse { display: block; }
-.composer-bar.expanded .composer-fields { flex-direction: column; }
-.composer-bar.expanded .composer-title { flex: none; width: 100%; }
-.composer-bar.expanded .composer-fields textarea { flex: none; width: 100%; height: 84px; }
 /* Closed until the + button above the list opens it: the list gets the whole height. A drop-box link has no list, so there the form is
    always showing, and a read-only link has no form at all (below). */
 .composer-bar.collapsed { display: none; }
 .role-drop #composer.collapsed { display: flex; }
 .composer-extra { display: none; }
-.composer-bar.expanded .composer-extra { display: block; }
+/* The drop zone is only for a drop-box link (and a files-only stash, below): elsewhere the paperclip, drag and paste add files */
+.role-drop .composer-extra { display: block; }
 /* One slim line (icon, the words, the hints beside them), not a big box: it is only a way to add files */
 .dropzone { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 10px; padding: 8px 12px; text-align: center; border: 2px dashed var(--border-strong); border-radius: var(--radius); cursor: pointer; background: var(--surface-alt); }
 .dropzone svg { width: 20px; height: 20px; flex: none; color: var(--blue); }
@@ -549,7 +602,7 @@ audio.detail-media { max-height: none; }
 .file-name { font-weight: 600; overflow-wrap: anywhere; }
 .empty-state { padding: 28px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--border-strong); border-radius: var(--radius); }
 
-.drop-overlay { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(37, 99, 235, 0.14); border: 3px dashed var(--blue); color: var(--blue); font-size: 20px; font-weight: 700; pointer-events: none; }
+.drop-overlay { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--blue) 14%, transparent); border: 3px dashed var(--blue); color: var(--blue); font-size: 20px; font-weight: 700; pointer-events: none; }
 
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30; padding: 9px 16px; border-radius: 8px; background: #111827; color: #fff; font-size: 13.5px; box-shadow: 0 6px 20px var(--shadow); max-width: calc(100vw - 32px); }
 .toast.error { background: var(--danger); }
@@ -590,7 +643,7 @@ audio.detail-media { max-height: none; }
 /* The tiles on My stashes and on the admin Stashes page: each has its own colour, tinted over the card, with a round icon */
 .user-stats { margin-bottom: 14px; }
 .user-stat { --tone: var(--blue); position: relative; padding-left: 62px; min-height: 84px; justify-content: center; border-color: color-mix(in srgb, var(--tone) 28%, var(--border)); background: linear-gradient(135deg, color-mix(in srgb, var(--tone) 14%, var(--surface)), color-mix(in srgb, var(--tone) 4%, var(--surface))); }
-.user-stat[data-tone="blue"] { --tone: #2563eb; }
+.user-stat[data-tone="blue"] { --tone: var(--blue); }
 .user-stat[data-tone="violet"] { --tone: #7c3aed; }
 .user-stat[data-tone="green"] { --tone: #059669; }
 .user-stat[data-tone="amber"] { --tone: #d97706; }
@@ -802,10 +855,6 @@ body.pins-new .drawer-button::after { content: ''; position: absolute; top: 5px;
     .split.show-detail .clip-pane { display: none; }
     .back-button { display: inline-flex; }
     .view-stash.detail-open .composer-bar { display: none; }
-    .composer-row { flex-wrap: wrap; }
-    .composer-fields { flex-basis: 100%; }
-    .composer-title { flex-basis: 110px; width: 110px; }
-    .composer-buttons { margin-left: auto; }
     .clip-list { max-height: none; }
     .upload-row { grid-template-columns: minmax(0, 1fr) auto; }
     .upload-bar { grid-column: 1 / -1; order: 3; }
@@ -818,7 +867,7 @@ body.pins-new .drawer-button::after { content: ''; position: absolute; top: 5px;
 }
 
 /* ===== Note options: burn after reading, secret, per-note expiry ===== */
-.note-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 8px; }
+.note-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
 .note-options .opt { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-soft); }
 .note-options select { width: auto; padding: 2px 4px; font-size: 12.5px; }
 .burn-card { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: var(--radius); background: var(--warning-bg); color: var(--warning-text); border: 1px solid var(--border); }
@@ -1200,15 +1249,8 @@ body:not(.stash-open) .in-topbar { display: none; }
 .mcp-detail { display: flex; flex-direction: column; gap: 8px; }
 .mcp-detail strong { margin-top: 8px; }
 .mcp-box .input-row { max-width: 640px; }
-.mcp-tokens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.mcp-tokens li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--border, rgba(127,127,127,.3)); border-radius: 8px; }
-.mcp-token-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
-.mcp-token-head strong { overflow-wrap: anywhere; }
-.mcp-token-meta { grid-column: 1; font-size: 11.5px; white-space: pre-wrap; }
-.mcp-token-head code { margin-left: auto; margin-right: 18px; }
-.mcp-tokens li button { grid-column: 2; grid-row: 1 / span 2; }
-.mcp-kind { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border-strong, rgba(127,127,127,.4)); color: var(--muted); }
-.mcp-kind.app { border-color: var(--blue); color: var(--blue); }
+.token-table td:last-child { text-align: right; }
+.token-table th, .token-table td { vertical-align: middle; }
 #mcpSection { position: relative; }
 .mcp-connect { border: 1px solid var(--border, rgba(127,127,127,.3)); border-radius: 8px; padding: 10px 12px; }
 .mcp-connect-body { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; }
@@ -1463,10 +1505,14 @@ body.vault-stash .vault-only { display: block; }
 #detail .share-panel { order: 3; flex: 1 1 100%; }
 #detail .pane-title h2 { font-size: 19px; line-height: 1.3; font-weight: 650; }
 .title-edit { white-space: normal; align-items: flex-start; }
+#detail .auto .title-edit-text, #detail h2.auto:not(:has(.title-edit)) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .title-edit svg { margin-top: 5px; }
 #detail .pane-title .muted { font-size: 12.5px; }
 #detail .detail-actions .detail-more svg { width: 17px; height: 17px; fill: currentColor; stroke: none; }
 #detail .detail-actions .menu-button.detail-more { padding: 6px 8px; }
+/* Copy is an icon at every width */
+#detail .detail-actions .copy-clip { padding: 7px 9px; }
+#detail .detail-actions .copy-clip .btn-text { display: none; }
 /* A narrow pane: the row's buttons are icons only (their names are on hover), so the title keeps the room */
 @container (max-width: 720px) {
     #detail .detail-actions .has-icon:not(.primary):not(.primary-link) { padding: 7px 9px; }

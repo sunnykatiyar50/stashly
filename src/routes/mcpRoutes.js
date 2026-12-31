@@ -6,12 +6,12 @@ const { createServer, StashlyApi } = require('../utils/mcp');
 // The server's own MCP endpoint, POST /mcp (the "Streamable HTTP" transport, answering every request with plain JSON). It is
 // only mounted when the MCP server is switched on in Admin > Server Settings > MCP when Stashly starts.
 //
-// Every request needs an access token (Authorization: Bearer <token>). A token belongs to a user, who makes it under Settings > MCP
+// Every request needs an access token (Authorization: Bearer <token>). A token belongs to a user, who makes it under User Settings > Access tokens
 // (only its hash is stored), and the request acts as that user: the tools reach Stashly's own API signed in as them, on the very
 // connection address the request arrived at, so every limit and rule of the server applies, and so do the user's own rights
 // (stashes they own or were given, private ones included). On top of that a stash has to be switched on for MCP by its owner
 // (Options > Access): any other stash is answered as if it did not exist. The tools are the same ones bin/stashly-mcp.js offers.
-function createMcpRoutes({ model, users, userAuth, config, audit, now = () => new Date() }) {
+function createMcpRoutes({ model, users, userAuth, config, audit, activity, now = () => new Date() }) {
     const router = express.Router();
 
     // One client per user: it keeps the unlock cookies and the passwords of stashes that user's assistants made, so a stash made by
@@ -60,7 +60,7 @@ function createMcpRoutes({ model, users, userAuth, config, audit, now = () => ne
         const unauthorized = error => res.status(401).set('WWW-Authenticate', `Bearer resource_metadata="${metadata}"`).json({ error });
         const match = /^Bearer (.+)$/i.exec(req.get('authorization') || '');
         const found = match ? users.findMcpTokenByHash(hashLinkToken(match[1].trim()), now()) : null;
-        if (!found) return unauthorized('A valid access token is needed (Authorization: Bearer <token>). Make one under Settings > MCP.');
+        if (!found) return unauthorized('A valid access token is needed (Authorization: Bearer <token>). Make one under User Settings > Access tokens.');
         users.touchMcpToken(found.token_id, now());
         req.mcp = { user: found, tokenId: found.token_id, tokenName: found.token_name, last4: found.token_last4, app: Boolean(found.token_client_id) };
         next();
@@ -156,7 +156,11 @@ function createMcpRoutes({ model, users, userAuth, config, audit, now = () => ne
         const mcp = createServer({
             api: scoped,
             // The stash the call touched goes in as the usual keyed hash, like every other audit line (never its name)
-            onTool: (tool, failed, stash) => audit('mcp.tool_called', { req, stash: stash || undefined, actor: 'mcp', detail: { tool, failed: Boolean(failed), user: user.id, token: req.mcp.tokenId } }),
+            onTool: (tool, failed, stash) => {
+                audit('mcp.tool_called', { req, stash: stash || undefined, actor: 'mcp', detail: { tool, failed: Boolean(failed), user: user.id, token: req.mcp.tokenId } });
+                const row = stash && typeof stash === 'object' ? stash : stash ? model.findBySlug(stash) : null;
+                if (activity) activity.add({ req, action: `AI assistant: ${tool}${failed ? ' (failed)' : ''}`, stash: row, userId: user.id, status: failed ? 400 : 200 });
+            },
         });
         try {
             const reply = await mcp.handle(message);
