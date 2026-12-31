@@ -27,7 +27,7 @@
         </a>
         <div class="mobile-bar-actions">
             <!-- Phone only: Add clip, after Stash Settings. It presses the real Add clip button below and follows its state (stash-items.js). -->
-            <button type="button" id="addTopButton" class="ghost icon-only in-topbar add-button hidden" title="Add a clip" aria-label="Add a clip" aria-expanded="false" aria-controls="composer">
+            <button type="button" id="addTopButton" class="ghost icon-only in-topbar add-button hidden" title="New note or file" aria-label="New note or file" aria-expanded="false" aria-controls="composer">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             </button>
         </div>
@@ -150,9 +150,9 @@
                     <!-- Each button has an icon and a word. On a phone only the icons show, so they fit on one row;
                          aria-label keeps the word for screen readers there. -->
                     <!-- Opens and closes the new-clip form below (stash-items.js). Closed to begin with, so the list gets the room; on a phone the + in the top bar presses it (stash-items.js). Only with full access. -->
-                    <button type="button" id="composeToggle" class="primary small icon-label hidden" title="Add a clip" aria-label="Add a clip" aria-expanded="false" aria-controls="composer">
+                    <button type="button" id="composeToggle" class="primary small icon-label hidden" title="New note or file" aria-label="New note or file" aria-expanded="false" aria-controls="composer">
                         <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        <span class="btn-label">Add clip</span>
+                        <span class="btn-label">New</span>
                     </button>
                     <button type="button" id="copyLatestButton" class="ghost small icon-label" title="Copy the newest note (Alt+C)" aria-label="Copy latest">
                         <svg viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><polyline points="9 14 11 16 15 12"/></svg>

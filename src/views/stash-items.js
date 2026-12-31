@@ -451,9 +451,9 @@
         // Blue while there is a form to open; plain once it is open
         toggle.classList.toggle('primary', !open);
         toggle.classList.toggle('ghost', open);
-        toggle.title = open ? 'Hide the new clip form' : 'Add a clip';
+        toggle.title = open ? 'Hide the new clip form' : 'New note or file';
         toggle.setAttribute('aria-label', toggle.title);
-        toggle.querySelector('.btn-label').textContent = open ? 'Hide form' : 'Add clip';
+        toggle.querySelector('.btn-label').textContent = open ? 'Hide form' : 'New';
         if (save) { try { localStorage.setItem(COMPOSER_KEY, open ? '1' : '0'); } catch (e) { /* storage may be blocked */ } }
         if (open && focus) (state.stash && stashContent() === 'files' ? $('dropZone') : $('composer').classList.contains('with-title') ? $('titleInput') : $('noteInput')).focus();
     }

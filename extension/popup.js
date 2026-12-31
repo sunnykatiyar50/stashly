@@ -191,7 +191,7 @@ function setAddForm(open, { focus = true, save = true } = {}) {
     $('note-form').hidden = !open;
     $('toggle-add').setAttribute('aria-expanded', String(open));
     $('toggle-add').classList.toggle('active', open);
-    $('toggle-add').title = open ? 'Hide the add form' : 'Add a clip';
+    $('toggle-add').title = open ? 'Hide the add form' : 'New note or file';
     if (open) {
         closePicker();
         if (focus) $('text').focus();
