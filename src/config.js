@@ -114,6 +114,8 @@ function loadConfig(env = process.env, overrides = {}) {
         // Operating: access log (off | json), audit log (off | stdout) and the /metrics token (empty = no /metrics)
         logFormat: (env.LOG_FORMAT || 'off').trim().toLowerCase(),
         auditLog: (env.AUDIT_LOG || 'off').trim().toLowerCase(),
+        // How long the activity log in the app is kept, in days (fixed for now)
+        activityDays: 90,
         metricsToken: env.METRICS_TOKEN || '',
         rateAdminLogin: num(env.RATE_ADMIN_LOGIN, 10),
         ttlOptions,
@@ -122,10 +124,13 @@ function loadConfig(env = process.env, overrides = {}) {
         defaultTtlUser: allowNoExpiry ? 'never' : '30d',
         // How long a single note can live (shorter than its stash); a note with none lives as long as the stash
         itemTtlOptions: [
-            { key: '5m', label: '5 minutes', ms: 5 * 60 * 1000 },
+            { key: '10m', label: '10 minutes', ms: 10 * 60 * 1000 },
             { key: '1h', label: '1 hour', ms: HOUR },
             { key: '8h', label: '8 hours', ms: 8 * HOUR },
             { key: '1d', label: '1 day', ms: 24 * HOUR },
+            { key: '7d', label: '7 days', ms: 7 * 24 * HOUR },
+            { key: '30d', label: '30 days', ms: 30 * 24 * HOUR },
+            { key: '90d', label: '90 days', ms: 90 * 24 * HOUR },
         ],
         rateCreate: num(env.RATE_CREATE, 10),
         ratePost: num(env.RATE_POST, 60),

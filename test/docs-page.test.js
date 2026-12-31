@@ -57,16 +57,17 @@ test('every page has the Docs link in its menu, and the Docker image carries the
     assert.ok(read('src', 'views', 'docs.js').includes('/docs/content/'));
 });
 
-test('the Docs link has an arrow on every page: it opens and closes the list of the docs pages, just above Settings', () => {
+test('the Docs link has an arrow on every page: it opens and closes the list of the docs pages, above the footer line', () => {
     const shell = read('src', 'views', 'shell.js');
     assert.ok(shell.includes("className = 'nav-link has-sub'"));
     assert.match(shell, /link\.addEventListener\('click', function \(event\) \{\s*event\.preventDefault\(\);\s*open = !open;/);
     assert.ok(shell.includes("'aria-expanded'") && shell.includes("tabs.classList.toggle('hidden', !on)"));
     // Open on the Docs page, closed elsewhere, until the choice is made
     assert.ok(shell.includes("var open = onDocs;"));
-    // In the footer, ahead of Settings and the theme switch
+    // In its own block before the footer, so above the line that starts it
     assert.ok(shell.includes("document.querySelector('.sidebar-footer')"));
-    assert.match(read('src', 'views', 'styles.css'), /\.sidebar-footer #docsNavLink, \.sidebar-footer #docsTabs \{ order: -1; \}/);
+    assert.ok(shell.includes('footer.parentNode.insertBefore(box, footer)'));
+    assert.match(read('src', 'views', 'styles.css'), /\.sidebar-docs \+ \.sidebar-footer \{ margin-top: 0; \}/);
 });
 
 test('the features page is grouped in categories with a heading each, and the contents list shows only the categories', () => {

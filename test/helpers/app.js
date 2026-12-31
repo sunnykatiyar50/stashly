@@ -59,10 +59,10 @@ function makeApp(overrides = {}, { db = connect(':memory:'), fileStore = newFile
     const model = new StashModel(db, fileStore);
     const events = new StashEvents({ heartbeatMs: 1e9 });
     const clock = { time: new Date('2026-01-15T12:00:00Z') };
-    const { app, controller, settings, metrics, audit, users, userController, mailer } = createApp({
+    const { app, activity, controller, settings, metrics, audit, users, userController, mailer } = createApp({
         config, model, events, secret, now: () => new Date(clock.time), logOut, auditOut,
     });
-    return { app, db, model, events, controller, settings, clock, config, fileStore, metrics, audit, users, userController, mailer };
+    return { app, activity, db, model, events, controller, settings, clock, config, fileStore, metrics, audit, users, userController, mailer };
 }
 
 // Creates a stash (body adds password, ttl...) and returns its API address

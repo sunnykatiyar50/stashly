@@ -89,6 +89,45 @@
         });
     });
 
+    // ---- theme colour ----
+
+    // Applied at once, then kept with the account; put back if the server does not take it
+    window.StashlyAccent.list.forEach(function (accent) {
+        var label = document.createElement('label');
+        label.className = 'accent-choice';
+        var input = document.createElement('input');
+        input.type = 'radio';
+        input.name = 'accent';
+        input.value = accent[0];
+        input.checked = window.StashlyAccent.get() === accent[0];
+        var dot = document.createElement('span');
+        dot.className = 'accent-dot';
+        dot.style.background = accent[2];
+        label.appendChild(input);
+        label.appendChild(dot);
+        label.appendChild(document.createTextNode(accent[1]));
+        $('accentChoices').appendChild(label);
+    });
+    function markAccent() {
+        var chosen = $('accentChoices').querySelector('input[value="' + window.StashlyAccent.get() + '"]');
+        if (chosen) chosen.checked = true;
+    }
+    $('accentChoices').addEventListener('change', function (event) {
+        var before = window.StashlyAccent.get();
+        var chosen = event.target.value;
+        function undo(message) {
+            window.StashlyAccent.set(before);
+            markAccent();
+            toast(message, true);
+        }
+        window.StashlyAccent.set(chosen);
+        api('/api/me/accent', { method: 'PUT', body: { accent: chosen } }).then(function (res) {
+            if (res.status === 401) return sessionEnded();
+            if (!res.ok) undo((res.body && res.body.error) || 'Could not save the colour.');
+            return null;
+        }).catch(function () { undo('Could not reach the server.'); });
+    });
+
     // ---- password ----
 
     $('passwordForm').addEventListener('submit', function (event) {
@@ -136,7 +175,7 @@
     var TAB_KEY = SERVER_PAGE ? 'sl_admin_settings_tab' : 'sl_settings_tab';
     var activeGroup = null;
     var ACCOUNT_TAB = 'My account';
-    var MCP_TAB = 'MCP'; // on the personal page: your tokens (the server's own MCP tab is on the other page)
+    var MCP_TAB = 'Access tokens'; // yours on the personal page, everyone's on the server's (its MCP switch has its own tab)
     var mcpRunning = false;
     var narrow = window.matchMedia('(max-width: 760px)');
 
@@ -182,7 +221,7 @@
         activeGroup = name;
         rememberGroup(name);
         // Save and Reset belong to the server settings; the personal tabs have their own buttons
-        $('settingsActions').classList.toggle('hidden', !SERVER_PAGE);
+        $('settingsActions').classList.toggle('hidden', !SERVER_PAGE || name === MCP_TAB);
     }
 
     function setTabOrientation() {
@@ -215,6 +254,7 @@
         'Stash rules': '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/></svg>',
         'Rate limits': '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>',
         Email: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>',
+        'Access tokens': '<svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2m-5 5 3 3m-6-1 3 3"/></svg>',
         MCP: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6" rx="1"/><rect x="4" y="14" width="16" height="6" rx="1"/><line x1="8" y1="7" x2="8.01" y2="7"/><line x1="8" y1="17" x2="8.01" y2="17"/></svg>',
         other: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/></svg>'
     };
@@ -242,6 +282,15 @@
         list.addEventListener('keydown', onTabKey);
         layout.appendChild(list);
         host.appendChild(layout);
+
+        // Everyone's tokens have a tab of their own beside the MCP switch
+        var tokensHost = null;
+        if (SERVER_PAGE && names.indexOf('MCP') !== -1) {
+            tokensHost = document.createElement('div');
+            tokensHost.className = 'activity';
+            groups.push({ name: MCP_TAB, id: 'settings-tokens', fields: [] });
+            names.push(MCP_TAB);
+        }
 
         groups.forEach(function (group) {
             var tab = document.createElement('button');
@@ -283,15 +332,52 @@
             if (!SERVER_PAGE && group.name === MCP_TAB) panel.appendChild($('mcpSection'));
             group.fields.forEach(function (field) { panel.appendChild(settingRow(field)); });
             if (SERVER_PAGE && group.name === 'Email') panel.appendChild(emailTestBox());
-            if (SERVER_PAGE && group.name === 'MCP') panel.appendChild(mcpBox());
+            if (SERVER_PAGE && group.name === 'MCP') panel.appendChild(mcpBox(tokensHost));
+            if (SERVER_PAGE && group.name === MCP_TAB) panel.appendChild(tokensHost);
         });
         setTabOrientation();
         selectGroup(activeGroup, false);
     }
 
+    // The access tokens as a compact table. `showUser` is the admin's list of everyone's; `revoke(token, button)` asks and does it
+    function tokenTable(tokens, showUser, revoke) {
+        function cell(row, text, tag) {
+            var node = document.createElement(tag || 'td');
+            node.textContent = text;
+            row.appendChild(node);
+            return node;
+        }
+        var when = function (iso) { return new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); };
+        var scroll = document.createElement('div');
+        scroll.className = 'activity-scroll';
+        var table = document.createElement('table');
+        table.className = 'activity-table token-table';
+        var head = table.createTHead().insertRow();
+        ['Name', showUser ? 'User' : 'Type', 'Token', 'Created', 'Last used', ''].forEach(function (name) { cell(head, name, 'th'); });
+        var body = table.createTBody();
+        tokens.forEach(function (token) {
+            var row = body.insertRow();
+            cell(row, token.name);
+            // For your own: an app you approved on the sign-in page (ChatGPT, Claude on the web...), or one you made by hand
+            cell(row, showUser ? token.user : token.app ? 'Signed-in app' : 'Manual');
+            cell(row, '…' + (token.last4 || ''));
+            cell(row, when(token.createdAt));
+            cell(row, token.lastUsedAt ? when(token.lastUsedAt) : 'Never');
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'danger-ghost small';
+            button.textContent = 'Revoke';
+            button.addEventListener('click', function () { revoke(token, button); });
+            cell(row, '').appendChild(button);
+        });
+        scroll.appendChild(table);
+        return scroll;
+    }
+
     // The MCP tab: where the endpoint is, whether it is running (it starts with the server, so turning it on needs a restart), and
     // the tokens users made (revoked here when needed)
-    function mcpBox() {
+    // (everyone's tokens go into `tokensHost`, the Access tokens tab)
+    function mcpBox(tokensHost) {
         var box = document.createElement('div');
         box.className = 'email-test mcp-box';
         var title = document.createElement('h3');
@@ -351,32 +437,24 @@
             detail.appendChild(el('strong', null, 'Address'));
             detail.appendChild(readonlyRow(url, 'MCP address'));
 
-            detail.appendChild(el('strong', null, 'Access tokens'));
-            detail.appendChild(el('small', 'field-hint', 'Every user makes their own under User Settings > MCP (only a hash is kept). You can revoke any of them here, and each stash\'s owner chooses which stashes assistants may use.'));
+            detail.appendChild(el('small', 'field-hint', 'People connect their assistants under User Settings > Access tokens. Everyone\'s tokens are listed in the Access tokens tab here.'));
+
+            tokensHost.textContent = '';
+            tokensHost.appendChild(el('h3', null, 'All users\' access tokens'));
+            tokensHost.appendChild(el('p', 'muted', 'For AI assistants (MCP). Revoking one signs that assistant out at once; only a hash of each token is kept.'));
             if (!state.tokens.length) {
-                detail.appendChild(el('small', 'field-hint', 'No tokens yet.'));
+                tokensHost.appendChild(el('p', 'muted', 'No tokens yet.'));
+                return;
             }
-            var list = el('ul', 'mcp-tokens');
-            state.tokens.forEach(function (token) {
-                var li = el('li');
-                li.appendChild(el('strong', null, token.name));
-                li.appendChild(el('code', null, token.last4 ? '…' + token.last4 : '…'));
-                li.appendChild(el('span', 'muted', token.user + ', ' + (token.lastUsedAt ? 'last used ' + new Date(token.lastUsedAt).toLocaleString() : 'not used yet')));
-                var revoke = el('button', 'danger-ghost small', 'Revoke');
-                revoke.type = 'button';
-                revoke.addEventListener('click', function () {
-                    if (!window.confirm('Revoke "' + token.name + '" (' + token.user + ')? Assistants using it stop working at once.')) return;
-                    revoke.disabled = true;
-                    api('/api/admin/mcp/tokens/' + token.id, { method: 'DELETE' }).then(function (res) {
-                        if (res.status === 401 || res.status === 403) return adminEnded();
-                        if (res.ok) draw(res.body); else revoke.disabled = false;
-                        return null;
-                    }).catch(function () { revoke.disabled = false; toast('Could not reach the server.', true); });
-                });
-                li.appendChild(revoke);
-                list.appendChild(li);
-            });
-            detail.appendChild(list);
+            tokensHost.appendChild(tokenTable(state.tokens, true, function (token, revoke) {
+                if (!window.confirm('Revoke "' + token.name + '" (' + token.user + ')? Assistants using it stop working at once.')) return;
+                revoke.disabled = true;
+                api('/api/admin/mcp/tokens/' + token.id, { method: 'DELETE' }).then(function (res) {
+                    if (res.status === 401 || res.status === 403) return adminEnded();
+                    if (res.ok) draw(res.body); else revoke.disabled = false;
+                    return null;
+                }).catch(function () { revoke.disabled = false; toast('Could not reach the server.', true); });
+            }));
         }
 
         api('/api/admin/mcp').then(function (res) {
@@ -748,31 +826,8 @@
         var list = $('mcpTokenList');
         list.textContent = '';
         $('mcpTokenCount').textContent = state.tokens.length ? state.tokens.length + (state.max ? ' of ' + state.max : '') + ' in use' : 'You have no tokens yet.';
-        state.tokens.forEach(function (token) {
-            var li = document.createElement('li');
-            var head = document.createElement('div');
-            head.className = 'mcp-token-head';
-            var name = document.createElement('strong');
-            name.textContent = token.name;
-            // An app you approved on the sign-in page (ChatGPT, Claude on the web...), not a token you made by hand
-            var kind = document.createElement('span');
-            kind.className = 'mcp-kind' + (token.app ? ' app' : '');
-            kind.textContent = token.app ? 'Signed-in app' : 'Created manually';
-            var tail = document.createElement('code');
-            tail.textContent = '***' + (token.last4 || '');
-            tail.title = 'The last characters of this token';
-            head.appendChild(name);
-            head.appendChild(kind);
-            head.appendChild(tail);
-            var meta = document.createElement('div');
-            meta.className = 'muted mcp-token-meta';
-            var when = function (iso) { return new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); };
-            meta.textContent = 'Created ' + when(token.createdAt) + '  ·  Last used ' + (token.lastUsedAt ? when(token.lastUsedAt) : 'never');
-            var revoke = document.createElement('button');
-            revoke.type = 'button';
-            revoke.className = 'danger-ghost small';
-            revoke.textContent = 'Revoke';
-            revoke.addEventListener('click', function () {
+        if (state.tokens.length) {
+            list.appendChild(tokenTable(state.tokens, false, function (token, revoke) {
                 if (!window.confirm('Revoke "' + token.name + '"? ' + (token.app ? 'It is signed out at once and has to be approved again.' : 'Assistants using it stop working at once.'))) return;
                 revoke.disabled = true;
                 api('/api/me/mcp-tokens/' + token.id, { method: 'DELETE' }).then(function (res) {
@@ -782,12 +837,8 @@
                     toast((res.body && res.body.error) || 'Could not revoke it.', true);
                     return null;
                 }).catch(function () { revoke.disabled = false; toast('Could not reach the server.', true); });
-            });
-            li.appendChild(head);
-            li.appendChild(meta);
-            li.appendChild(revoke);
-            list.appendChild(li);
-        });
+            }));
+        }
         // The connect box shows once there is a token to connect with; right after one is made it carries the token itself
         $('mcpConnect').classList.toggle('hidden', !state.tokens.length && !mcpFresh);
         if (mcpFresh) $('mcpConnect').open = true;

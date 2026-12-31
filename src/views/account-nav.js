@@ -339,6 +339,9 @@
             .then(function (body) {
                 if (body && body.enabled && body.user) {
                     clearGuest();
+                    if (window.StashlyActivityLink) window.StashlyActivityLink('user', true);
+                    // The colour picked on another device follows the account
+                    if (window.StashlyAccent) window.StashlyAccent.set(body.accent || 'blue');
                     var info = describe(body.user);
                     remember(info);
                     paint(info);
@@ -346,6 +349,7 @@
                 } else {
                     remember(null);
                     clear();
+                    if (window.StashlyActivityLink) window.StashlyActivityLink('user', false);
                     if (body && body.enabled) paintGuest(); else clearGuest();
                 }
             })
@@ -355,13 +359,34 @@
     // Ends the account session, and also clears the old admin-password cookie (scripts may have set one in this browser),
     // so nothing is left signed in. The page then reloads, so everything on it that depended on who you were (My stashes,
     // the Admin section, Follow) is drawn for a guest.
+    // What the server cannot clear after a sign-out: the Vault keys kept on this device, and other open tabs, which still
+    // show what they had unlocked until they load again
+    function forgetUnlocked() {
+        var forgotten = new Promise(function (resolve) {
+            try {
+                var request = indexedDB.deleteDatabase('stashly-vault');
+                request.onsuccess = request.onerror = request.onblocked = function () { resolve(); };
+            } catch (e) { resolve(); }
+        });
+        return forgotten.then(function () {
+            // A shared computer goes back to the usual colour
+            if (window.StashlyAccent) window.StashlyAccent.set('blue');
+            try { localStorage.setItem('sl_signed_out', String(Date.now())); } catch (e) { /* other tabs are not told */ }
+        });
+    }
+    window.StashlyForgetUnlocked = forgetUnlocked;
+
+    window.addEventListener('storage', function (event) {
+        if (event.key === 'sl_signed_out' && event.newValue) location.reload();
+    });
+
     function signOut(event) {
         var button = event.currentTarget;
         button.disabled = true;
         function post(path) {
             return fetch(path, { method: 'POST', credentials: 'same-origin' }).catch(function () { return null; });
         }
-        Promise.all([post('/api/auth/logout'), post('/api/admin/logout')]).then(function () {
+        Promise.all([post('/api/auth/logout'), post('/api/admin/logout')]).then(forgetUnlocked).then(function () {
             remember(null);
             try {
                 localStorage.setItem('sl_signed_in', '0');

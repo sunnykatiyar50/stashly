@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 23 November 2026
+Last updated: 31 December 2026
 
 This policy covers the **Stashly browser extension** (Chrome, Edge and Firefox) and the **Stashly server** in this
 repository.
@@ -62,8 +62,12 @@ what is stored there. As built, the server:
   that the stash exists, its name and size, how many files it holds and how big they are, and when and how often it is used
 - uses cookies only to keep you signed in to a password-protected stash, to the admin page and, if the server has
   accounts, to your account; there are no tracking or advertising cookies
-- keeps visitors' IP addresses only in memory, briefly, to limit repeated requests and wrong passwords; it does not
-  write them to a log
+- uses visitors' IP addresses to limit repeated requests and wrong passwords, and records them in the activity log
+  described below
+- keeps an **activity log** in its database for 90 days: what signed-in people and the admin
+  did, and what anyone, guests included, did on public stashes (no password, not private). Each line has the time, the
+  action, the stash, the account (if any), the IP address and the browser; never note text, file names or passwords.
+  People see their own lines; admins also see the lines for public stashes
 - makes no connections of its own to outside services, and sends no data to the author of Stashly
 
 ### Accounts (optional)
@@ -79,7 +83,9 @@ Nobody needs one to use a stash. When a server has accounts, it stores for each 
   counts), and the access the user proved when following (full or read-only) as a snapshot of the stash's current
   password and link, never the password or the link itself
 
-Nothing else is added: no email address, no phone number, no profile, no history of what you open, and no tracking.
+It may also store an email address (optional, or required if the server offers sign-up by email), a theme colour, the
+access tokens you make for AI assistants (as hashes), and the activity log described above. There is no phone number and
+no third-party tracking.
 The account cookie only identifies you to this server. The stash name and password you give to follow a stash are
 checked once and not kept. Deleting an account removes all of this, and the stashes it followed are not touched. The
 server's logs, if the operator turns them on, name a user only by number and never carry a username, a password or a

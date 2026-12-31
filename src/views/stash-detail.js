@@ -170,13 +170,16 @@
     }
 
     function copyButton(label, className, value) {
-        return button(label, className, function (event) {
+        var copy = button(label, className, function (event) {
             var target = event.currentTarget;
             Promise.resolve(copyText(value)).then(function (ok) {
                 toast(ok ? 'Copied' : 'Could not copy. Select the text and copy it by hand.', !ok);
                 if (ok) { setLabel(target, 'Copied'); setTimeout(function () { setLabel(target, label); }, 1500); }
             });
         });
+        // Just the icon at every width; its name is on hover (setLabel sets the title)
+        copy.classList.add('copy-clip');
+        return copy;
     }
 
     // Asks the server for a burn note's text. The note is deleted as it is handed over, so what is shown here
@@ -233,6 +236,8 @@
         var heading = $('detailTitle');
         var shown = itemTitle(item);
         heading.textContent = '';
+        // A title taken from the note and repeated in the text below gets two lines at most (styles.css)
+        heading.classList.toggle('auto', item.kind === 'note' && !item.hasTitle && P.textUnderTitle(item) === null);
         if (role() !== 'full' || (item.kind === 'note' && item.burn)) { heading.textContent = shown; return; }
         var edit = make('button', 'title-edit');
         edit.type = 'button';
@@ -361,9 +366,13 @@
                 var asMarkdown = shown && !plain && rich && window.StashlyMarkdown;
                 pre.classList.toggle('md', Boolean(asMarkdown));
                 if (!shown) { pre.textContent = MASK; return; }
-                if (asMarkdown) pre.appendChild(window.StashlyMarkdown.render(item.text, window.StashlyHighlight, language));
-                else if (window.StashlyHighlight) pre.appendChild(window.StashlyHighlight.render(item.text, plain || rich ? null : language));
-                else pre.textContent = item.text;
+                // The first line may be showing as the title only. Code keeps every line, and "Plain text" shows the note
+                // as it is (Copy and Edit always have all of it)
+                var under = !plain && (!language || rich) ? P.textUnderTitle(item) : null;
+                var text = under === null ? item.text : under;
+                if (asMarkdown) pre.appendChild(window.StashlyMarkdown.render(text, window.StashlyHighlight, language));
+                else if (window.StashlyHighlight) pre.appendChild(window.StashlyHighlight.render(text, plain || rich ? null : language));
+                else pre.textContent = text;
             };
             paint();
             actions.appendChild(copyButton('Copy', 'primary', item.text));

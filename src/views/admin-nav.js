@@ -61,6 +61,7 @@
             .then(function (body) {
                 var admin = Boolean(body && body.enabled && body.signedIn);
                 remember(admin);
+                if (window.StashlyActivityLink) window.StashlyActivityLink('admin', admin);
                 if (admin && !section) {
                     section = build();
                     nav.appendChild(section);

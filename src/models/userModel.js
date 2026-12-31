@@ -39,6 +39,15 @@ class UserModel {
         return Boolean(row && row.mcp_default);
     }
 
+    getAccent(userId) {
+        const row = this.db.prepare('SELECT accent FROM users WHERE id = ?').get(userId);
+        return (row && row.accent) || 'blue';
+    }
+
+    setAccent(userId, accent) {
+        this.db.prepare('UPDATE users SET accent = ? WHERE id = ?').run(accent === 'blue' ? null : accent, userId);
+    }
+
     setMcpDefault(userId, on) {
         this.db.prepare('UPDATE users SET mcp_default = ? WHERE id = ?').run(on ? 1 : 0, userId);
     }

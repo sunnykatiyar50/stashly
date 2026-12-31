@@ -78,6 +78,7 @@ function createUserRoutes({ controller, restore, config }) {
     router.patch('/me', c.requireUser, passwordLimiter, c.updateProfile);
     router.post('/me/password',c.requireUser, passwordLimiter, c.changePassword);
     router.put('/me/email', c.requireUser, passwordLimiter, c.setEmail);
+    router.put('/me/accent', c.requireUser, c.setAccent);
     router.get('/me/mcp-default', c.requireUser, c.getMcpDefault);
     router.put('/me/mcp-default', c.requireUser, c.setMcpDefault);
     router.get('/me/mcp-tokens', c.requireUser, c.listMcpTokens);

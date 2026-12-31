@@ -35,24 +35,26 @@ _What goes in a stash and how it looks._
 ### 📎 Items
 
 - **Items** are notes, images and files.
-- The new-note box sits above the list and stays small; the expand button opens a bigger box with a title and a drop zone.
+- The new-note box sits above the list. It starts two rows tall and grows as you type or paste, keeping one empty row, then scrolls. Under it are burn, secret and auto-delete on the left, and attach, title (**T**) and **Add** on the right; files can also be dragged or pasted onto the page.
 - Add files with the paperclip, by dragging them onto the page, or by pasting a screenshot (Ctrl+V).
 
 ### 🔤 Titles
 
 - A note can have an optional title (up to 150 characters).
-- Without one, the first 40 characters of the note are used.
+- The new-clip form shows only the note box; the **T** button beside it adds a separate title box (remembered on the device; a files-only stash always shows it, and it also names the next file).
+- Without one, the note's first line is used. The API, exports and the MCP server give its first 40 characters.
+- **Stash Settings > Organize > Use the first line as the title only** (on by default, per stash): that line is left out of the text under the title, in the list and the open clip, including for a note saved with its first line as its title. It covers notes already in the stash. The note itself is not changed. Code, a note of one line, and a first line too long for a title (over 120 characters) show in full.
 - The list shows the title and two lines of the note; search matches titles too. A note with no title of its own is titled with its first line. Markdown marks (`#`, `**`, bullets, links) are left out of the list, and a first line that repeats the title is skipped.
 - **View** in the list's **⋮** menu (beside the search box) picks two note lines, one line or titles only, and whether tags show under each clip. The same choices are in **Stash Settings > Device**, and they are kept per device.
 
 ### 🔥 Note options
 
-_Expand the new-note box._
+_Under the new-note box._
 
 - **Burn after reading** keeps the text on the server, out of the list and live updates and out of search, until someone clicks "Reveal and delete"; it is shown once and deleted for everyone.
 - **Secret** masks the text as dots in the page until you click Show (Copy still works; this hides it from a glance, it is not encryption).
-- **Auto-delete** (in the expanded form; Off, or 5 minutes, 1 hour, 8 hours or 1 day) removes just that note after that time, and never later than its stash.
-- From curl use the headers `X-Burn-After-Read: 1`, `X-Secret: 1` and `X-Expires: 5m`; a plain GET of `.../latest` leaves a burn note alone (409); `curl -X POST .../latest` reads it and uses it up.
+- **Auto-delete** (under the new-note box; Off, or 10 minutes, 1 hour, 8 hours, 1 day, 7 days, 30 days or 90 days) removes just that note after that time, and never later than its stash.
+- From curl use the headers `X-Burn-After-Read: 1`, `X-Secret: 1` and `X-Expires: 10m`; a plain GET of `.../latest` leaves a burn note alone (409); `curl -X POST .../latest` reads it and uses it up.
 
 ### 🔗 Links, Markdown and code
 
@@ -261,13 +263,23 @@ Tick **Vault: end-to-end encrypted** in **Add stash**. You choose a passphrase (
 - **What is left out**, because the server cannot read the stash: share links, drop-box and read-only links, search on the server (the page searches and sorts what it has opened), burn-after-reading, secret and auto-delete notes, moving clips, AI assistant (MCP) access, other people's access by account, and the admin's password reset. Zip contents and server-made previews of files are not shown either.
 - A normal stash and a Vault stash can sit side by side; nothing changes for stashes that are not Vaults.
 
+### 🧾 Activity log
+
+Signed in, **Activity** in the sidebar (just above Docs) lists what you did: sign-ins (and wrong passwords), changes to stashes and clips, downloads, exports and account changes, each with the time, stash, IP address and browser. Admins also get a **Public stashes** view there: what anyone, guests included, did on public stashes (no password, not private).
+
+No note text, file names or passwords are recorded. Lines are kept for 90 days.
+
+### 🎨 Theme colour
+
+Signed in, pick a colour under **User Settings > My account > Theme Colour** to use in place of blue. It is saved with your account and applies on every device you sign in on; signing out puts the browser back to blue.
+
 ### 🤖 AI assistants (MCP)
 
 _Let an AI assistant keep notes in your stashes, only where you allow it._
 
-If the admin switched MCP on, each signed-in user makes named access tokens under User Settings > MCP, and connects Claude Code, Codex, opencode, VS Code, Antigravity or another MCP client with them.
+If the admin switched MCP on, each signed-in user makes named access tokens under User Settings > Access tokens, and connects Claude Code, Codex, opencode, VS Code, Antigravity or another MCP client with them.
 An assistant acts as you, and only in stashes you switched on: Stash Settings > Access > "Let AI assistants use this stash", or the stash's menu in My stashes.
-To switch on every stash you make from now on, tick the option in User Settings > MCP.
+To switch on every stash you make from now on, tick the option in User Settings > Access tokens.
 It can add notes, add to the end of one, read them, search across all your switched-on stashes, edit their text, titles and tags, and see when a stash and its notes expire. It cannot delete anything.
 When it rewrites a note, the previous text is kept as an `ai-backup` note in the same stash. It can make 20 stashes a day. A private stash it makes keeps the plain topic name, and asking for a topic that already has a stash of yours returns that stash instead of making a second one.
 Secret and burn-after-reading notes are kept from it unless you allow them for that stash.

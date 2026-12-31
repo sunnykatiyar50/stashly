@@ -235,12 +235,12 @@ test('a trashed file whose bytes have vanished is dropped, not restored', async 
 test('a note whose own expiry passed while it was trashed is not brought back', async () => {
     const ctx = makeApp({ undoSeconds: 3600 });
     const base = await stash(ctx);
-    const note = await addNote(ctx, base, 'short lived', { expires: '5m' });
+    const note = await addNote(ctx, base, 'short lived', { expires: '10m' });
     await request(ctx.app).delete(`${base}/items/${note.body.id}`).expect(200);
     advance(ctx, seconds(100));
     await request(ctx.app).post(`${base}/items/${note.body.id}/restore`).expect(200);
     await request(ctx.app).delete(`${base}/items/${note.body.id}`).expect(200);
-    advance(ctx, 6 * 60 * 1000);
+    advance(ctx, 11 * 60 * 1000);
     await request(ctx.app).post(`${base}/items/${note.body.id}/restore`).expect(404);
     assert.equal(trashRows(ctx).length, 0);
 });
@@ -283,8 +283,8 @@ test('keep-last trimming and a note\'s own expiry delete for good', async () => 
     await request(ctx.app).post(`${base}/items/${first.body.id}/restore`).expect(404);
 
     await request(ctx.app).put(`${base}/keep-last`).send({ keepLast: null }).expect(200);
-    const short = await addNote(ctx, base, 'expires soon', { expires: '5m' });
-    advance(ctx, 6 * 60 * 1000);
+    const short = await addNote(ctx, base, 'expires soon', { expires: '10m' });
+    advance(ctx, 11 * 60 * 1000);
     ctx.controller.cleanup();
     await request(ctx.app).post(`${base}/items/${short.body.id}/restore`).expect(404);
     // Lowering keep-last later trims for good too
@@ -302,8 +302,8 @@ test('keep-last trimming and a note\'s own expiry delete for good', async () => 
 test('a note already past its own expiry is deleted for good', async () => {
     const ctx = makeApp();
     const base = await stash(ctx);
-    const note = await addNote(ctx, base, 'expired but not yet cleaned', { expires: '5m' });
-    advance(ctx, 6 * 60 * 1000);
+    const note = await addNote(ctx, base, 'expired but not yet cleaned', { expires: '10m' });
+    advance(ctx, 11 * 60 * 1000);
     const res = await request(ctx.app).delete(`${base}/items/${note.body.id}`).expect(200);
     assert.equal(res.body.undoUntil, null);
     assert.equal(trashRows(ctx).length, 0);

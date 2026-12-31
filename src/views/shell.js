@@ -76,12 +76,45 @@
         }).catch(function () { /* no version label this time */ });
     }
 
-    // A Docs link in the menu of every page, at the bottom of the menu just above Settings. It has a small arrow: pressing it opens
+    // The Activity link, just above Docs, for someone signed in (account-nav.js says so) or an admin (admin-nav.js). What was
+    // true last time is drawn at once, so it does not pop in after the page.
+    var ACTIVITY_KEY = 'sl_activity_nav';
+    var activityFor = {};
+
+    function drawActivityLink(on) {
+        var box = document.querySelector('.sidebar-docs');
+        var link = document.getElementById('activityNavLink');
+        if (!on) { if (link) link.remove(); return; }
+        if (!box || link) return;
+        var here = location.pathname === '/activity';
+        link = document.createElement('a');
+        link.id = 'activityNavLink';
+        link.className = 'nav-link' + (here ? ' active' : '');
+        link.href = '/activity';
+        link.title = 'Activity';
+        if (here) link.setAttribute('aria-current', 'page');
+        // Constant markup from this file only
+        link.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>';
+        var label = document.createElement('span');
+        label.className = 'label';
+        label.textContent = 'Activity';
+        link.appendChild(label);
+        box.insertBefore(link, box.firstChild);
+    }
+
+    window.StashlyActivityLink = function (who, on) {
+        activityFor[who] = on;
+        var show = Boolean(activityFor.user || activityFor.admin);
+        drawActivityLink(show);
+        try { localStorage.setItem(ACTIVITY_KEY, show ? '1' : '0'); } catch (e) { /* not remembered */ }
+    };
+
+    // A Docs link in the menu of every page, low in the menu, above the line that starts the footer (Settings, theme). It has a small arrow: pressing it opens
     // and closes the list of the docs pages under it (open on the Docs page, closed elsewhere, and remembered once you choose).
     var DOCS_PAGES = [['start', 'Getting started'], ['features', 'Features'], ['api', 'API and scripts'], ['mcp', 'AI assistants (MCP)']];
     function addDocsLink() {
-        var nav = document.querySelector('.sidebar-footer') || document.querySelector('.sidebar-nav');
-        if (!nav || document.getElementById('docsNavLink')) return;
+        var footer = document.querySelector('.sidebar-footer');
+        if (!footer || document.getElementById('docsNavLink')) return;
         var onDocs = location.pathname === '/docs';
         var link = document.createElement('a');
         link.id = 'docsNavLink';
@@ -109,8 +142,11 @@
             li.appendChild(a);
             tabs.appendChild(li);
         });
-        nav.insertBefore(tabs, nav.firstChild);
-        nav.insertBefore(link, tabs);
+        var box = document.createElement('div');
+        box.className = 'sidebar-docs';
+        box.appendChild(link);
+        box.appendChild(tabs);
+        footer.parentNode.insertBefore(box, footer);
 
         var KEY = 'sl_docs_menu';
         var open = onDocs;
@@ -132,6 +168,7 @@
         });
     }
     addDocsLink();
+    try { drawActivityLink(localStorage.getItem(ACTIVITY_KEY) === '1'); } catch (e) { /* drawn when the server answers */ }
 
     // The phone's slide-over menu: the menu button opens it; the dimmed page, Esc, or choosing a link closes it
     function setupDrawer() {

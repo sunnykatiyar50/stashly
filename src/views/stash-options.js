@@ -434,7 +434,7 @@
         // full access on a guest's stash (the server checks the same rule). Changing the password is for full access.
         var full = role() === 'full';
         var manage = Boolean(full && state.stash && state.stash.canManage);
-        ['keep', 'danger', 'rename', 'content', 'filetypes', 'tags'].forEach(function (name) {
+        ['keep', 'danger', 'rename', 'content', 'filetypes', 'firstline', 'tags'].forEach(function (name) {
             document.querySelector('[data-option="' + name + '"]').classList.toggle('hidden', !manage);
         });
         // Import: anyone with full access, when the stash takes notes. Export: anyone who can read it.
@@ -468,6 +468,7 @@
             input.checked = input.value === stashContent();
         });
         restoreFileTypesChoice((state.stash && state.stash.fileTypes) || 'safe');
+        $('firstLineTitleInput').checked = Boolean(state.stash && state.stash.firstLineTitle);
         closeRenameForm();
         closePasswordForm();
         $('changePasswordToggle').classList.toggle('hidden', role() !== 'full' || Boolean(state.stash && state.stash.owned));
@@ -743,6 +744,24 @@
                 restoreFileTypesChoice(previous);
                 toast('Could not reach the server.', true);
             });
+        });
+    });
+
+    // Whether an untitled note's first line shows only as its title
+    $('firstLineTitleInput').addEventListener('change', function () {
+        var input = $('firstLineTitleInput');
+        var wanted = input.checked;
+        api(base + '/first-line-title', { method: 'PUT', body: { firstLineTitle: wanted } }).then(function (res) {
+            if (res.ok) {
+                P.setFirstLineTitle(res.body.firstLineTitle);
+                toast(wanted ? 'The first line shows as the title only' : 'Notes show their first line in the text too');
+            } else {
+                input.checked = !wanted;
+                toast((res.body && res.body.error) || 'Could not change that.', true);
+            }
+        }, function () {
+            input.checked = !wanted;
+            toast('Could not reach the server.', true);
         });
     });
 

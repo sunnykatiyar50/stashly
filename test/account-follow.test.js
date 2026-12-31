@@ -545,12 +545,12 @@ test('burn-after-reading and short-lived notes: burn notes count as items withou
     await ctx.sam.post('/api/me/stashes').send({ slug: 'burn-stash-one' }).expect(200);
     advance(ctx, 1000);
     await request(ctx.app).post('/api/stashes/burn-stash-one/notes').set('Content-Type', 'text/plain').set('X-Burn-After-Read', '1').send('the burn text nobody may see').expect(201);
-    await request(ctx.app).post('/api/stashes/burn-stash-one/notes').set('Content-Type', 'text/plain').set('X-Expires', '5m').send('short lived').expect(201);
+    await request(ctx.app).post('/api/stashes/burn-stash-one/notes').set('Content-Type', 'text/plain').set('X-Expires', '10m').send('short lived').expect(201);
     let list = await dashboard(ctx.sam);
     assert.equal(list[0].items, 2);
     assert.equal(list[0].newItems, 2);
     assert.ok(!JSON.stringify(list).includes('the burn text'));
-    advance(ctx, 6 * 60 * 1000);
+    advance(ctx, 11 * 60 * 1000);
     list = await dashboard(ctx.sam);
     assert.equal(list[0].items, 1);
     assert.equal(list[0].newItems, 1);

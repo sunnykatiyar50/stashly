@@ -108,6 +108,8 @@
         // A tag filtered by stays on the strip even when no clip has it any more, so it can be switched off
         var names = list.map(function (entry) { return entry.name; });
         active.forEach(function (tag) { if (names.indexOf(tag) === -1) list = list.concat({ name: tag, count: 0 }); });
+        // Redrawing must not jump the row back to its first tag
+        var scrolled = bar.scrollLeft;
         bar.textContent = '';
         // With the tags hidden on the clips the strip is behind the Tags button (and stays while a tag is being filtered by, so it can be cleared)
         var open = !tagsHidden || tagsOpen || active.length > 0;
@@ -128,7 +130,19 @@
             chip.addEventListener('click', function () { toggleFilter(entry.name); });
             bar.appendChild(chip);
         });
+        bar.scrollLeft = scrolled;
     }
+
+    // A mouse wheel only turns up and down: over the row of tags it moves the row sideways. At either end the page scrolls
+    // as usual, and a sideways swipe on a trackpad is left to the browser.
+    $('tagBar').addEventListener('wheel', function (event) {
+        var bar = event.currentTarget;
+        if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+        var before = bar.scrollLeft;
+        // (a wheel that reports lines, not pixels, gets a line's worth for each)
+        bar.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 24 : 1);
+        if (bar.scrollLeft !== before) event.preventDefault();
+    }, { passive: false });
 
     // Keeps the strip and the editor's suggestions in line with a clip's tags changing, here or on another device
     function syncCounts(before, after) {

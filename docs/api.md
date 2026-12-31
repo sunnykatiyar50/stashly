@@ -16,6 +16,7 @@ Everything the web page does goes through this API, so scripts can do it too. Se
 | POST | `/api/stashes/:slug/files` | raw body, `X-File-Name` header, optional `X-Title` header (both URI-encoded) |
 | PUT | `/api/stashes/:slug/items/:id` | a note: `{title?, text}`, or `{title}` alone to change only the title and keep the text (empty clears it); a file: `{title}` (empty goes back to the file name). Optional `baseEditedAt` (the item's `editedAt` you started from, `null` if never edited): if the item was edited since, nothing changes and the answer is `409 { error, conflict: true, item }` with the current item in full. Leave it out to skip the check (last write wins) |
 | PUT | `/api/stashes/:slug/content` | `{content: "all" \| "notes" \| "files"}` what the stash takes (full access only) |
+| PUT | `/api/stashes/:slug/first-line-title` | `{firstLineTitle: true \| false}` whether the stash page shows an untitled note's first line only as its title (full access only; on for a new stash; the note is not changed) |
 | PUT | `/api/stashes/:slug/file-types` | `{fileTypes: "safe" \| "no-programs" \| "any"}` which files the stash accepts (see File types in the configuration doc; full access only; a new stash starts on `safe`) |
 | GET | `/api/stashes/:slug/members` | the owner only: `{members: [{username, displayName, role, addedAt, disabled}], max: 20}`, the people the stash is shared with |
 | PUT | `/api/stashes/:slug/members` | the owner only: `{username, role: "full" \| "view"}` shares the stash with an active account by its exact username, or changes their role (`201` new, `200` changed; `404` for no such active account, `409` over 20 people, `403` for a stash with no owner). They open it signed in, without the password |
@@ -60,8 +61,11 @@ Everything the web page does goes through this API, so scripts can do it too. Se
 | GET | `/metrics` | Prometheus metrics; only when `METRICS_TOKEN` is set, with `Authorization: Bearer <token>` |
 | GET | `/api/admin/backup` | admin only: the database snapshot and all files as one zip (`.zip.enc`, encrypted for the admin's public backup key, when one is set in Server Settings) |
 | POST | `/api/auth/login` | `{username, password}` signs a user in (sets `stashly_user`); one generic `401` for every failure, `429` when locked out. `404` when accounts are off |
-| POST | `/api/auth/logout` | signs this browser out |
+| POST | `/api/auth/logout` | signs this browser out, of the account and of every stash it unlocked by password or share link |
 | GET | `/api/me` | `{ enabled, user: {id, username, displayName, role, managed} \| null, mcp: {running, path} }`, `200` either way (`{ enabled: false }` when accounts are off) |
+| GET | `/api/me/activity` | signed in: `{entries, more}`, what you did, newest first, 50 at a time. `?before=<id>` for older ones, `?q=` searches |
+| GET | `/api/admin/activity` | admin: the same, for what anyone did on public stashes |
+| PUT | `/api/me/accent` | signed in: `{accent}`, the theme colour of your screens: `blue`, `indigo`, `purple`, `pink`, `orange`, `green`, `teal`, `cyan`, `sky`, `fuchsia`, `rose`, `amber` or `slate`. `GET /api/me` includes `accent` when it is not blue |
 | GET | `/api/me/mcp-default` | signed in: `{running, enabled}`: whether this server runs MCP, and whether the stashes you make from now on start switched on for AI assistants (with secret and burn notes kept from them) |
 | PUT | `/api/me/mcp-default` | signed in: `{enabled: true | false}` turns that on or off. Only stashes made afterwards are affected. Answers like GET |
 | GET | `/api/me/mcp-tokens` | signed in: `{running, path, max, tokens: [{id, name, last4, createdAt, lastUsedAt}]}`, your AI assistant (MCP) tokens (never the token itself) |

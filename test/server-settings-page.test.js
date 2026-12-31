@@ -22,7 +22,7 @@ test('/settings and /admin/settings are served, and the admin menus link to the 
 test('the personal page has My account and MCP tabs, and the server page has the server groups', () => {
     const script = read('src/views/settings.js');
     assert.ok(script.includes("location.pathname === '/admin/settings'"));
-    assert.ok(script.includes("var MCP_TAB = 'MCP'"));
+    assert.ok(script.includes("var MCP_TAB = 'Access tokens'"));
     // The server's tab for the stashes is called Stash rules, so it is not mistaken for Admin > Stashes
     const groups = new Set([...read('src/utils/settings.js').matchAll(/group: '([^']+)'/g)].map(m => m[1]));
     assert.ok(groups.has('Stash rules'));

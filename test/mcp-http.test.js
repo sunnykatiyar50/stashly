@@ -367,7 +367,7 @@ test('get_stash tells when a stash expires, and a note\'s own expiry shows in th
     assert.match(info, /Items: 0 of at most \d+/);
     assert.match(info, /Your access: read and write \(you made it\)/);
 
-    await sam.post('/api/stashes/sams-clock/notes').send({ text: 'short lived', expires: '5m' }).expect(201);
+    await sam.post('/api/stashes/sams-clock/notes').send({ text: 'short lived', expires: '10m' }).expect(201);
     const listed = await ctx.text(token, 'list_notes', { stash: 'sams-clock' });
     assert.match(listed, /\(expires \d{4}-\d\d-\d\d \d\d:\d\d UTC\)/);
     const id = ctx.model.db.prepare('SELECT id FROM items').get().id;
