@@ -69,7 +69,7 @@ test('Add clip is a + in the phone top bar, placed after Stash Settings and befo
     assert.ok(html.indexOf('id="addTopButton"') < html.indexOf('id="composeToggle"'));
     // Hidden until the real Add clip button says it may show
     assert.match(html, /<button[^>]*id="addTopButton"[^>]*class="[^"]*\bhidden\b/);
-    assert.match(html, /id="addTopButton"[^>]*aria-label="Add a clip"/);
+    assert.match(html, /id="addTopButton"[^>]*aria-label="New note or file"/);
     const list = await get(ctx, '/stash-list.js');
     assert.match(list, /target\.insertBefore\(add, \$\('moreButton'\)\)/);
     // It presses the real button and follows its hidden state, so a read-only or drop-box link never gets one
