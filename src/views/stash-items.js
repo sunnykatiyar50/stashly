@@ -141,7 +141,9 @@
         var input = make('input', 'title-input');
         input.type = 'text';
         input.maxLength = 150;
-        input.value = item.hasTitle ? item.title : '';
+        // A first line that shows as the title is what gets edited, and saving moves it out of the text
+        var split = P.splitTitle(item);
+        input.value = split ? split.title : item.hasTitle ? item.title : '';
         input.placeholder = item.kind === 'file' ? item.fileName : 'Title (optional)';
         input.setAttribute('aria-label', item.kind === 'file' ? 'Title (empty uses the file name)' : 'Title (empty uses the first words)');
         var error = make('small', 'field-error');
@@ -165,10 +167,12 @@
             if (finished) return;
             var wanted = input.value;
             // Nothing changed: just go back
-            if (wanted.trim() === (item.hasTitle ? item.title : '')) { leave(); return; }
+            if (wanted.trim() === (split ? split.title : item.hasTitle ? item.title : '') || (split && !wanted.trim())) { leave(); return; }
+            var change = { title: wanted, baseEditedAt: baseEditedAt };
+            if (split) change.text = split.text;
             finished = true;
             input.disabled = true;
-            api(base + '/items/' + item.id, { method: 'PUT', body: { title: wanted, baseEditedAt: baseEditedAt } }).then(function (res) {
+            api(base + '/items/' + item.id, { method: 'PUT', body: change }).then(function (res) {
                 if (res.ok) {
                     state.editingId = null;
                     onItemUpdated(res.body); // draws the pane again with the new title
@@ -218,10 +222,11 @@
         title.type = 'text';
         title.maxLength = 150;
         title.placeholder = 'Title (Optional)';
-        title.value = item.hasTitle ? item.title : '';
+        var split = P.splitTitle(item);
+        title.value = split ? split.title : item.hasTitle ? item.title : '';
         title.setAttribute('aria-label', 'Title (optional)');
         var text = make('textarea');
-        text.value = item.text;
+        text.value = split ? split.text : item.text;
         text.setAttribute('aria-label', 'Note');
         var error = make('small', 'field-error');
         error.setAttribute('role', 'alert');
@@ -281,7 +286,10 @@
             if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); form.requestSubmit(); }
             else if (event.key === 'Escape') { event.preventDefault(); leave(); }
         });
+        // From the top: a long note would otherwise open at its end, with its first lines out of sight
         text.focus();
+        text.setSelectionRange(0, 0);
+        text.scrollTop = 0;
     }
 
     function onItemDeleted(id) {
@@ -356,10 +364,13 @@
         if (!text.trim()) { error.textContent = 'Write something first.'; input.focus(); return; }
         var submit = $('addNoteButton');
         submit.disabled = true;
+        // With no title typed, the first line is saved as the title. Not for a secret or burn note: a title is not masked
+        var split = !$('titleInput').value.trim() && !$('burnInput').checked && !$('secretInput').checked
+            ? P.splitTitle({ kind: 'note', text: text }) : null;
         var note = {
             // (files take their title from the same box, which a files-only stash always shows)
-            title: $('titleInput').value,
-            text: text,
+            title: split ? split.title : $('titleInput').value,
+            text: split ? split.text : text,
             burn: $('burnInput').checked,
             secret: $('secretInput').checked,
             expires: $('itemTtlSelect').value,

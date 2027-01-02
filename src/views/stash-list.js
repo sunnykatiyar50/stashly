@@ -96,6 +96,20 @@
         return rest.join('\n');
     }
 
+    // A note with no title of its own, parted into the title to save (its first line, without a heading's # or bold
+    // marks) and the text left under it. Null when the line has to stay in the text: see textUnderTitle, plus code (the
+    // line is part of it) and a note only partly loaded (saving it would cut it off).
+    function splitTitle(item) {
+        if (item.kind !== 'note' || item.hasTitle || item.truncated) return null;
+        var rest = textUnderTitle(item);
+        if (rest === null) return null;
+        var format = P.detectFormat(item.text);
+        if (format && format !== 'markdown' && format !== 'slack') return null;
+        var first = item.text.split('\n').filter(function (line) { return line.trim(); })[0];
+        var title = first.trim().replace(/^#{1,6}\s+/, '').replace(/^\*\*(.+)\*\*$/, '$1').replace(/\s+/g, ' ');
+        return { title: title, text: rest };
+    }
+
     // At most n characters (an emoji is never cut in half), with "…" when there is more
     function cut(text, n) {
         var chars = Array.from(text);
@@ -700,6 +714,7 @@
     // What the other parts use
     P.itemTitle = itemTitle;
     P.textUnderTitle = textUnderTitle;
+    P.splitTitle = splitTitle;
     P.clipFlags = clipFlags;
     P.itemSub = itemSub;
     P.buildClip = buildClip;

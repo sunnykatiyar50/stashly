@@ -79,14 +79,15 @@ test('the title above an open clip is a button for full access, plain text other
     assert.doesNotMatch(detail, /\$\('detailTitle'\)\.textContent = itemTitle\(item\)/);
 
     const items = await page(ctx, '/stash-items.js');
-    // Only the title is sent, with the version the field started from
-    assert.match(items, /api\(base \+ '\/items\/' \+ item\.id, \{ method: 'PUT', body: \{ title: wanted, baseEditedAt: baseEditedAt \} \}\)/);
+    // Only the title is sent, with the version the field started from; a borrowed first line also leaves the text
+    assert.match(items, /var change = \{ title: wanted, baseEditedAt: baseEditedAt \};\s+if \(split\) change\.text = split\.text;/);
+    assert.match(items, /api\(base \+ '\/items\/' \+ item\.id, \{ method: 'PUT', body: change \}\)/);
     // Enter saves, Escape goes back, and leaving the field saves too
     assert.match(items, /if \(event\.key === 'Enter'\) \{ event\.preventDefault\(\); save\(\); \}/);
     assert.match(items, /else if \(event\.key === 'Escape'\) \{ event\.preventDefault\(\); event\.stopPropagation\(\); leave\(\); \}/);
     assert.match(items, /input\.addEventListener\('blur', function \(\) \{ setTimeout\(save, 0\); \}\);/);
     // Nothing changed: nothing is sent. Another edit of the clip is open: this one does not start.
-    assert.match(items, /if \(wanted\.trim\(\) === \(item\.hasTitle \? item\.title : ''\)\) \{ leave\(\); return; \}/);
+    assert.match(items, /if \(wanted\.trim\(\) === \(split \? split\.title : item\.hasTitle \? item\.title : ''\) \|\| \(split && !wanted\.trim\(\)\)\) \{ leave\(\); return; \}/);
     assert.match(items, /if \(state\.editingId === item\.id\) return;/);
     const css = await page(ctx, '/styles.css');
     for (const rule of ['.title-edit', '.title-edit-text', '.title-input']) assert.ok(css.includes(rule), rule);
